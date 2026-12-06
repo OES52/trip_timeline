@@ -34,7 +34,7 @@ function ensureSettingsExtra_(ss) {
     sh.getRange(h, 1, 2, 2).setValues([['주유패스 날짜', ''], ['주유패스 노선', CONFIG.PASS_LINES]]);
     sh.getRange(h, 1, 2, 1).setFontWeight('bold');
     sh.getRange(h, 2, 2, 1).setNumberFormat('@').setBackground('#fff3bf');
-    sh.getRange(h, 1).setNote('패스 쓰는 날. 이런 형식 가능 (쉼표로 여러 개):\n2026-12-26 2일 → 2일권 (26, 27일)\n2026-12-26~12-27 → 기간\n2026-12-26, 2026-12-27 → 날짜 나열\n이 날의 대중교통 구간이 전부 패스 노선이면 교통비 0원\n일부만 패스 노선이면 요금 그대로 두고 경로 시트 "패스" 열에 표시\n비우면 패스 적용 안 함');
+    sh.getRange(h, 1).setNote('패스 쓰는 날. 이런 형식 가능 (쉼표로 여러 개):\n2026-12-26 2일 → 2일권 (26, 27일)\n2026-12-26~12-27 → 기간\n2026-12-26, 2026-12-27 → 날짜 나열\n이 날의 대중교통 구간이 전부 패스 노선이면 교통비 0원\n일부만 패스 노선이면 요금 그대로 두고 경로 시트 "패스" 열에 표시\n비우면 패스 적용 안 함\n\n다른 패스도 같은 식으로 두 줄 추가 가능 (사용자 표 위 아무 곳):\n노리오리쿤 날짜 | 2026-12-31\n노리오리쿤 노선 | 江ノ島電鉄|에노시마 덴테쓰');
     sh.getRange(h + 1, 1).setNote('패스로 탈 수 있는 노선·회사 이름 (정규식, | 로 구분)\n구글 경로 결과의 노선 이름·회사 이름과 비교\n비우면 스크립트 기본값');
   }
   // 비상 연락처: 사용자 표 바로 위에 한 줄 끼워 넣음 (웹앱 설정의 비상 연락처에 같이 나옴)
@@ -107,6 +107,21 @@ function expandPassDays_(text) {
   return out.sort();
 }
 
+// 날짜 → { name, re } (그날 쓰는 패스). 같은 날 패스가 둘이면 설정 시트에서 위에 있는 것
+// errors 배열을 주면 정규식이 잘못된 패스를 거기에 적음
+function passByDate_(st, errors) {
+  const out = {};
+  (st.passes || []).forEach(p => {
+    let re;
+    try { re = new RegExp(p.lines, 'i'); } catch (e) {
+      if (errors) errors.push('설정 시트 "' + p.name + ' 노선" 정규식이 잘못됨: ' + e.message);
+      return;
+    }
+    p.days.forEach(d => { if (!out[d]) out[d] = { name: p.name, re: re }; });
+  });
+  return out;
+}
+
 let SETTINGS_MEMO_ = null;
 // 설정 시트에서 인원수·사용자·주유패스 읽기. 표가 없으면 CONFIG 값
 function readSettings_() {
@@ -115,8 +130,7 @@ function readSettings_() {
     travelers: CONFIG.TRAVELERS,
     defaultPeople: CONFIG.DEFAULT_PEOPLE,
     users: CONFIG.USERS.map(u => Object.assign({ pin: '' }, u)),
-    passDays: [],
-    passLines: CONFIG.PASS_LINES,
+    passes: [],   // [{ name, days, lines }] — "주유패스 날짜/노선"처럼 "<패스 이름> 날짜/노선" 두 줄이면 패스 하나
     emergency: [],
   };
   const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.SETTINGS_SHEET);
@@ -125,15 +139,30 @@ function readSettings_() {
     const raw = sh.getRange(1, 1, sh.getLastRow(), 6).getValues();
     const yes = (i, c) => raw[i][c] === true || String(vals[i][c]).toUpperCase() === 'TRUE';
     const d = v => { const m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? m[1] + '-' + pad2_(m[2]) + '-' + pad2_(m[3]) : ''; };
-    vals.forEach(r => {
+    const h = vals.findIndex(r => hn_(r[0]) === '사용자');
+    const pass = {};   // 이름 → { days, lines }
+    const passOf = name => (pass[name] = pass[name] || { days: null, lines: '' });
+    vals.forEach((r, i) => {
+      if (h >= 0 && i >= h) return;   // 사용자 표 안은 설정 칸이 아님
       const k = hn_(r[0]);
       if (k === hn_('교통비 인원수') && Number(r[1]) > 0) out.travelers = Number(r[1]);
       if (k === hn_('새 예산 기본 인원수') && Number(r[1]) > 0) out.defaultPeople = Number(r[1]);
-      if (k === hn_('주유패스 날짜')) out.passDays = expandPassDays_(r[1]);
-      if (k === hn_('주유패스 노선') && String(r[1]).trim()) out.passLines = String(r[1]).trim();
       if (k === hn_('비상 연락처')) out.emergency = String(r[1]).split(/\n+/).map(x => x.trim()).filter(Boolean);
+      // 패스: "<이름> 날짜" / "<이름> 노선"
+      const m = String(r[0]).trim().match(/^(.+?)\s*(날짜|노선)$/);
+      if (m && m[1].trim()) {
+        const p = passOf(m[1].trim());
+        if (m[2] === '날짜') p.days = expandPassDays_(r[1]);
+        else p.lines = String(r[1]).trim();
+      }
     });
-    const h = vals.findIndex(r => hn_(r[0]) === '사용자');
+    Object.keys(pass).forEach(name => {
+      const p = pass[name];
+      if (!p.days) return;   // 날짜 줄이 없으면 패스 아님
+      const lines = p.lines || (name === '주유패스' ? CONFIG.PASS_LINES : '');
+      if (!lines) return;
+      out.passes.push({ name: name, days: p.days, lines: lines });
+    });
     if (h >= 0) {
       const users = [];
       for (let i = h + 1; i < vals.length; i++) {

@@ -66,13 +66,14 @@
     return Math.round(Math.min(cap, px));
   }
 
-  // 주유패스 표시: 전부 패스 노선이면 초록 "주유패스 사용 · 원래 요금", 일부만이면 노랑
+  // 패스 표시(주유패스·노리오리쿤 등): 전부 패스 노선이면 초록 "<패스> 사용 · 원래 요금", 일부만이면 노랑
+  function passName(s) { return (s && (s.passName || String(s.pass || '').replace(/\s*일부.*$/, ''))) || '패스'; }
   function passChip(s) {
     if (!s || !s.pass) return '';
-    if (s.pass === '주유패스') {
-      return '<span class="pass-chip">🎫 주유패스 사용' + (s.passFare > 0 ? ' <s>¥' + Math.round(s.passFare).toLocaleString('en-US') + '</s>' : '') + '</span>';
+    if (!/일부/.test(s.pass)) {
+      return '<span class="pass-chip">🎫 ' + esc(passName(s)) + ' 사용' + (s.passFare > 0 ? ' <s>¥' + Math.round(s.passFare).toLocaleString('en-US') + '</s>' : '') + '</span>';
     }
-    return '<span class="pass-chip some">🎫 일부만 주유패스 · 요금 확인</span>';
+    return '<span class="pass-chip some">🎫 일부만 ' + esc(passName(s)) + ' · 요금 확인</span>';
   }
   // 오사카 메트로 등 노선 색
   const LINE_COLORS = [
@@ -1366,7 +1367,7 @@
       pushStep({
         type: 'step', k: 'ride', i: i, c: c, min: min,
         head: '<span class="veh" aria-hidden="true">' + vehicleEmoji(st) + '</span><span class="ln">' + esc(st.line) + '</span>' + min + '분' + (st.stops ? ' · ' + st.stops + '정거장' : '') +
-          (st.pass === true ? ' <span class="step-pass">🎫 주유패스</span>' : st.pass === false ? ' <span class="step-card">💳 IC카드·현금</span>' : ''),
+          (st.pass === true ? ' <span class="step-pass">🎫 ' + esc(st.passName || '패스') + '</span>' : st.pass === false ? ' <span class="step-card">💳 IC카드·현금</span>' : ''),
         sub: sub.join(' · '),
       });
       pushStation(st.to, st.jto, st.arr, nx ? '하차 → 환승' : '하차');

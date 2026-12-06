@@ -215,12 +215,8 @@ function buildMapBase_() {
   const overnight = [];   // 날짜를 넘는 구간 (밤버스 등). 구간 칸 "8→+1" = 이날 8번 → 다음 날 1번
   const dateList = Array.from(new Set(points.map(p => p.date))).sort();
   const travelers = readSettings_().travelers;
-  // 주유패스 날: 탑승 단계마다 패스 노선인지 표시 (웹앱에서 QR·IC카드 구분용)
-  const stt = readSettings_();
-  const passDaySet = {};
-  stt.passDays.forEach(d => { passDaySet[d] = true; });
-  let passRe = null;
-  try { passRe = new RegExp(stt.passLines, 'i'); } catch (e) { passRe = null; }
+  // 패스 날(주유패스·노리오리쿤 등): 탑승 단계마다 패스 노선인지 표시 (웹앱에서 패스·IC카드 구분용)
+  const passOn = passByDate_(readSettings_());
   let walk = {};
   if (routeSh && routeSh.getLastRow() >= 2) {
     const vals = routeSh.getRange(2, 1, routeSh.getLastRow() - 1, ROUTE_HEADERS.length).getDisplayValues();
@@ -251,9 +247,15 @@ function buildMapBase_() {
       let steps = [];
       try { steps = v[R.STEPS - 1] ? JSON.parse(v[R.STEPS - 1]) : []; } catch (e) { steps = []; }
       if (!Array.isArray(steps)) steps = [];
-      if (passRe && passDaySet[date]) {
-        steps.forEach(st => { if (st.t === 'transit') st.pass = passRe.test([st.line, st.full, st.ag].filter(Boolean).join(' ')); });
+      const po = passOn[date];
+      if (po) {
+        steps.forEach(st => {
+          if (st.t !== 'transit') return;
+          st.pass = po.re.test([st.line, st.full, st.ag].filter(Boolean).join(' '));
+          if (st.pass) st.passName = po.name;   // 예전 화면(App_*.html) 단계 표시용
+        });
       }
+      const passVal = v[R.PASS - 1] || '';
       // 단계별 선 모양이 다 있으면 전체 선(polyline)은 같은 내용이라 빼고 보냄 (웹앱이 단계 선을 이어 붙여 복원)
       const fromSteps = steps.length > 0 && steps.every(x => x.poly);
       segments.push({
@@ -272,7 +274,9 @@ function buildMapBase_() {
         link: from && to ? mapsLink_(from, to, v[R.MODE - 1]) : '',
         fare: from ? from.fare : null,
         warn: v[R.WARN - 1] && v[R.WARN - 1] !== 'OK' ? v[R.WARN - 1] : '',   // 배차 드묾 등
-        pass: v[R.PASS - 1] || '',   // 주유패스 / 주유패스 일부
+        pass: passVal,   // 패스 이름(전부 패스 노선 → 0원) / "<이름> 일부 (요금 직접 확인)"
+        passName: po ? po.name : (passVal ? passVal.replace(/\s*일부.*$/, '') : ''),   // 그날 패스 이름 (화면 표시용)
+        passAll: !!passVal && !/일부/.test(passVal),
         passFare: Number(String(v[R.FARE - 1] || '').replace(/[^\d]/g, '')) || 0,   // 패스 적용 전 원래 요금 (1인)
         walkHint: walkHint_(v[R.MODE - 1], Number(v[R.MIN - 1]) || 0, v[R.WALK - 1], v[R.SUMMARY - 1]),   // 도보 추천
         taxi: segTaxi_(v, from, travelers),   // 택시 비교·택시로 가기 상태

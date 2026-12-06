@@ -53,16 +53,13 @@ function runCalc_(force, opts) {
   const errors = [];
   const rows = readPlanRows_(plan, ssTz);
 
-  // 주유패스: 설정 시트의 날짜·노선
+  // 패스(주유패스·노리오리쿤 등): 설정 시트의 "<이름> 날짜/노선"
   const st = readSettings_();
-  const passDays = {};
-  st.passDays.forEach(d => { passDays[d] = true; });
-  let passRe = null;
-  try { passRe = new RegExp(st.passLines, 'i'); } catch (e) { errors.push('설정 시트 "주유패스 노선" 정규식이 잘못됨: ' + e.message); }
+  const passOn = passByDate_(st, errors);
   let passAll = 0, passSome = 0, passPicked = 0;
   const walkHints = [], taxiHints = [];
   // 패스 날 대중교통 경로는 후보 중 패스 전철 우선 (passPref가 있으면)
-  const passPref = date => (passDays[date] && passRe) ? { re: passRe } : null;
+  const passPref = date => passOn[date] ? { re: passOn[date].re } : null;
 
   // 1. 시작점 좌표 채우기
   rows.forEach(r => {
@@ -152,17 +149,19 @@ function runCalc_(force, opts) {
 
       const seg = computeSegment_(date, depart, departFrom_(r), next, cache, errors, quick, passPref(date));
       if (seg.passExtra != null) passPicked++;
-      // 주유패스 날의 대중교통: 탑승 단계가 전부 패스 노선이면 0원, 일부면 요금 그대로 두고 표시만
+      // 패스 날의 대중교통: 탑승 단계가 전부 패스 노선이면 0원, 일부면 요금 그대로 두고 표시만
+      // 경로 시트 "패스" 칸: 패스 이름 (전부) / "<이름> 일부 (요금 직접 확인)"
       let pass = '';
-      if (r.mode === '대중교통' && passDays[date] && passRe && seg.steps) {
-        const cov = passCoverage_(seg.steps, passRe);
-        if (cov === 'all') { pass = '주유패스'; passAll++; }
-        else if (cov === 'some') { pass = '주유패스 일부 (요금 직접 확인)'; passSome++; }
+      const po = passOn[date];
+      if (r.mode === '대중교통' && po && seg.steps) {
+        const cov = passCoverage_(seg.steps, po.re);
+        if (cov === 'all') { pass = po.name; passAll++; }
+        else if (cov === 'some') { pass = po.name + ' 일부 (요금 직접 확인)'; passSome++; }
       }
       // 수동 구간은 시트 함수가 수동 소요(분)·수동 교통비를 직접 쓰므로 비워둠
       // 택시로 가기 구간(차 + [택시] 메모): 교통비 = 택시 요금 범위 위쪽 ÷ 인원수 (교통비 예산에 그대로 들어감)
       const fromPt = departFrom_(r);
-      let fareOut = pass === '주유패스' ? 0 : seg.fare;
+      let fareOut = po && pass === po.name ? 0 : seg.fare;
       if (r.mode === '차' && TAXI_TAG_RE.test(r.memo)) {
         const ti = taxiInfo_(seg.taxi, st.travelers, depart, fromPt.lat, fromPt.lng);
         if (ti) fareOut = ti.perHigh;
@@ -229,8 +228,8 @@ function runCalc_(force, opts) {
   const noFare = routeRows.filter(row => row[R.MODE - 1] === '대중교통' && row[R.FARE - 1] === '').length;
   if (noFare) msg += '\n대중교통 ' + noFare + '구간은 요금 정보가 없음. 수동 교통비(¥)에 직접 입력';
   if (tr.created.length) msg += '\n예산에 교통비 행 추가: ' + tr.created.join(', ');
-  if (passPicked) msg += '\n주유패스 전철 우선: ' + passPicked + '구간에서 가장 빠른 경로 대신 패스 전철 경로를 고름 (최대 +' + CONFIG.PASS_PREFER_MAX_EXTRA + '분까지 허용)';
-  if (passAll || passSome) msg += '\n주유패스: ' + passAll + '구간 0원 처리' + (passSome ? ', ' + passSome + '구간은 일부만 패스 노선이라 요금 그대로 (경로 시트 "패스" 열 확인, 필요하면 수동 교통비 입력)' : '');
+  if (passPicked) msg += '\n패스 전철 우선: ' + passPicked + '구간에서 가장 빠른 경로 대신 패스 전철 경로를 고름 (최대 +' + CONFIG.PASS_PREFER_MAX_EXTRA + '분까지 허용)';
+  if (passAll || passSome) msg += '\n패스: ' + passAll + '구간 0원 처리' + (passSome ? ', ' + passSome + '구간은 일부만 패스 노선이라 요금 그대로 (경로 시트 "패스" 열 확인, 필요하면 수동 교통비 입력)' : '');
   const warns = routeRows
     .filter(row => row[R.WARN - 1] && row[R.WARN - 1] !== 'OK')
     .map(row => String(row[R.DATE - 1]).slice(5).replace('-', '/') + ' ' + row[R.FROM - 1] + ' → ' + row[R.TO - 1] + ': ' + row[R.WARN - 1]);

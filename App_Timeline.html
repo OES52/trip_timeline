@@ -47,8 +47,8 @@
       return '<li><span class="ln"' + (c ? ' style="--lc:' + esc(c) + '"' : '') + '>' + esc(st.line) + '</span><span>' +
         (st.dep ? '<b>' + esc(st.dep) + '</b> ' : '') + esc(st.from) + jaName(st.from, st.jfrom) + ' ' + kind +
         (st.head ? ' · ' + esc(st.head) + jaName(st.head, st.jhead) + ' 방면' : '') +
-        // 주유패스 날만 표시: 패스 노선이면 QR(패스), 아니면 IC카드·현금
-        (st.pass === true ? ' <span class="step-pass">🎫 주유패스</span>' : st.pass === false ? ' <span class="step-card">💳 IC카드·현금</span>' : '') + '<br>' +
+        // 패스 날만 표시: 패스 노선이면 패스, 아니면 IC카드·현금
+        (st.pass === true ? ' <span class="step-pass">🎫 ' + esc(st.passName || '패스') + '</span>' : st.pass === false ? ' <span class="step-card">💳 IC카드·현금</span>' : '') + '<br>' +
         (st.arr ? '<b>' + esc(st.arr) + '</b> ' : '') + esc(st.to) + jaName(st.to, st.jto) + ' ' + (later ? '하차 → 환승' : '하차') +
         (st.stops ? ' · ' + st.stops + '정거장' : '') +
         (st.jline && st.jline !== st.line ? ' · <span class="ja">' + esc(st.jline) + '</span>' : '') + '</span></li>';

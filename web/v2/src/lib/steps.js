@@ -65,6 +65,10 @@ export function canSplit(s) {
  *  도보 줄: { type:'walk', min, m, label, from, to, note, wait, c }
  *  탑승 줄: { type:'ride', min, line, color(배지 색, 모르면 ''), vehicle, stops, pass, head, jhead, full, jline, agency, c(선 색) }
  */
+// 구간 패스 표시: s.pass = 패스 이름(전부 패스 노선 → 0원) / "<이름> 일부 (요금 직접 확인)"
+export const passFull = s => !!s.pass && !/일부/.test(s.pass);
+export const passLabel = s => s.passName || String(s.pass || '').replace(/\s*일부.*$/, '') || '패스';
+
 export function stepRows(s, fromName, toName) {
   const steps = s.steps || [];
   const seq = clockSeq(s);
@@ -119,6 +123,7 @@ export function stepRows(s, fromName, toName) {
       type: 'ride', i, c, min: ride != null ? ride : st.min,
       line: st.line, color: st.color || lineColor(st.line + ' ' + (st.full || '')) || '', vehicle: st.vehicle || '', stops: st.stops || 0,
       pass: st.pass === true ? 'pass' : st.pass === false ? 'card' : '',
+      passName: s.passName || '',
       head: st.head || '', jhead: st.jhead && st.jhead !== st.head ? st.jhead : '',
       full: st.full && st.full !== st.line ? st.full : '',
       jline: st.jline && st.jline !== st.line ? st.jline : '',

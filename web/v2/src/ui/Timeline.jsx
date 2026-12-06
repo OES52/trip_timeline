@@ -14,7 +14,7 @@ import { BookingButtons, ShowButton } from './Extras.jsx';
 import { bookingsFor } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin } from '../lib/sun.js';
-import { canSplit, stepRows } from '../lib/steps.js';
+import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
 import { navUrl, fmtDist, photoUrl, PHOTO_FULL } from '../lib/geo.js';
 import { onColor } from '../lib/colors.js';
@@ -207,8 +207,8 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail }) {
             <p class="num move-t">{fmtHM(s.dep)} 출발, {fmtHM(s.arr)} 도착</p>
             {lt && lt.level === 'info' && <p class="move-i"><Icon name="moon" /><span>{lt.text}</span></p>}
             {s.walkHint && <p class="move-i note-ok"><Icon name="walk" /><span>걸어도 됨: {s.walkHint}</span></p>}
-            {s.pass === '주유패스' && <p class="move-i"><Icon name="ticket" /><span>주유패스 사용{s.passFare > 0 ? ' (원래 ' + YEN(s.passFare) + ')' : ''}</span></p>}
-            {s.pass && s.pass !== '주유패스' && <p class="move-i"><Icon name="ticket" /><span>일부만 주유패스, 요금 확인</span></p>}
+            {s.pass && passFull(s) && <p class="move-i"><Icon name="ticket" /><span>{passLabel(s)} 사용{s.passFare > 0 ? ' (원래 ' + YEN(s.passFare) + ')' : ''}</span></p>}
+            {s.pass && !passFull(s) && <p class="move-i"><Icon name="ticket" /><span>일부만 {passLabel(s)}, 요금 확인</span></p>}
             {s.taxi && (
               <p class="move-i"><Icon name="taxi" /><span>
                 택시 약 {s.taxi.min}분, 1인 {YEN(s.taxi.perLow)}~{YEN(s.taxi.perHigh)}
@@ -268,7 +268,7 @@ function Step({ r }) {
         <p class="step-s">
           {r.head && <span>{r.head}{r.jhead && <span class="ja">{r.jhead}</span>} 방면</span>}
           {r.jline && <span class="ja">{r.jline}</span>}
-          {r.pass === 'pass' && <span class="step-pay">주유패스</span>}
+          {r.pass === 'pass' && <span class="step-pay">{r.passName || '패스'}</span>}
           {r.pass === 'card' && <span class="step-pay">IC카드·현금</span>}
         </p>
       </div>
