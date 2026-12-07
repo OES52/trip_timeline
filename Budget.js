@@ -106,7 +106,7 @@ function onBudgetEdit_(budget, range, e) {
   const r2 = Math.min(range.getLastRow(), r1 + 49);
   if (!plan) return;
   const rate = getRate_(ss);
-  const vals = budget.getRange(r1, 1, r2 - r1 + 1, B.TOTAL).getValues();
+  const vals = budget.getRange(r1, 1, r2 - r1 + 1, BUDGET_HEADERS.length).getValues();
   vals.forEach(v => {
     const id = String(v[B.ID - 1]).trim();
     const total = v[B.TOTAL - 1];
