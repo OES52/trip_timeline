@@ -20,6 +20,7 @@ import { navUrl, fmtDist, photoUrl, PHOTO_FULL } from '../lib/geo.js';
 import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
+import { NextTrains } from './NextTrains.jsx';
 
 const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 
@@ -223,6 +224,9 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail }) {
             {editing.value && editing.value.key === s.date + '#' + s.fromOrder && <p class="adj-busy" role="status"><Icon name="hourglass" />경로 다시 계산 중. 10~30초 걸림</p>}
             {!split && k !== 'walk' && summary && <p class="move-s">{summary}</p>}
             {approx && <p class="move-s">시간표는 같은 요일 기준 근사값</p>}
+            {s.mode === '대중교통' && !taxiOn && !tail && (
+              <NextTrains date={s.date} order={s.toOrder} useGps={s.date === now.date && !past} />
+            )}
             {s.link && <a class="btn btn-plate btn-sm" href={s.link} target="_blank" rel="noopener"><Icon name="map" />구글 지도에서 경로 보기</a>}
           </div>
         )}

@@ -105,4 +105,60 @@
   .tl { margin: 0 var(--s4); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); }
   .days { margin: 0 var(--s4); border: 0; border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); overflow: hidden; }
 }
-.nextup-s em { font-style: normal; }
+.nextup-s em, .nextup-step em, .live em, .nt em { font-style: normal; }
+
+/* ── 실시간 GPS 예상·진행률 ── */
+.live-on {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: var(--s2); min-height: 36px; padding: 0 var(--s3);
+  font-size: var(--fs-sub); font-weight: 700; color: var(--info);
+  background: var(--plate-2); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1px var(--hair-2);
+}
+.live-on:hover { background: var(--hair); }
+.live-on .ic { width: 15px; height: 15px; }
+.live {
+  display: grid; gap: 4px; margin-top: var(--s2); padding: var(--s2) var(--s3);
+  background: var(--plate-2); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.live.is-late { background: var(--late-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--late) 35%, transparent); }
+.live-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: var(--fs-sub); color: var(--ink); }
+.live-main .ic { width: 16px; height: 16px; color: var(--mode-transit); }
+.live.is-late .live-main .ic { color: var(--late); }
+.live-sub { font-size: var(--fs-meta); color: var(--ink-2); }
+.live-prog { display: flex; align-items: center; gap: var(--s2); margin-top: 2px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); }
+.live-bar { flex: 1; height: 6px; overflow: hidden; background: var(--hair); border-radius: var(--r-round); }
+.live-bar b { display: block; height: 100%; background: var(--ok); border-radius: var(--r-round); transition: width var(--t-base) var(--ease); }
+.live.is-late .live-bar b { background: var(--late); }
+
+/* ── 실시간 다음 차량 목록 (N분 뒤, N+M분 뒤 …) ── */
+.nextup-trains { flex-basis: 100%; width: 100%; }
+.nt { width: 100%; }
+.nt.is-open {
+  padding: var(--s2) var(--s3); background: var(--plate-2);
+  border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair-2);
+}
+.nt-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding-bottom: 6px; border-bottom: 1px solid var(--hair); }
+.nt-title { font-size: var(--fs-meta); font-weight: 700; color: var(--ink); }
+.nt-title small { font-size: var(--fs-meta); font-weight: 400; color: var(--ink-2); }
+.nt-ref { display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px -4px 0; color: var(--ink-2); border-radius: var(--r-plate); }
+.nt-ref:hover { color: var(--ink); background: var(--hair); }
+.nt-ref .ic { width: 15px; height: 15px; }
+.nt-msg { padding-top: var(--s2); font-size: var(--fs-sub); color: var(--ink-2); }
+.nt-list { display: grid; }
+.nt-row {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; column-gap: var(--s3);
+  padding: var(--s2) 0;
+}
+.nt-row + .nt-row { border-top: 1px dashed var(--hair); }
+.nt-row.is-gone { opacity: .5; }
+.nt-when { display: flex; flex-direction: column; line-height: 1.25; }
+.nt-in { font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
+.nt-dep { font-size: var(--fs-meta); color: var(--ink-2); }
+.nt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-sub); }
+.nt-line .ic { width: 16px; height: 16px; color: var(--ink-2); }
+.nt-head { font-size: var(--fs-meta); color: var(--ink-2); }
+.nt-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: var(--fs-meta); color: var(--ink-2); }
+
