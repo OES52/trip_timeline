@@ -277,6 +277,7 @@ function sortPlanRows_(plan, lastRow, ssTz) {
 }
 
 // pref: 주유패스 날이면 { re } — 대중교통 후보 중 패스 전철 경로 우선
+// 대중교통 메모에도 [노선:린카이|유리카모메], [노선:!버스], [경유역:우에노역] 지정 가능
 function computeSegment_(date, departMin, from, to, cache, errors, quick, pref) {
   const mode = from.mode;
   const base = { minutes: 0, summary: '', transfers: '', polyline: '', fare: '', link: mapsLink_(from, to, mode), key: '', cached: false, calcAt: '' };
@@ -316,8 +317,19 @@ function computeSegment_(date, departMin, from, to, cache, errors, quick, pref) 
     return Object.assign(base, { summary: '좌표 없음, 계산 불가' });
   }
 
-  // 패스 우선으로 고른 결과는 캐시 키를 따로 (패스 설정 전 버스 경로 캐시를 안 쓰게)
-  const key = [from.lat, from.lng, to.lat, to.lng, mode, date, departMin].join('|') + (pref && mode === '대중교통' ? '|pass' : '');
+  const lineM = mode === '대중교통' ? String(from.memo || '').match(/\[노선\s*:\s*([^\]]+)\]/) : null;
+  const viaM = mode === '대중교통' ? String(from.memo || '').match(/\[경유역\s*:\s*([^\]]+)\]/) : null;
+  const lineRule = lineM ? lineM[1].trim() : '';
+  const viaRule = viaM ? viaM[1].trim() : '';
+  const effPref = mode === '대중교통' && (pref || lineRule)
+    ? { re: pref ? pref.re : null, rule: lineRule }
+    : null;
+
+  // 패스 우선·노선 고정·경유역 지정 결과는 캐시 키를 따로 (메모만 고쳐도 바로 다시 계산되게)
+  const key = [from.lat, from.lng, to.lat, to.lng, mode, date, departMin].join('|') +
+    (pref && mode === '대중교통' ? '|pass' : '') +
+    (lineRule ? '|line:' + lineRule : '') +
+    (viaRule ? '|via:' + viaRule : '');
   let res;
   const hit = cache[key];
   // 대중교통인데 단계 정보가 없거나, 탑승 단계에 회사 이름(ag)이 없는 예전 캐시는 다시 조회 (점검 결과는 그대로 씀)
@@ -326,17 +338,23 @@ function computeSegment_(date, departMin, from, to, cache, errors, quick, pref) 
   if (hit && !stale) {
     res = Object.assign(base, hit, { key: key, cached: true });
   } else {
-    const got = fetchDirections_(date, departMin, from, to, mode, pref);
-    Utilities.sleep(CONFIG.SLEEP_MS);
+    let got = viaRule ? fetchViaTransit_(date, departMin, from, to, effPref, viaRule, quick, errors) : null;
+    if (!got) {
+      got = fetchDirections_(date, departMin, from, to, mode, effPref);
+      Utilities.sleep(CONFIG.SLEEP_MS);
+    }
     if (!got) {
       errors.push(date + ' ' + from.place + ' → ' + to.place + ': 경로를 못 찾음 (' + mode + ')');
       return Object.assign(base, { summary: '경로 못 찾음' });
+    }
+    if (got.ruleMissed && lineRule) {
+      errors.push(date + ' ' + from.place + ' → ' + to.place + ': [노선:' + lineRule + '] 조건에 맞는 후보가 없어 기본 경로로 계산함 (환승역 강제는 [경유역:역이름])');
     }
     res = Object.assign(base, got, { key: key });
     if (hit && hit.warn) res.warn = hit.warn;
   }
   // 대중교통은 늦게 출발해도 버티는지 점검 (예전 캐시처럼 점검 결과가 비어 있을 때만 조회, 웹앱 조정 중엔 생략)
-  if (mode === '대중교통' && !res.warn && !quick) res.warn = lateCheck_(date, departMin, from, to, res, pref);
+  if (mode === '대중교통' && !res.warn && !quick) res.warn = lateCheck_(date, departMin, from, to, res, effPref, viaRule);
   // 가까운 대중교통 구간은 걸어가면 몇 분인지도 확인 (한 번 확인하면 캐시)
   if (mode === '대중교통' && (res.walk === '' || res.walk == null) && hit && hit.walk !== '' && hit.walk != null) res.walk = hit.walk;
   if (mode === '대중교통' && (res.walk === '' || res.walk == null) && !quick) res.walk = walkCheck_(date, departMin, from, to, res);
@@ -350,7 +368,7 @@ function computeSegment_(date, departMin, from, to, cache, errors, quick, pref) 
   // 저녁 대중교통 구간: 막차(마지막으로 출발할 수 있는 시각). 한 번 확인하면 캐시 (웹앱 조정 중엔 생략)
   if (mode === '대중교통' && (res.last === '' || res.last == null) && !quick) {
     const rides = String(res.steps || '').indexOf('"t":"transit"') !== -1;
-    res.last = departMin >= CONFIG.LAST_CHECK_FROM && rides ? lastTrain_(date, departMin, from, to) : '-';
+    res.last = departMin >= CONFIG.LAST_CHECK_FROM && rides ? lastTrain_(date, departMin, from, to, effPref) : '-';
   }
   // 차 구간은 자기 결과가 곧 택시 정보 (택시로 가기 구간 요금 계산용)
   if (mode === '차' && !res.taxi && res.meters) res.taxi = res.minutes + '|' + res.meters + (res.traffic ? '|' + res.traffic : '');
@@ -386,10 +404,13 @@ function walkHint_(mode, transitMin, walk, summary) {
 }
 
 // 몇 분 늦게 출발했을 때 소요가 크게 늘면 배차가 드문 노선(하루 몇 번 버스 등)에 기댄 경로
-function lateCheck_(date, departMin, from, to, res, pref) {
+function lateCheck_(date, departMin, from, to, res, pref, viaRule) {
   if (String(res.summary || '').indexOf('도보만') !== -1) return 'OK';
-  const late = fetchDirections_(date, departMin + CONFIG.LATE_CHECK_MIN, from, to, '대중교통', pref);
-  Utilities.sleep(CONFIG.SLEEP_MS);
+  let late = viaRule ? fetchViaTransit_(date, departMin + CONFIG.LATE_CHECK_MIN, from, to, pref, viaRule, true, null) : null;
+  if (!late) {
+    late = fetchDirections_(date, departMin + CONFIG.LATE_CHECK_MIN, from, to, '대중교통', pref);
+    Utilities.sleep(CONFIG.SLEEP_MS);
+  }
   if (!late) return departMin + CONFIG.LATE_CHECK_MIN >= CONFIG.LAST_TRAIN_FROM - 60
     ? '막차 가능성: ' + CONFIG.LATE_CHECK_MIN + '분 늦게 출발하면 경로 없음' : 'OK';
   const more = late.minutes - res.minutes;
@@ -400,19 +421,27 @@ function lateCheck_(date, departMin, from, to, res, pref) {
 // 막차: 출발 시각을 늦춰가며 조회해서, 첫 탑승이 다음 날 첫차로 넘어가기 직전의 가장 늦은 출발 시각
 //  반환: "23:42" / "00:15 (+1)" / "지남"(계획 출발 때 이미 경로 없음) / ""(조회 실패, 다음에 다시)
 //  이분 탐색: 계획 출발 ~ 02:00 사이 6번 (약 5분 단위), 호출 8번 안팎
-function lastTrain_(date, departMin, from, to) {
+function lastTrain_(date, departMin, from, to, pref) {
   const HI = 26 * 60;
+  const clauses = pref && pref.rule ? parseRouteRule_(pref.rule) : [];
   const probe = t => {
     const target = toDate_(date, t);
     const whens = [target, proxyDate_(target)];   // 먼 날짜라 시간표가 없으면 같은 요일로
     for (let i = 0; i < whens.length; i++) {
       const w = whens[i];
       try {
-        const out = Maps.newDirectionFinder().setOrigin(from.lat, from.lng).setDestination(to.lat, to.lng)
-          .setMode(Maps.DirectionFinder.Mode.TRANSIT).setDepart(w).setLanguage('ko').getDirections();
+        const finder = Maps.newDirectionFinder().setOrigin(from.lat, from.lng).setDestination(to.lat, to.lng)
+          .setMode(Maps.DirectionFinder.Mode.TRANSIT).setDepart(w).setLanguage('ko');
+        if (clauses.length) finder.setAlternatives(true);
+        const out = finder.getDirections();
         Utilities.sleep(CONFIG.SLEEP_MS);
         if (!out || out.status !== 'OK' || !out.routes || !out.routes.length) continue;
-        const leg = out.routes[0].legs[0];
+        let pickRoute = out.routes[0];
+        if (clauses.length) {
+          const hit = out.routes.find(r => rawRouteMatchesRule_(r, clauses));
+          if (hit) pickRoute = hit;
+        }
+        const leg = pickRoute.legs[0];
         const ride = (leg.steps || []).find(s => s.travel_mode === 'TRANSIT' && s.transit_details && s.transit_details.departure_time);
         if (!ride) return { none: true };   // 도보만 나옴
         const toMinAt = sec => t + (Number(sec) * 1000 - w.getTime()) / 60000;
@@ -645,11 +674,68 @@ function permute_(arr, fn) {
 
 function fmtKm_(m) { return m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m) + 'm'; }
 
+/* ── 노선·경유역 지정 규칙 ([노선:린카이|유리카모메], [노선:!버스], [경유역:우에노역]) ── */
+
+// 쉼표(,)는 AND, 파이프(|)는 OR, 앞의 ! 또는 - 는 제외
+//  예) "!버스, 오다큐|에노시마" → 버스 탑승 없고 오다큐 또는 에노시마 노선·역이 포함된 후보
+function parseRouteRule_(text) {
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tokRe = t => {
+    if (t === '버스') return '(?:버스|bus|バス)';
+    if (t === '전철' || t === '철도') return '(?:지하철|기차|전철|철도|모노레일|트램|rail|train|subway|metro|monorail|tram)';
+    return esc(t);
+  };
+  const out = [];
+  String(text || '').split(/[,，]+/).forEach(raw => {
+    const c = raw.trim();
+    if (!c) return;
+    const neg = /^[!-]/.test(c);
+    const toks = c.replace(/^[!-]\s*/, '').split('|').map(x => x.replace(/^[!-]\s*/, '').trim()).filter(Boolean);
+    if (!toks.length) return;
+    out.push({ neg: neg, raw: c, re: new RegExp(toks.map(tokRe).join('|'), 'i') });
+  });
+  return out;
+}
+
+function rideHaystack_(st) {
+  return [st.line, st.full, st.ag, st.vehicle, st.from, st.to, st.head, st.jline, st.jfrom, st.jto, st.jhead]
+    .filter(Boolean).join(' ');
+}
+
+function ridesMatchRule_(rides, clauses) {
+  if (!clauses || !clauses.length) return true;
+  if (!rides.length) return false;
+  return clauses.every(cl => {
+    const hit = rides.some(st => cl.re.test(rideHaystack_(st)));
+    return cl.neg ? !hit : hit;
+  });
+}
+
+function rawRouteMatchesRule_(route, clauses) {
+  if (!clauses || !clauses.length) return true;
+  const rides = [];
+  ((route.legs && route.legs[0] && route.legs[0].steps) || []).forEach(s => {
+    if (s.travel_mode !== 'TRANSIT' || !s.transit_details) return;
+    const t = s.transit_details;
+    const l = t.line || {};
+    rides.push({
+      line: l.short_name || l.name || '',
+      full: l.name || '',
+      ag: (l.agencies && l.agencies[0] && l.agencies[0].name) || '',
+      vehicle: (l.vehicle && l.vehicle.name) || '',
+      from: t.departure_stop ? t.departure_stop.name : '',
+      to: t.arrival_stop ? t.arrival_stop.name : '',
+      head: t.headsign || '',
+    });
+  });
+  return ridesMatchRule_(rides, clauses);
+}
+
 // 선 모양만 필요할 때: 그 시각(먼 미래면 같은 요일 근사) 대중교통 경로 여러 개 중 고름 → 없으면 자동차
-// prefer: 노선 이름 일부 (예: 난카이, 南海, 라피트, JR). 해당 노선이 들어간 경로를 우선
+// prefer: 노선 규칙 (예: 난카이, 신칸센, !버스). 해당 규칙에 맞는 경로를 우선
 // roadOnly: 대중교통 경로는 건너뛰고 바로 도로 경로 모양 (메모 [도로])
 function fetchShape_(date, departMin, from, to, prefer, roadOnly) {
-  const re = prefer ? new RegExp(prefer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+  const clauses = prefer ? parseRouteRule_(prefer) : [];
   const lineNames = route => {
     const names = [];
     route.legs[0].steps.forEach(st => {
@@ -667,11 +753,11 @@ function fetchShape_(date, departMin, from, to, prefer, roadOnly) {
         .setMode(Maps.DirectionFinder.Mode.TRANSIT).setDepart(when[i]).setAlternatives(true).setLanguage('ko').getDirections();
       if (!out || out.status !== 'OK' || !out.routes || !out.routes.length) continue;
       let pick = out.routes[0], matched = false;
-      if (re) {
-        const m = out.routes.find(r => lineNames(r).some(n => re.test(n)));
+      if (clauses.length) {
+        const m = out.routes.find(r => rawRouteMatchesRule_(r, clauses));
         if (m) { pick = m; matched = true; }
       }
-      if (pick.overview_polyline) return { poly: pick.overview_polyline.points, line: lineNames(pick).join(' → '), matched: matched || !re };
+      if (pick.overview_polyline) return { poly: pick.overview_polyline.points, line: lineNames(pick).join(' → '), matched: matched || !clauses.length };
     } catch (e) {
       rethrowQuota_(e);
       // 다음 시각으로
@@ -681,7 +767,7 @@ function fetchShape_(date, departMin, from, to, prefer, roadOnly) {
     const out = Maps.newDirectionFinder().setOrigin(from.lat, from.lng).setDestination(to.lat, to.lng)
       .setMode(Maps.DirectionFinder.Mode.DRIVING).getDirections();
     if (out && out.status === 'OK' && out.routes && out.routes.length && out.routes[0].overview_polyline) {
-      return { poly: out.routes[0].overview_polyline.points, line: '도로', matched: !re };
+      return { poly: out.routes[0].overview_polyline.points, line: '도로', matched: !clauses.length };
     }
   } catch (e) { rethrowQuota_(e); /* 모양 없음 */ }
   return { poly: '', line: '', matched: false };
@@ -703,7 +789,7 @@ function fetchDirections_(date, departMin, from, to, mode, pref) {
         .setLanguage('ko');
       if (mode !== '도보') finder.setDepart(c.when);
       const usePref = !!pref && mode === '대중교통';
-      if (usePref) finder.setAlternatives(true);   // 후보 여러 개 받아서 패스 전철 경로 고름
+      if (usePref) finder.setAlternatives(true);   // 후보 여러 개 받아서 노선 고정·패스 전철 경로 고름
       const out = finder.getDirections();
       if (out && out.status === 'OK' && out.routes && out.routes.length) {
         return usePref ? pickPassRoute_(out.routes, c.when, mode, c.approx, pref)
@@ -717,28 +803,192 @@ function fetchDirections_(date, departMin, from, to, mode, pref) {
   return null;
 }
 
-// 주유패스 날 후보 고르기
-//  등급: 0 = 탑승이 전부 패스 노선 + 버스 없음 / 1 = 전부 패스 노선(버스 포함) / 2 = 일부 패스 / 3 = 해당 없음
+// 대중교통 후보 고르기 ([노선:…] 조건 우선 → 패스 날이면 패스 등급 우선 → 빠른 순)
+//  패스 등급: 0 = 탑승이 전부 패스 노선 + 버스 없음 / 1 = 전부 패스 노선(버스 포함) / 2 = 일부 패스 / 3 = 해당 없음
 //  가장 빠른 후보 + PASS_PREFER_MAX_EXTRA분 안에서 등급 낮은 것 → 같은 등급이면 빠른 것
-//  가장 빠른 후보가 아닌 걸 골랐으면 passExtra(늦어진 분)를 붙여서 돌려줌
 function pickPassRoute_(routes, when, mode, approx, pref) {
   const isBus = st => /버스|bus|バス/i.test(String(st.vehicle || ''));
-  const cands = routes.map(r => {
+  const clauses = pref && pref.rule ? parseRouteRule_(pref.rule) : [];
+  const all = routes.map(r => {
     const p = parseRoute_(r, when, mode, approx);
     let list = [];
     try { list = JSON.parse(p.steps || '[]'); } catch (e) { list = []; }
     const rides = list.filter(st => st.t === 'transit');
-    const cov = passCoverage_(p.steps || '', pref.re);
-    p.tier = cov === 'all' ? (rides.some(isBus) ? 1 : 0) : cov === 'some' ? 2 : (rides.length ? 3 : 0);   // 도보만이면 0원이라 0등급
+    if (pref && pref.re) {
+      const cov = passCoverage_(p.steps || '', pref.re);
+      p.tier = cov === 'all' ? (rides.some(isBus) ? 1 : 0) : cov === 'some' ? 2 : (rides.length ? 3 : 0);   // 도보만이면 0원이라 0등급
+    } else {
+      p.tier = 0;
+    }
+    p.matched = ridesMatchRule_(rides, clauses);
     return p;
   });
-  const fastest = cands.reduce((a, b) => b.minutes < a.minutes ? b : a);
-  const ok = cands.filter(c => c.minutes <= fastest.minutes + CONFIG.PASS_PREFER_MAX_EXTRA);
-  ok.sort((a, b) => (a.tier - b.tier) || (a.minutes - b.minutes));
-  const pick = ok[0];
-  if (pick !== fastest) pick.passExtra = pick.minutes - fastest.minutes;
-  delete pick.tier;
+  const matched = all.filter(c => c.matched);
+  const missed = clauses.length > 0 && !matched.length;
+  const pool = matched.length ? matched : all;
+  const fastest = pool.reduce((a, b) => b.minutes < a.minutes ? b : a);
+  let pick;
+  if (pref && pref.re) {
+    const ok = pool.filter(c => c.minutes <= fastest.minutes + CONFIG.PASS_PREFER_MAX_EXTRA);
+    ok.sort((a, b) => (a.tier - b.tier) || (a.minutes - b.minutes));
+    pick = ok[0];
+    if (pick !== fastest) pick.passExtra = pick.minutes - fastest.minutes;
+  } else {
+    pick = missed ? pool[0] : fastest;
+  }
+  if (missed) pick.ruleMissed = true;
+  all.forEach(c => { delete c.tier; delete c.matched; });
   return pick;
+}
+
+/* ── [경유역:우에노역] 분할 조회: 구글 대안 후보에 아예 안 나오는 환승 경로 강제 ── */
+
+let VIA_STATION_MEMO_ = null;
+function resolveViaStation_(name) {
+  const direct = parseCoord_(name);
+  if (direct) return direct;
+  if (!VIA_STATION_MEMO_) VIA_STATION_MEMO_ = innerWalkStore_();
+  const key = 'via|' + name;
+  const hit = parseCoord_(VIA_STATION_MEMO_[key]);
+  if (hit) return hit;
+  try {
+    const geocoder = Maps.newGeocoder().setLanguage(CONFIG.GEOCODE_LANG);
+    if (CONFIG.GEOCODE_REGION) geocoder.setRegion(CONFIG.GEOCODE_REGION);
+    const res = geocoder.geocode(name);
+    Utilities.sleep(CONFIG.SLEEP_MS);
+    if (res && res.status === 'OK' && res.results && res.results.length) {
+      const loc = res.results[0].geometry.location;
+      const val = loc.lat.toFixed(6) + ',' + loc.lng.toFixed(6);
+      PropertiesService.getScriptProperties().setProperty(key, val);
+      VIA_STATION_MEMO_[key] = val;
+      return { lat: Number(loc.lat.toFixed(6)), lng: Number(loc.lng.toFixed(6)) };
+    }
+  } catch (e) {
+    rethrowQuota_(e);
+  }
+  return null;
+}
+
+function fetchViaTransit_(date, departMin, from, to, pref, viaRule, quick, errors) {
+  const names = String(viaRule || '').split(/\s*(?:→|->|,|，)\s*/).map(s => s.trim()).filter(Boolean);
+  if (!names.length) return null;
+  const viaPts = [];
+  for (let i = 0; i < names.length; i++) {
+    const pt = resolveViaStation_(names[i]);
+    if (!pt) {
+      if (errors) errors.push(date + ' ' + from.place + ' → ' + to.place + ': [경유역:' + names[i] + '] 위치를 못 찾아 기본 경로로 계산함');
+      return null;
+    }
+    viaPts.push(pt);
+  }
+  const clauses = pref && pref.rule ? parseRouteRule_(pref.rule) : [];
+  const negRule = clauses.filter(c => c.neg).map(c => c.raw).join(', ');
+  const posClauses = clauses.filter(c => !c.neg);
+  const subPref = (pref && pref.re) || negRule ? { re: pref ? pref.re : null, rule: negRule } : null;
+
+  const pts = [from].concat(viaPts, [to]);
+  const subs = [];
+  let curMin = departMin;
+  let negMissed = false;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const sub = fetchDirections_(date, curMin, pts[i], pts[i + 1], '대중교통', subPref);
+    Utilities.sleep(CONFIG.SLEEP_MS);
+    if (!sub) {
+      if (errors) errors.push(date + ' ' + from.place + ' → ' + to.place + ': [경유역:' + viaRule + '] 구간 경로를 못 찾아 기본 경로로 계산함');
+      return null;
+    }
+    if (sub.ruleMissed) negMissed = true;
+    if (!quick && sub.steps && sub.steps.indexOf('"t":"transit"') !== -1 && sub.steps.indexOf('"jfrom"') === -1) {
+      sub.steps = enrichJa_(sub.steps, date, curMin, pts[i], pts[i + 1]);
+    }
+    subs.push(sub);
+    curMin += sub.minutes;
+  }
+  return mergeTransitSubs_(subs, posClauses, negMissed);
+}
+
+function mergeTransitSubs_(subs, posClauses, negMissed) {
+  const mergedSteps = [];
+  subs.forEach(sub => {
+    let list = [];
+    try { list = JSON.parse(sub.steps || '[]'); } catch (e) { list = []; }
+    list.forEach(st => {
+      const prev = mergedSteps[mergedSteps.length - 1];
+      if (prev && prev.t === 'walk' && st.t === 'walk') {
+        prev.min = (prev.min || 0) + (st.min || 0);
+        prev.m = (prev.m || 0) + (st.m || 0);
+        prev.poly = concatPolylines_(prev.poly, st.poly);
+      } else {
+        mergedSteps.push(Object.assign({}, st));
+      }
+    });
+  });
+  const rides = mergedSteps.filter(s => s.t === 'transit');
+  const parts = [];
+  mergedSteps.forEach(s => {
+    if (s.t === 'transit') parts.push(s.line + ' ' + s.from + '→' + s.to + ' (' + s.stops + '정거장)');
+    else if (s.min > 0) parts.push((s.t === 'walk' ? '도보 ' : '') + s.min + '분');
+  });
+  const approx = subs.some(x => String(x.summary || '').indexOf('[같은 요일 시간표 기준] ') === 0);
+  const summary = (approx ? '[같은 요일 시간표 기준] ' : '') + (rides.length ? parts.join(' → ') : '도보만');
+  let stepsJson = JSON.stringify(mergedSteps);
+  if (stepsJson.length > 45000) stepsJson = JSON.stringify(mergedSteps.map(x => Object.assign({}, x, { poly: '' })));
+  const posMissed = posClauses && posClauses.length ? !ridesMatchRule_(rides, posClauses) : false;
+  const out = {
+    minutes: subs.reduce((s, x) => s + x.minutes, 0),
+    summary: summary,
+    transfers: Math.max(rides.length - 1, 0),
+    polyline: subs.reduce((acc, x) => concatPolylines_(acc, x.polyline), ''),
+    fare: subs.every(x => x.fare !== '' && x.fare != null) ? subs.reduce((s, x) => s + Number(x.fare), 0) : '',
+    meters: subs.every(x => x.meters !== '' && x.meters != null) ? subs.reduce((s, x) => s + Number(x.meters), 0) : '',
+    traffic: '',
+    steps: stepsJson,
+  };
+  if (negMissed || posMissed) out.ruleMissed = true;
+  if (subs.some(x => x.passExtra != null)) out.passExtra = subs.reduce((s, x) => s + (x.passExtra || 0), 0);
+  return out;
+}
+
+function decodePolyE5_(str) {
+  const s = String(str || '');
+  const out = [];
+  let i = 0, lat = 0, lng = 0;
+  while (i < s.length) {
+    let b, shift = 0, r = 0;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i < s.length);
+    lat += (r & 1) ? ~(r >> 1) : (r >> 1);
+    shift = 0; r = 0;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i < s.length);
+    lng += (r & 1) ? ~(r >> 1) : (r >> 1);
+    out.push([lat, lng]);
+  }
+  return out;
+}
+
+function encodePolyE5_(pts) {
+  const enc = v => {
+    let n = v < 0 ? ~(v << 1) : (v << 1);
+    let s = '';
+    while (n >= 0x20) { s += String.fromCharCode((0x20 | (n & 0x1f)) + 63); n >>>= 5; }
+    return s + String.fromCharCode(n + 63);
+  };
+  let out = '', pLat = 0, pLng = 0;
+  pts.forEach(p => {
+    out += enc(p[0] - pLat) + enc(p[1] - pLng);
+    pLat = p[0]; pLng = p[1];
+  });
+  return out;
+}
+
+function concatPolylines_(a, b) {
+  if (!a) return b || '';
+  if (!b) return a || '';
+  const pa = decodePolyE5_(a), pb = decodePolyE5_(b);
+  if (!pa.length) return b;
+  if (!pb.length) return a;
+  const last = pa[pa.length - 1];
+  const rest = (last[0] === pb[0][0] && last[1] === pb[0][1]) ? pb.slice(1) : pb;
+  return encodePolyE5_(pa.concat(rest));
 }
 
 function parseRoute_(route, when, mode, approx) {
