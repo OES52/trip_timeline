@@ -2,16 +2,18 @@
 //  전: 전광판 카운트다운 + 날짜별 여정 / 중: 지금·다음 + 길찾기 + 오늘 남은 일정 / 후: 여정 돌아보기
 import { view, tn, nowMs, go, user } from '../data/store.js';
 import { recordArrivalNow } from '../data/records.js';
-import { dayLabel, md, fmtDur, hhmm, toMin } from '../lib/time.js';
+import { dayLabel, md, fmtDur, fmtMin } from '../lib/time.js';
 import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, MODE_KEY } from '../lib/trip.js';
 import { money } from '../lib/money.js';
 import { stepNow } from '../lib/steps.js';
-import { navUrl, haversine, fmtDist, walkMin } from '../lib/geo.js';
-import { pos } from '../data/location.js';
+import { navUrl, fmtDist } from '../lib/geo.js';
+import { liveEta } from '../lib/liveEta.js';
+import { pos, geoState, startGeo } from '../data/location.js';
 import { onColor } from '../lib/colors.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Board } from '../ui/Board.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
+import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { MODE_ICON } from '../ui/icons.js';
 import { Hm } from '../ui/Hm.jsx';
@@ -62,14 +64,17 @@ function NextUp({ v, now }) {
   const pl = placeOf(v, next);
   const books = bookingsFor(v, next, user.value ? user.value.id : '');
   const showable = canShow(pl);
+  const isToday = next.date === now.date;
+  const live = isToday && !arr && pos.value ? liveEta(v, next, pos.value, now.min) : null;
+  const isTransit = !!(seg && seg.mode === '대중교통' && !(seg.taxi && seg.taxi.on));
   // 계획보다 일찍 닿았을 때도 여기서 바로 도착을 적을 수 있게 (보기 전용 사용자는 버튼 없음)
-  const showRec = !!(user.value && user.value.canStamp) && next.date === now.date && !arr;
+  const showRec = !!(user.value && user.value.canStamp) && isToday && !arr;
   return (
     <section class={'nextup' + (showRec ? ' has-rec' : '')} aria-label="다음 장소로 가기">
       <div class="nextup-t">
         <p class="nextup-n">{pname(v, next)}</p>
         <p class="nextup-s">
-          {next.date === now.date
+          {isToday
             ? <><span class="num">{pr != null ? <Hm min={pr} /> : <Hm s={next.arrive} />}</span> 도착{rm != null && rm > 0 ? ', ' + fmtDur(rm) + ' 남음' : ''}</>
             : <>{dayLabel(next.date)} <span class="num"><Hm s={next.arrive} /></span></>}
         </p>
@@ -79,14 +84,19 @@ function NextUp({ v, now }) {
             {segRides(seg).slice(0, 2).map((r, i) => <span class="line" key={i} style={r.color ? { '--lc': r.color, '--lt': onColor(r.color) } : undefined}>{r.line}</span>)}
           </p>
         )}
-        {seg && next.date === now.date && <StepNow seg={seg} now={now} />}
-        <WalkEta v={v} p={next} now={now} pr={pr} />
+        {seg && isToday && <StepNow seg={seg} now={now} step={live && live.gpsStep} />}
+        {isToday && !arr && <LiveEta live={live} />}
         {arr && <p class="nextup-s note-ok">실제 <span class="num">{arr}</span> 도착 기록함</p>}
       </div>
       <div class="nextup-act">
         {showRec && <button type="button" class="btn btn-plate" onClick={() => recordArrivalNow(next)}><Icon name="clock" />도착 기록</button>}
         <a class="btn btn-exit" href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>
       </div>
+      {isTransit && !arr && (
+        <div class="nextup-trains">
+          <NextTrains date={next.date} order={next.order} useGps={isToday} />
+        </div>
+      )}
       {(books.length > 0 || showable) && (
         <div class="nextup-more">
           <BookingButtons list={books} />
@@ -103,9 +113,9 @@ const Line = ({ r }) => (
 );
 const toward = r => (r.head ? <span class="nextup-head"> · {r.head} 방면</span> : null);
 
-/** 대중교통 구간: 지금 할 일 한 줄 (탈 역·시각 / 내릴 역·시각 / 갈아탈 곳). 계획 시각 기준 */
-function StepNow({ seg, now }) {
-  const st = stepNow(seg, now.min);
+/** 대중교통 구간: 지금 할 일 한 줄 (탈 역·시각 / 내릴 역·시각 / 갈아탈 곳). GPS 위치가 잡히면 실제 단계 기준 */
+function StepNow({ seg, now, step }) {
+  const st = step || stepNow(seg, now.min);
   if (!st) return null;
   const r = st.ride;
   if (st.kind === 'walk') {
@@ -114,7 +124,10 @@ function StepNow({ seg, now }) {
   if (st.kind === 'ride') {
     return (
       <>
-        <p class="nextup-step"><Line r={r} />타는 중 · <span class="num">{r.arr}</span> {r.to}에서 내림</p>
+        <p class="nextup-step">
+          <Line r={r} />타는 중 · <span class="num">{r.arr}</span> {r.to}에서 내림
+          {st.remRide != null && <span class="nextup-head"> (약 {st.remRide}분 남음)</span>}
+        </p>
         {st.next && <p class="nextup-s">다음: <span class="num">{st.next.dep}</span> {st.next.from}에서 <Line r={st.next} /> 갈아타기</p>}
       </>
     );
@@ -122,24 +135,97 @@ function StepNow({ seg, now }) {
   return (
     <p class="nextup-step">
       <span class="num">{r.dep}</span> {r.from}에서 <Line r={r} />{st.kind === 'transfer' ? '갈아타기' : '타기'}{toward(r)}
+      {st.missed && <em class="note-late"> · 계획 시각 지남</em>}
     </p>
   );
 }
 
-/** 위치를 켰을 때: 지금 걸어가면 몇 시 도착인지, 계획보다 여유/늦음 (2.5km 안), 멀면 거리만 */
-function WalkEta({ v, p, now, pr }) {
-  const me = pos.value;
-  if (!me || p.date !== now.date || p.lat == null || arrivedAt(v, p)) return null;
-  const d = haversine([me.lat, me.lng], [p.lat, p.lng]);
-  if (d > 2500) return <p class="nextup-s"><Icon name="nav" />여기서 직선 <span class="num">{fmtDist(d)}</span></p>;
-  const eta = now.min + walkMin(d);
-  const plan = pr != null ? pr : toMin(p.arrive);
-  const diff = plan == null ? null : plan - eta;
+/** 실시간 GPS 기준 예상 도착·남은 시간·지연·진행률 (꺼져 있으면 바로 켤 수 있는 단추) */
+function LiveEta({ live }) {
+  const gs = geoState.value;
+  if (!pos.value) {
+    if (gs === 'off') {
+      return (
+        <button type="button" class="live-on" onClick={startGeo}>
+          <Icon name="nav" />실시간 위치 켜서 남은 시간·지연 보기
+        </button>
+      );
+    }
+    if (gs === 'on') return <p class="nextup-s"><Icon name="nav" />GPS 위치 잡는 중…</p>;
+    return null;
+  }
+  if (!live) return null;
+
+  if (live.phase === 'far') {
+    return <p class="nextup-s"><Icon name="nav" />여기서 직선 <span class="num">{fmtDist(live.dist)}</span></p>;
+  }
+  if (live.phase === 'before_depart') {
+    return (
+      <p class="nextup-s">
+        <Icon name="clock" />출발 전 · <span class="num">{fmtMin(live.schedDep)}</span> 출발까지{' '}
+        <span class="num">{live.waitDep > 0 ? fmtDur(live.waitDep) : '지금 출발'}</span>
+      </p>
+    );
+  }
+  if (live.phase === 'arriving') {
+    return (
+      <div class="live">
+        <p class="live-main">
+          <Icon name="pin" /><b>거의 도착</b> · <span class="num">{fmtDist(live.dist)}</span>
+          {live.diff != null && (
+            live.diff >= 0
+              ? <em class="note-ok"> · {live.diff === 0 ? '정시' : live.diff + '분 여유'}</em>
+              : <em class="note-late"> · {-live.diff}분 늦음</em>
+          )}
+        </p>
+      </div>
+    );
+  }
+
+  const diffNode = live.diff == null ? null
+    : live.diff > 0 ? <em class="note-ok"> · {live.diff}분 여유</em>
+    : live.diff === 0 ? <em class="note-ok"> · 정시 예상</em>
+    : <em class="note-late"> · {-live.diff}분 늦음</em>;
+
+  let sub = null;
+  if (live.phase === 'not_departed') {
+    sub = <p class="live-sub note-late">아직 출발 전 (계획 출발 {fmtMin(live.schedDep)} +{live.lateDep}분) · 지금 출발 시</p>;
+  } else if (live.phase === 'board_walk') {
+    const stn = live.walkToStn === 0
+      ? '승차역 대기 중'
+      : '승차역까지 도보 약 ' + live.walkToStn + '분' + (live.stnDist != null ? ' (' + fmtDist(live.stnDist) + ')' : '');
+    const margin = live.trainMargin == null ? null
+      : live.trainMargin >= 0 ? <em class="note-ok"> · {live.ride.dep} 열차 {live.trainMargin}분 여유</em>
+      : <em class="note-late"> · {live.ride.dep} 열차 {-live.trainMargin}분 부족</em>;
+    sub = <p class="live-sub">{stn}{margin}</p>;
+  } else if (live.phase === 'transfer') {
+    sub = live.missed
+      ? <p class="live-sub note-late">계획 환승({live.ride.dep}) 지남 · 아래 다음 차량 확인</p>
+      : live.trainMargin != null
+        ? <p class="live-sub">환승 대기 · {live.ride.dep} 출발까지 {live.trainMargin}분 여유</p>
+        : null;
+  } else if (live.phase === 'final_walk' || live.phase === 'walk') {
+    sub = <p class="live-sub">남은 도보 거리 약 <span class="num">{fmtDist(live.dist)}</span></p>;
+  } else if (live.approx) {
+    sub = <p class="live-sub">경로 밖 이동 · 직선 <span class="num">{fmtDist(live.dist)}</span> 기준 어림</p>;
+  }
+
   return (
-    <p class="nextup-s">
-      <Icon name="walk" />지금 걸어가면 <span class="num">{hhmm(eta)}</span> 도착 · <span class="num">{fmtDist(d)}</span>
-      {diff != null && (diff >= 0 ? <em class="note-ok"> · {diff}분 여유</em> : <em class="note-late"> · {-diff}분 늦음</em>)}
-    </p>
+    <div class={'live' + (live.diff != null && live.diff < -3 ? ' is-late' : '')}>
+      <p class="live-main">
+        <Icon name={live.phase === 'walk' || live.phase === 'final_walk' ? 'walk' : 'nav'} />
+        <span>GPS 예상 <b class="num">{fmtMin(live.eta)}</b> 도착</span>
+        {live.remMin > 0 && <span>· <b class="num">{fmtDur(live.remMin)}</b> 남음</span>}
+        {diffNode}
+      </p>
+      {sub}
+      {live.progress != null && live.progress > 0 && (
+        <div class="live-prog" aria-label={'이동 진행률 ' + live.progress + '%'}>
+          <i class="live-bar"><b style={{ width: live.progress + '%' }} /></i>
+          <span class="num">{live.progress}%</span>
+        </div>
+      )}
+    </div>
   );
 }
 

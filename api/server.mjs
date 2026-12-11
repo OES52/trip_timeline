@@ -2,6 +2,7 @@
 //  GET  /api/data                 일정 데이터. 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
 //  GET  /api/events               SSE: 데이터가 바뀌면 {v} 알림 → 화면이 다시 받음 (친구 도장·도착 실시간)
 //  POST /api/call   {fn, args}    쓰기·PIN 확인. PIN은 여기서 먼저 확인 (틀리면 Apps Script까지 안 감), 레이트 리밋
+//  GET  /api/departures?date=…&order=…[&lat=…&lng=…]  지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …), 45초 캐시
 //  POST /api/hook/invalidate      Apps Script가 시트 바뀌면 부름 (X-Trip-Key)
 //  POST /api/admin  {op, ...}     관리용 시트 읽기·쓰기 (Authorization: Bearer ADMIN_KEY, 없으면 꺼짐). Apps Script Admin.js
 //  GET  /api/photo?u=URL[&w=160|480|960]  장소 사진을 받아 디스크에 캐시 (사설 IP 차단). w가 있으면 그 폭의 webp로 줄여서
@@ -12,7 +13,7 @@
 //  POST /api/login  {code}        접속 코드 확인 → 세션 쿠키 (ACCESS_CODE 있을 때)
 //  GET  /api/session              세션 있는지 {need, ok}
 //  GET  /healthz
-//  ACCESS_CODE가 있으면 data·events·call·photo·push는 세션 쿠키 없으면 401. 지도 타일은 그대로 공개
+//  ACCESS_CODE가 있으면 data·events·call·departures·photo·push는 세션 쿠키 없으면 401. 지도 타일은 그대로 공개
 //  환경변수: APPS_SCRIPT_URL, PROXY_KEY (필수) / VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (알림)
 //           ACCESS_CODE (일정 보기 접속 코드, 비우면 잠금 없음), SESSION_DAYS(90), ADMIN_KEY (관리용 시트 읽기·쓰기, 비우면 꺼짐)
 //           DATA_DIR(/data), PORT(8080), PHOTO_CACHE_MB(500), XFF_HOPS(2), FRESH_SEC(30)
@@ -813,8 +814,55 @@ async function apiAdmin(req, res) {
   }
 }
 
+/* ── 실시간 다음 차량 조회 (/api/departures) ── */
+const depCache = new Map();   // key → { at, result, inflight }
+async function apiDepartures(req, res, sp) {
+  const ip = clientIp(req);
+  const wait = limited('dep|' + ip, 20, 60000);
+  if (wait) return fail(req, res, 429, '요청이 너무 많음. ' + wait + '초 뒤 다시', { 'Retry-After': String(wait) });
+  const date = String(sp.get('date') || '').trim();
+  const order = Number(sp.get('order'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(order > 0)) return fail(req, res, 400, '날짜·순서가 올바르지 않음');
+  const rawLat = sp.get('lat'), rawLng = sp.get('lng');
+  const hasGps = rawLat != null && rawLng != null && rawLat !== '' && rawLng !== '' &&
+    isFinite(Number(rawLat)) && isFinite(Number(rawLng)) &&
+    Math.abs(Number(rawLat)) <= 90 && Math.abs(Number(rawLng)) <= 180;
+  const lat = hasGps ? Number(rawLat) : null;
+  const lng = hasGps ? Number(rawLng) : null;
+  // 약 200m 격자 단위로 묶어 연속 조회·동행자 동시 조회 시 Apps Script 지도 할당량 절약
+  const grid = hasGps ? Math.round(lat * 500) + ',' + Math.round(lng * 500) : 'plan';
+  const key = date + '#' + order + '|' + grid;
+  const ttl = sp.get('fresh') === '1' ? 15000 : 45000;
+  const now = Date.now();
+  const hit = depCache.get(key);
+  if (hit && hit.result && now - hit.at < ttl) return ok(req, res, hit.result);
+  let p = hit && hit.inflight;
+  if (!p) {
+    p = gas('POST', null, { fn: 'nextDepartures', args: [{ date, order, lat, lng }], key: PROXY_KEY })
+      .then(result => {
+        depCache.set(key, { at: Date.now(), result, inflight: null });
+        if (depCache.size > 120) {
+          const t = Date.now();
+          for (const [k, v] of depCache) if (!v.inflight && t - v.at > 180000) depCache.delete(k);
+        }
+        return result;
+      })
+      .catch(e => {
+        const cur = depCache.get(key);
+        if (cur && cur.inflight === p) depCache.delete(key);
+        throw e;
+      });
+    depCache.set(key, { at: hit ? hit.at : 0, result: hit ? hit.result : null, inflight: p });
+  }
+  try {
+    ok(req, res, await p);
+  } catch (e) {
+    fail(req, res, 502, e.message);
+  }
+}
+
 // 세션이 있어야 하는 주소 (지도 타일·healthz·hook·login·admin(자체 키)은 제외)
-const NEED_SESSION = /^\/api\/(data|events|call|photo|push\/(key|subscribe|unsubscribe|test))$/;
+const NEED_SESSION = /^\/api\/(data|events|call|departures|photo|push\/(key|subscribe|unsubscribe|test))$/;
 
 /* ── 서버 ── */
 const server = http.createServer(async (req, res) => {
@@ -828,6 +876,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/data' && req.method === 'GET') return await apiData(req, res);
     if (p === '/api/events' && req.method === 'GET') return apiEvents(req, res);
     if (p === '/api/call' && req.method === 'POST') return await apiCall(req, res);
+    if (p === '/api/departures' && req.method === 'GET') return await apiDepartures(req, res, url.searchParams);
     if (p === '/api/photo' && req.method === 'GET') return await apiPhoto(req, res, url.searchParams);
     if (p.indexOf('/api/map/ofm/') === 0 && req.method === 'GET') return await apiMap(req, res, p.slice('/api/map/ofm/'.length));
     if (p === '/api/admin' && req.method === 'POST') return await apiAdmin(req, res);

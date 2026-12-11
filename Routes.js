@@ -1154,3 +1154,147 @@ function loadRouteCache_(sh) {
   });
   return cache;
 }
+
+/* ── 실시간 다음 차량 조회 (웹앱 "다음 차량 보기": N분 뒤, N+M분 뒤 …) ── */
+
+function pointExit_(p) {
+  const via = Array.isArray(p.via) && p.via.length ? p.via[p.via.length - 1] : null;
+  const vLat = via ? (Array.isArray(via) ? via[0] : via.lat) : null;
+  const vLng = via ? (Array.isArray(via) ? via[1] : via.lng) : null;
+  if (p.endLat != null && p.endLng != null) return { lat: p.endLat, lng: p.endLng };
+  if (vLat != null && vLng != null) return { lat: vLat, lng: vLng };
+  return { lat: p.lat, lng: p.lng };
+}
+
+// req: { date: 'YYYY-MM-DD', order: 도착 장소 순서, lat?: 내 위치, lng?: 내 위치 }
+//  내 위치가 구간 주변(출발·도착 중 한 곳에서 구간 길이×1.35 또는 5km 안)이면 내 위치에서, 멀면(한국에서 미리 확인 등) 출발 장소에서 조회
+function nextDepartures_(req) {
+  const date = String((req && req.date) || '').trim();
+  const order = Number(req && req.order);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !order) throw new Error('날짜·순서가 없음');
+
+  let base = cacheGet_();
+  if (!base) {
+    base = buildMapBase_();
+    cachePut_(base);
+  }
+  const dayPts = (base.points || []).filter(p => p.date === date);
+  const idx = dayPts.findIndex(p => Number(p.order) === order);
+  if (idx <= 0) throw new Error('구간을 못 찾음');
+  const prev = dayPts[idx - 1];
+  const dest = dayPts[idx];
+  if (prev.lat == null || dest.lat == null) throw new Error('좌표가 없음');
+
+  const defOrig = pointExit_(prev);
+  const legDist = distanceM_(defOrig.lat, defOrig.lng, dest.lat, dest.lng);
+  const gLat = req && req.lat != null && req.lat !== '' ? Number(req.lat) : NaN;
+  const gLng = req && req.lng != null && req.lng !== '' ? Number(req.lng) : NaN;
+  let useGps = false;
+  if (isFinite(gLat) && isFinite(gLng)) {
+    const dFrom = distanceM_(gLat, gLng, defOrig.lat, defOrig.lng);
+    const dTo = distanceM_(gLat, gLng, dest.lat, dest.lng);
+    if (Math.min(dFrom, dTo) <= Math.max(5000, legDist * 1.35) && dTo > 120) useGps = true;
+  }
+  const orig = useGps ? { lat: gLat, lng: gLng } : defOrig;
+
+  const memo = String(prev.memo || '');
+  const lineM = memo.match(/\[노선\s*:\s*([^\]]+)\]/);
+  const viaM = memo.match(/\[경유역\s*:\s*([^\]]+)\]/);
+  let clauses = lineM ? parseRouteRule_(lineM[1].trim()) : [];
+  let targetPt = { lat: dest.lat, lng: dest.lng };
+  let toVia = '';
+  if (viaM) {
+    const firstViaName = viaM[1].split(/\s*(?:→|->|,|，)\s*/).map(s => s.trim()).filter(Boolean)[0] || '';
+    const vPt = firstViaName ? resolveViaStation_(firstViaName) : null;
+    if (vPt && distanceM_(orig.lat, orig.lng, vPt.lat, vPt.lng) > 400) {
+      targetPt = vPt;
+      toVia = firstViaName;
+      clauses = clauses.filter(c => c.neg);
+    }
+  }
+
+  const nowMs = Date.now();
+  let cursorMs = nowMs;
+  const items = [];
+  const seen = {};
+  const hm = ms => Utilities.formatDate(new Date(ms), CONFIG.TRIP_TZ, 'HH:mm');
+
+  for (let iter = 0; iter < 3 && items.length < 3; iter++) {
+    if (iter > 0) Utilities.sleep(CONFIG.SLEEP_MS);
+    let out;
+    try {
+      out = Maps.newDirectionFinder()
+        .setOrigin(orig.lat, orig.lng)
+        .setDestination(targetPt.lat, targetPt.lng)
+        .setMode(Maps.DirectionFinder.Mode.TRANSIT)
+        .setDepart(new Date(cursorMs))
+        .setAlternatives(true)
+        .setLanguage('ko')
+        .getDirections();
+    } catch (e) {
+      rethrowQuota_(e);
+      break;
+    }
+    if (!out || out.status !== 'OK' || !out.routes || !out.routes.length) break;
+    const transitRoutes = out.routes.filter(r =>
+      ((r.legs && r.legs[0] && r.legs[0].steps) || []).some(s => s.travel_mode === 'TRANSIT' && s.transit_details));
+    if (!transitRoutes.length) break;
+
+    const matched = clauses.length ? transitRoutes.filter(r => rawRouteMatchesRule_(r, clauses)) : transitRoutes;
+    const pool = matched.length ? matched : transitRoutes;
+    const batchLeaves = [];
+
+    pool.forEach(r => {
+      const leg = r.legs[0];
+      const steps = leg.steps || [];
+      const ri = steps.findIndex(s => s.travel_mode === 'TRANSIT' && s.transit_details && s.transit_details.departure_time);
+      if (ri < 0) return;
+      const td = steps[ri].transit_details;
+      const depMs = Number(td.departure_time.value) * 1000;
+      if (!isFinite(depMs) || depMs < nowMs - 60000) return;
+      const walkSec = steps.slice(0, ri).reduce((s, st) => s + ((st.duration && st.duration.value) || 0), 0);
+      const leaveMs = depMs - walkSec * 1000;
+      batchLeaves.push(leaveMs);
+
+      const rides = steps.filter(s => s.travel_mode === 'TRANSIT' && s.transit_details);
+      const lastTd = rides[rides.length - 1].transit_details;
+      const arrSec = (leg.arrival_time && leg.arrival_time.value) || (lastTd.arrival_time && lastTd.arrival_time.value) || 0;
+      const arrMs = arrSec ? Number(arrSec) * 1000 : 0;
+      const lineObj = td.line || {};
+      const line = lineObj.short_name || lineObj.name || '대중교통';
+      const station = td.departure_stop ? td.departure_stop.name : '';
+      const dep = hm(depMs);
+      const dedupeKey = [line, station, dep].join('|');
+      if (seen[dedupeKey]) return;
+      seen[dedupeKey] = true;
+      items.push({
+        depMs: depMs,
+        arrMs: arrMs,
+        dep: dep,
+        arr: arrMs ? hm(arrMs) : '',
+        walkMin: Math.round(walkSec / 60),
+        line: line,
+        full: lineObj.name || '',
+        color: lineObj.color || '',
+        vehicle: (lineObj.vehicle && lineObj.vehicle.name) || '',
+        head: td.headsign || '',
+        station: station,
+        toStation: td.arrival_stop ? td.arrival_stop.name : '',
+        transfers: Math.max(rides.length - 1, 0),
+      });
+    });
+
+    if (!batchLeaves.length) break;
+    const earliestLeave = Math.min.apply(null, batchLeaves);
+    cursorMs = Math.max(cursorMs + 60000, earliestLeave + 60000);
+  }
+
+  items.sort((a, b) => a.depMs - b.depMs);
+  return {
+    at: nowMs,
+    origin: useGps ? 'gps' : 'plan',
+    fromName: useGps ? '내 위치' : prev.place,
+    toVia: toVia,
+    items: items.slice(0, 4),
+  };
+}

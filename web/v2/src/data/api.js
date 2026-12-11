@@ -1,6 +1,7 @@
 // 서버 호출. 홈랩 프록시(/api) 하나만 봄
 //  GET  /api/data            일정 전체
 //  POST /api/call {fn,args}  쓰기 (도장·도착·지출·일정 조정)
+//  GET  /api/departures      지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …)
 //  POST /api/login {code}    접속 코드
 //  GET  /api/events          SSE: 데이터가 바뀌면 { v } 알림
 const API = '/api';
@@ -23,6 +24,19 @@ export async function fetchData() {
   let res;
   try { res = await fetch(API + '/data', { cache: 'no-cache', credentials: 'same-origin' }); }
   catch (e) { throw new ApiError('연결 안 됨', 0); }
+  return read(res);
+}
+
+export async function fetchDepartures(date, order, coords, fresh) {
+  const q = new URLSearchParams({ date: String(date), order: String(order) });
+  if (coords && coords.lat != null && coords.lng != null) {
+    q.set('lat', Number(coords.lat).toFixed(5));
+    q.set('lng', Number(coords.lng).toFixed(5));
+  }
+  if (fresh) q.set('fresh', '1');
+  let res;
+  try { res = await fetch(API + '/departures?' + q.toString(), { cache: 'no-store', credentials: 'same-origin' }); }
+  catch (e) { throw new ApiError('오프라인이거나 연결이 안 됨', 0); }
   return read(res);
 }
 
