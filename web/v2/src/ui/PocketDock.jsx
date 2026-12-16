@@ -151,10 +151,10 @@ export function PocketHub() {
             </button>
 
             <button type="button" class="dock-tile is-scan"
-              onClick={() => { haptic('tap'); close(); ocrOpen.value = { targetKey: spendTarget ? vk(spendTarget) : null }; }}>
+              onClick={() => { haptic('tap'); close(); ocrOpen.value = { mode: 'menu-v', targetKey: spendTarget ? vk(spendTarget) : null }; }}>
               <span class="dock-ic"><Icon name="scan" /></span>
-              <b>가격표·영수증 스캔</b>
-              <span>카메라 OCR → 엔·원 환산</span>
+              <b>메뉴판·가격 스캔</b>
+              <span>일본어 세로 메뉴 해설·환산</span>
             </button>
 
             <button type="button" class="dock-tile is-compass"

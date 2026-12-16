@@ -10,6 +10,7 @@ import { fmtHM } from '../lib/time.js';
 import { Icon } from './Icon.jsx';
 import { ICONS } from './icons.js';
 import { OFM, proxied, LOCALE, hasWebGL, BtnControl, POI, readPoi, savePoi, applyMapBase } from './mapBase.js';
+import { landmarksForPoints } from '../lib/landmarks.js';
 import { ReplayPanel } from './Replay.jsx';
 
 // 경로 선 모양 (GL 식)
@@ -71,17 +72,18 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
   const isDark = darkTheme.value;
   const box = useRef(null);
   const card = useRef(null);
-  const S = useRef({ map: null, ml: null, markers: new Map(), planes: [], ends: [], coords: [], sig: '', fitFor: null, needFit: false, eased: null, occ: 0, snap: 'wide' }).current;
+  const S = useRef({ map: null, ml: null, three: null, threeLoading: false, markers: new Map(), planes: [], ends: [], coords: [], sig: '', fitFor: null, needFit: false, eased: null, occ: 0, snap: 'wide' }).current;
   S.occ = occludedBottom || 0;
   S.snap = snap;
   const [phase, setPhase] = useState('loading');   // loading | ready | error | nogl
   const [gen, setGen] = useState(0);               // 스타일이 (다시) 실릴 때마다 +1 → 선·핀을 다시 그림
   const [attempt, setAttempt] = useState(0);       // "다시 불러오기"
   const [all, setAll] = useState(false);           // 여행 전체 날짜 한꺼번에
-  const [is3d, set3d] = useState(false);           // 기울여서 3D 건물 보기
+  const [is3d, set3d] = useState(false);           // 기울여서 3D 건물·랜드마크 보기
   const [menu, setMenu] = useState(false);         // 시설 표시 고르기
   const [poi, setPoi] = useState(readPoi);
   const [rp, setRp] = useState(false);             // 하루 리플레이
+  const [threeCtrl, setThreeCtrl] = useState(null);
 
   const pts = dayPoints(v, date).filter(p => p.lat != null && p.lng != null);
   const fitKey = all ? '*' : date;
@@ -172,6 +174,8 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
       S.markers.clear();
       S.planes = [];
       S.ends = [];
+      if (S.three) { S.three.dispose(); S.three = null; setThreeCtrl(null); }
+      S.threeLoading = false;
       S.map = null;
       S.sig = '';
       S.fitFor = null;
@@ -342,6 +346,39 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
     if (!S.ctl) return;
     S.ctl.set('3d', is3d); S.ctl.set('poi', menu || POI.some(o => poi[o.id] && o.id !== 'exit')); S.ctl.set('all', all); S.ctl.set('rp', rp);
   }, [is3d, menu, poi, all, rp, phase]);
+  // Three.js 3D 일본 랜드마크 & 달리는 N700S 신칸센 레이어 (3D 모드 또는 리플레이 진입 시 지연 로드)
+  useEffect(() => {
+    const map = S.map;
+    if (phase !== 'ready' || !map || !S.ml) return;
+    const want3d = is3d || rp;
+    if (S.three) {
+      S.three.setDark(isDark);
+      S.three.setLandmarksVisible(want3d);
+      if (want3d && !map.getLayer('trip-3d-models')) {
+        try { map.addLayer(S.three.layer); } catch (e) { /* 무시 */ }
+      }
+      return;
+    }
+    if (!want3d || S.threeLoading) return;
+    S.threeLoading = true;
+    import('./map3d.js')
+      .then(({ createMap3DController }) => createMap3DController(S.ml, {
+        landmarks: landmarksForPoints(v.points),
+        dark: isDark,
+      }))
+      .then(ctrl => {
+        if (!S.map || S.map !== map) { ctrl.dispose(); return; }
+        S.three = ctrl;
+        S.threeLoading = false;
+        ctrl.setLandmarksVisible(true);
+        if (!map.getLayer('trip-3d-models')) {
+          try { map.addLayer(ctrl.layer); } catch (e) { /* 무시 */ }
+        }
+        setThreeCtrl(ctrl);
+      })
+      .catch(() => { S.threeLoading = false; });
+  }, [phase, gen, is3d, rp, isDark]);
+
   // 날짜를 바꾸면 리플레이는 끝냄
   useEffect(() => { setRp(false); }, [date]);
 
@@ -392,7 +429,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
           </ol>
         </section>
       )}
-      {phase === 'ready' && rp && S.map && <ReplayPanel map={S.map} ml={S.ml} v={v} date={date} onClose={() => setRp(false)} />}
+      {phase === 'ready' && rp && S.map && <ReplayPanel map={S.map} ml={S.ml} map3d={threeCtrl} v={v} date={date} onClose={() => setRp(false)} />}
       {phase === 'ready' && cur && !all && !rp && snap !== 'half' && (
         <section class="mapcard" ref={card} aria-label="고른 장소">
           <button type="button" class="mapcard-main" onClick={() => { pick(vk(cur), 'map'); setPlanView('half'); }}

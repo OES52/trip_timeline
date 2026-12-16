@@ -9,8 +9,8 @@ function serviceWorker() {
     name: 'trip-sw',
     apply: 'build',
     generateBundle(_, bundle) {
-      // 글꼴 나머지 조각(-ext-)과 OCR 지연 청크(tesseract)는 쓸 때만 받음: 자주 쓰는 자산만 미리 저장
-      const files = Object.keys(bundle).filter(f => f !== 'index.html' && !/PretendardJP.*\.woff2$/.test(f) && !/-ext-[^/]+\.woff2$/.test(f) && !/tesseract/i.test(f) && !/\.woff$/.test(f) && !/\.map$/.test(f));
+      // 글꼴 나머지 조각(-ext-)과 지연 로드 대용량 청크(tesseract/three/chart)는 쓸 때만 받음(이후 cacheFirst로 오프라인 유지)
+      const files = Object.keys(bundle).filter(f => f !== 'index.html' && !/PretendardJP.*\.woff2$/.test(f) && !/-ext-[^/]+\.woff2$/.test(f) && !/(tesseract|three|chart)/i.test(f) && !/\.woff$/.test(f) && !/\.map$/.test(f));
       const list = ['/v2/index.html'].concat(files.map(f => '/v2/' + f));
       const version = createHash('sha1').update(files.sort().join('|')).digest('hex').slice(0, 10);
       const src = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8')

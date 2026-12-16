@@ -68,8 +68,10 @@ function buildPopMap(v, date) {
   return map;
 }
 
-export function ReplayPanel({ map, ml, v, date, onClose }) {
+export function ReplayPanel({ map, ml, map3d, v, date, onClose }) {
   const R = useRef(null);
+  const m3dRef = useRef(map3d);
+  m3dRef.current = map3d;
   const st = useRef({
     u: 0, last: null, raf: 0, camZ: null, camP: 0, camB: 0, initCam: false, dt: 0,
     prevIdx: -1, lastIcon: '', lastColor: '',
@@ -126,6 +128,7 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
       render(null, popBox);
       popMarker.remove();
       marker.remove();
+      if (m3dRef.current) m3dRef.current.setVehicle(null);
       try { map.removeLayer('rp-trail'); map.removeSource('rp'); } catch (err) { /* 스타일이 바뀌었으면 이미 없음 */ }
       try { map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (err) { /* 무시 */ }
       try { map.easeTo({ pitch: 0, bearing: 0, duration: reduced() ? 0 : 420 }); } catch (err) { /* 무시 */ }
@@ -251,6 +254,22 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
       bearing: st.camB,
       padding: { top: cin ? 56 : 0, left: 0, right: 0, bottom: ph },
     });
+    // Three.js 3D 추적 탈것 동기화 (달리는 N700S 신칸센 · 노선색 전철 · 여객기)
+    const m3d = m3dRef.current;
+    if (m3d && cin) {
+      m3d.setVehicle({
+        lng: f.pos[1],
+        lat: f.pos[0],
+        bearing: f.bearing != null ? f.bearing : st.camB,
+        icon: f.icon,
+        color: f.color,
+      });
+      r.mover.style.opacity = '0.28';
+    } else {
+      if (m3d) m3d.setVehicle(null);
+      r.mover.style.opacity = '1';
+    }
+
     let sub = '';
     if (f.ev.type === 'stay') {
       sub = (f.ev.visited ? '★ 도장 명소 · ' : '체류 중 · ') + pname(v, f.ev.p);
@@ -261,12 +280,12 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
     setUi({ clock: hhmm(Math.round(f.clock)), label: f.label, sub, pct: Math.round((st.u / r.total) * 1000), icon: f.icon, color: f.color });
   }
 
-  // 일시정지 상태에서 3D 추적 스위치를 누르면 즉시 카메라 기울기·방향 반영
+  // 일시정지 상태에서 3D 추적 스위치 전환 또는 Three.js 로드 완료 시 즉시 3D 열차 반영
   useEffect(() => {
     const r = R.current;
     if (!r || !r.ev.length) return;
     if (!ref.current.playing) draw(true);
-  }, [cinema]);
+  }, [cinema, map3d]);
 
   // 재생 루프
   useEffect(() => {
