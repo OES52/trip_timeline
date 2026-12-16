@@ -108,20 +108,34 @@
 .racts-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .racts-row .btn { flex: 1 1 160px; }
 
-/* 지도 위 역 이름표 콜아웃 핀 */
+/* 지도 위 역 이름표 콜아웃 핀 (실제 좌표 점 + 지시선 + 충돌 회피 라벨) */
+.stpin-wrap { position: relative; width: 14px; height: 14px; pointer-events: none; }
+.stpin-wrap.is-board, .stpin-wrap.is-transfer { z-index: 2; }
+.stpin-wrap.is-focused { z-index: 5; }
+.stpin-dot {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  background: var(--mc, var(--ink)); border: 2.5px solid var(--plate); border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(13, 18, 26, .45);
+}
+.stpin-stem { position: absolute; left: 50%; top: 50%; width: 440px; height: 320px; margin: -160px 0 0 -220px; overflow: visible; pointer-events: none; }
+.stpin-stem line { stroke: var(--ink); stroke-width: 1.75; stroke-linecap: round; opacity: .72; }
 .stpin {
+  position: absolute; left: 50%; top: 50%; pointer-events: auto;
   display: inline-flex; align-items: center; gap: 4px; max-width: 210px; padding: 3px 7px 3px 4px;
   font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 700; line-height: 1.2; white-space: nowrap;
   color: var(--ink); background: var(--plate); border: 2px solid var(--ink); border-radius: var(--r-plate);
   box-shadow: 0 3px 10px rgba(13, 18, 26, .28); cursor: pointer;
-  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  transform: translate(calc(-50% + var(--ox, 0px)), calc(-50% + var(--oy, -24px)));
+  transition: transform 140ms var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 .stpin-b { padding: 1px 5px; font-size: 11px; color: var(--mt, #fff); background: var(--mc, var(--ink)); border-radius: 3px; flex: none; }
 .stpin-n { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
 .stpin-l { padding: 1px 4px; font-size: 10px; color: var(--mt, #fff); background: var(--mc, var(--ink)); border-radius: 3px; opacity: .92; flex: none; }
-.stpin.is-transfer { border-color: var(--exit-ink); box-shadow: 0 0 0 2px var(--exit), 0 4px 12px rgba(13, 18, 26, .32); z-index: 2; }
-.stpin.is-board { z-index: 2; }
-.stpin.is-focused { transform: scale(1.12); box-shadow: 0 0 0 3px var(--info), 0 6px 16px rgba(13, 18, 26, .38); z-index: 4; }
+.stpin.is-transfer { border-color: var(--exit-ink); box-shadow: 0 0 0 2px var(--exit), 0 4px 12px rgba(13, 18, 26, .32); }
+.stpin.is-focused {
+  transform: translate(calc(-50% + var(--ox, 0px)), calc(-50% + var(--oy, -24px))) scale(1.08);
+  box-shadow: 0 0 0 3px var(--info), 0 6px 16px rgba(13, 18, 26, .38);
+}
 
 .rmap-reset {
   position: absolute; z-index: 3; left: var(--s3); bottom: calc(var(--s3) + 0px);
