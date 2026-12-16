@@ -64,7 +64,7 @@ function drawMotif(g, motif, c) {
   g.restore();
 }
 
-function drawStamp(g, s, cx, cy, size, city) {
+export function drawStamp(g, s, cx, cy, size, city) {
   const sc = size / 200;
   const n = hashNum(s.key || s.name);
   const angle = ((n % 21) - 10) * Math.PI / 180;

@@ -1,12 +1,12 @@
 // 전광판. "지금 이 순간"만 맡는 재료라 오늘 화면의 주인공으로만 씀
-//  여행 전: 출발 카운트다운 + 첫날 행선지 / 여행 중: 今·次·その次 (남은 일정은 바로 아래 타임라인이 보여줌) / 여행 뒤: 인사
+//  두 가지 스킨: 현대 JR LED / 클래식 3D 기계식 솔라리 플랩 (위·아래 2분할 경첩 + 3D 반접힘)
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, go, pick, planView, setPlanView } from '../data/store.js';
+import { view, go, pick, planView, setPlanView, wrappedOpen } from '../data/store.js';
 import { tokyoNow, tokyoClock, toMin, hhmm, dayLabel, splitSec, hmParts, fmtHM, fmtDur, addDays } from '../lib/time.js';
 import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, vk, dayPoints, isVisited, segModeName, segRides, weatherTips } from '../lib/trip.js';
 import { weatherInfo } from './icons.js';
 import { Icon } from './Icon.jsx';
-import { playSound, haptic, withMorph } from '../lib/fx.js';
+import { playSound, haptic, withMorph, boardSkin, setBoardSkin } from '../lib/fx.js';
 
 /** 전광판 줄을 누르면 일정 탭의 그 장소 줄로: 누른 줄이 그 줄로 날아가듯 이어짐 */
 function jumpToStop(p, e) {
@@ -22,9 +22,54 @@ function jumpToStop(p, e) {
 
 const WIDE = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
 
-/** 글자가 바뀐 칸만 넘어가는 표시 (칸마다 key가 글자라서, 바뀌면 새로 생기며 넘김 애니메이션이 돎) */
+/** 진짜 3D 2분할 솔라리 기계식 플랩 한 칸: 글자가 바뀔 때 윗장이 접히고 아랫장이 내려오며 착지 */
+function SplitCell({ ch, wide, space }) {
+  const prevRef = useRef(ch);
+  const seqRef = useRef(0);
+  const [flip, setFlip] = useState(null);
+  useEffect(() => {
+    if (prevRef.current !== ch) {
+      const from = prevRef.current;
+      prevRef.current = ch;
+      seqRef.current += 1;
+      setFlip({ from, to: ch, id: seqRef.current });
+      const t = setTimeout(() => setFlip(null), 240);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [ch]);
+
+  if (space) return <span aria-hidden="true" class="sf sp">{'\u00a0'}</span>;
+  const cur = ch === ' ' ? '\u00a0' : ch;
+  const old = flip ? (flip.from === ' ' ? '\u00a0' : flip.from) : cur;
+  return (
+    <span aria-hidden="true" class={'sf' + (wide ? ' w' : '') + (flip ? ' is-flip' : '')}>
+      <span class="sf-bg-t"><i>{cur}</i></span>
+      <span class="sf-bg-b"><i>{old}</i></span>
+      {flip && (
+        <span key={flip.id} class="sf-anim">
+          <span class="sf-f-t"><i>{old}</i></span>
+          <span class="sf-f-b"><i>{cur}</i></span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 글자가 바뀐 칸만 넘어가는 표시 (LED 모드 = LED 칸, 솔라리 모드 = 3D 2분할 기계식 플랩) */
 export function Flap({ text, stagger }) {
   const chars = Array.from(String(text));
+  const solari = boardSkin.value === 'solari';
+  if (solari) {
+    return (
+      <span class="flap is-solari">
+        <span class="sr">{text}</span>
+        {chars.map((ch, i) => (
+          <SplitCell key={i} ch={ch} space={ch === ' '} wide={WIDE.test(ch)} />
+        ))}
+      </span>
+    );
+  }
   return (
     <span class="flap">
       <span class="sr">{text}</span>
@@ -40,6 +85,7 @@ export function Flap({ text, stagger }) {
 function Dest({ text, stagger }) {
   const box = useRef(null);
   const [mq, setMq] = useState(null);
+  const skin = boardSkin.value;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -62,7 +108,7 @@ function Dest({ text, stagger }) {
       document.fonts.ready.then(() => { if (alive) measure(); });
     }
     return () => { alive = false; if (ro) ro.disconnect(); };
-  }, [text]);
+  }, [text, skin]);
   return (
     <span class="dest" ref={box}>
       <span class={'mq' + (mq ? ' scroll' : '')} style={mq ? { '--dur': mq.dur + 's', '--over': mq.over + 'px' } : undefined}><Flap text={text} stagger={stagger} /></span>
@@ -136,18 +182,35 @@ function ato(min) {
 
 export function Board() {
   const v = view.value;
+  const skin = boardSkin.value;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
   const range = v && tripRange(v);
-  if (!range) return <section class="board"><div class="b-main"><p class="count-sub">일정이 없음</p></div></section>;
+  const cls = 'board' + (skin === 'solari' ? ' is-solari' : '');
+  if (!range) return <section class={cls}><div class="b-main"><p class="count-sub">일정이 없음</p></div></section>;
+
+  const toggleSkin = () => {
+    haptic('tap');
+    const next = skin === 'solari' ? 'led' : 'solari';
+    setBoardSkin(next);
+    playSound('flap');
+  };
 
   const head = (
     <div class="bhead">
-      <span class="bhead-l"><i class="led-live" aria-hidden="true" />旅程案内 · 여행 안내</span>
-      <span class="clock">{tokyoClock(now)}</span>
+      <span class="bhead-l">
+        <i class="led-live" aria-hidden="true" />
+        <span>{skin === 'solari' ? 'SOLARI · 旅程案内' : '旅程案内 · 여행 안내'}</span>
+      </span>
+      <span class="bhead-r">
+        <button type="button" class="bskin mono" onClick={toggleSkin} aria-label={'전광판 스타일 바꾸기, 현재 ' + (skin === 'solari' ? '솔라리 플랩' : 'JR LED')}>
+          {skin === 'solari' ? 'FLAP' : 'LED'}
+        </button>
+        <span class="clock">{tokyoClock(now)}</span>
+      </span>
     </div>
   );
 
@@ -156,7 +219,7 @@ export function Board() {
     const c = splitSec((range.start - now) / 1000);
     const first = range.first;
     return (
-      <section class="board" aria-label="출발까지 남은 시간과 첫날 일정">
+      <section class={cls} aria-label="출발까지 남은 시간과 첫날 일정">
         <div class="b-main">
           {head}
           <p class="count-sub">出発まで · 출발까지</p>
@@ -176,11 +239,14 @@ export function Board() {
   // 여행 끝
   if (now > range.end) {
     return (
-      <section class="board" aria-label="여행 끝">
+      <section class={cls} aria-label="여행 끝">
         <div class="b-main">
           {head}
           <p class="count-big count-end glow"><Flap text="おつかれさまでした" /></p>
-          <p class="count-sub">여행 끝. 모은 도장은 기록에서 보기</p>
+          <p class="count-sub">여행 끝. 모은 도장과 결산 스토리는 기록에서 보기</p>
+          <button type="button" class="dmore" onClick={() => { haptic('tap'); wrappedOpen.value = true; }}>
+            ★ JAPAN 2026 여행 결산 스토리 보기
+          </button>
         </div>
       </section>
     );
@@ -196,7 +262,6 @@ export function Board() {
   const cp = cur ? hmParts(cur.depart) : null;
   const np = next ? (npr != null ? { t: hhmm(npr), nd: npr >= 1440 } : hmParts(next.arrive)) : null;
   const ap = after ? hmParts(after.arrive) : null;
-  // 다음 장소까지: 같은 날이면 남은 시간, 다음 날 아침이 12시간 안이면(밤 사이) 남은 시간, 아니면 날짜
   let nrem = '';
   if (next) {
     const rm = remainMin(v, next, nt);
@@ -205,7 +270,7 @@ export function Board() {
     nrem = rm != null ? ato(rm) : over != null && over <= 720 ? ato(over) : dayLabel(next.date);
   }
   return (
-    <section class="board" aria-label="지금과 다음 일정">
+    <section class={cls} aria-label="지금과 다음 일정">
       <div class="b-main">
         {head}
         {cur && (

@@ -6,6 +6,12 @@ import { local } from '../data/cache.js';
 const SOUND_KEY = 'trip2-sound';
 const HAPTIC_KEY = 'trip2-haptic';
 const CHIME_KEY = 'trip2-chime';
+const BOARD_KEY = 'trip2-board-skin';
+
+export const BOARD_SKINS = [
+  { id: 'led', label: '현대 JR LED' },
+  { id: 'solari', label: '클래식 솔라리 플랩' },
+];
 
 export const CHIME_THEMES = [
   { id: 'simple', label: '짧은 기본음' },
@@ -19,6 +25,8 @@ export const soundOn = signal(local.get(SOUND_KEY) !== '0');
 export const hapticOn = signal(local.get(HAPTIC_KEY) !== '0');
 const savedChime = local.get(CHIME_KEY);
 export const chimeTheme = signal(CHIME_THEMES.some(x => x.id === savedChime) ? savedChime : CHIME_DEFAULT);
+const savedBoard = local.get(BOARD_KEY);
+export const boardSkin = signal(BOARD_SKINS.some(x => x.id === savedBoard) ? savedBoard : 'led');
 
 export function setSoundOn(on) {
   soundOn.value = !!on;
@@ -34,6 +42,12 @@ export function setChimeTheme(id) {
   const next = CHIME_THEMES.some(x => x.id === id) ? id : CHIME_DEFAULT;
   chimeTheme.value = next;
   local.set(CHIME_KEY, next);
+}
+
+export function setBoardSkin(id) {
+  const next = BOARD_SKINS.some(x => x.id === id) ? id : 'led';
+  boardSkin.value = next;
+  local.set(BOARD_KEY, next);
 }
 
 const HAPTIC_PATTERNS = {
@@ -159,7 +173,15 @@ export function playSound(kind) {
       tone(ctx, 'sine', 880, null, t, 0.05, 0.045);
       tone(ctx, 'sine', 1318.5, null, t + 0.045, 0.1, 0.05);
     } else if (kind === 'flap') {
-      for (let i = 0; i < 3; i++) noiseBurst(ctx, t + i * 0.022, 0.012, 'highpass', 1400, 0.028);
+      if (boardSkin.value === 'solari') {
+        for (let i = 0; i < 4; i++) {
+          const at = t + i * 0.032;
+          noiseBurst(ctx, at, 0.016, 'bandpass', 1800, 0.04);
+          tone(ctx, 'triangle', 260, 110, at, 0.026, 0.032);
+        }
+      } else {
+        for (let i = 0; i < 3; i++) noiseBurst(ctx, t + i * 0.022, 0.012, 'highpass', 1400, 0.028);
+      }
     }
   } catch (e) { /* 오디오 정책 차단 등은 조용히 무시 */ }
 }

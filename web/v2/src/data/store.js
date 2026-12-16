@@ -51,6 +51,18 @@ export function runToastAction(action) {
 
 /** 설정 시트가 열려 있는지 (머리줄 내 동그라미, 연결 줄의 "보기"가 엶) */
 export const settingsOpen = signal(false);
+/** 포켓 역무원 퀵 독 시트 열림 여부 */
+export const dockOpen = signal(false);
+/** JAPAN 2026 Wrapped 여행 결산 스토리 열림 여부 */
+export const wrappedOpen = signal(false);
+
+const MINI_BOARD_KEY = 'trip2-mini-board';
+/** 여행 중 다른 탭 하단 미니 전광판을 숨길지 ('0' = 숨김, 기본 표시) */
+export const miniBoardHidden = signal(local.get(MINI_BOARD_KEY) === '0');
+export function setMiniBoardHidden(hide) {
+  miniBoardHidden.value = !!hide;
+  local.set(MINI_BOARD_KEY, hide ? '0' : '1');
+}
 
 /** 떠 있는 입력 창: { kind:'spend'|'arrive', key } / { kind:'pin', id, error } / null */
 export const dialog = signal(null);

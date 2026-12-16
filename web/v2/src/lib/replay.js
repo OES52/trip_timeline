@@ -2,7 +2,7 @@
 //  재생 길이 배분: 이동은 제곱근으로 눌러서 짧은 이동도 보이고 긴 이동은 덜 길게, 머묾은 1/4로 압축(최대 30)
 //  시계는 실제 일정 시각 그대로
 import { toMin } from './time.js';
-import { haversine } from './geo.js';
+import { haversine, bearing } from './geo.js';
 import { dayPoints, pname, placeOf, isVisited, segModeName, segRides, MODE_KEY, innerPath, exitPoint } from './trip.js';
 import { decodePolyline, arcPoints, MODE_HEX } from './route.js';
 import { lineColor } from './colors.js';
@@ -151,9 +151,25 @@ function spanVis(e, f) {
   return e.vis || { icon: 'train', color: MODE_HEX.transit };
 }
 
+function headingAt(e, f) {
+  if (!e || e.type !== 'move' || !e.coords || e.coords.length < 2) return null;
+  const a = along(e, Math.max(0, f - 0.015));
+  const b = along(e, Math.min(1, f + 0.015));
+  if (Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7) return null;
+  return bearing(a, b);
+}
+
+function stayHeadingAt(p, f) {
+  if (!innerPath(p)) return null;
+  const a = stayPos(p, Math.max(0, f - 0.02));
+  const b = stayPos(p, Math.min(1, f + 0.02));
+  if (Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7) return null;
+  return bearing(a, b);
+}
+
 /**
  * 재생 위치 u에서의 모습
- * @returns {{ pos:[lat,lng], clock:number(분), label:string, ev, i:number, icon:string, color:string }}
+ * @returns {{ pos:[lat,lng], clock:number(분), label:string, ev, i:number, icon:string, color:string, bearing:number|null }}
  */
 export function frameAt(v, R, u) {
   let i = R.ev.findIndex(x => u >= x.u0 && u < x.u0 + x.len);
@@ -165,10 +181,10 @@ export function frameAt(v, R, u) {
     const p = e.p;
     const pos = stayPos(p, f);
     const vis = stayVis(v, p, f);
-    return { pos, clock, label: pname(v, p) + (p.activity ? ' · ' + p.activity : ''), ev: e, i, icon: vis.icon, color: vis.color };
+    return { pos, clock, label: pname(v, p) + (p.activity ? ' · ' + p.activity : ''), ev: e, i, icon: vis.icon, color: vis.color, bearing: stayHeadingAt(p, f) };
   }
   const vis = spanVis(e, f);
-  return { pos: along(e, f), clock, label: (e.s ? segModeName(e.s) : '이동') + ' → ' + pname(v, e.to), ev: e, i, icon: vis.icon, color: vis.color };
+  return { pos: along(e, f), clock, label: (e.s ? segModeName(e.s) : '이동') + ' → ' + pname(v, e.to), ev: e, i, icon: vis.icon, color: vis.color, bearing: headingAt(e, f) };
 }
 
 /** u까지 지나온 길 (다시 그리기용) [lat,lng][] */

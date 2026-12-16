@@ -2,6 +2,7 @@
 
 /* 앱 틀: 화면(위) + 탭(아래). 넓은 화면은 탭이 왼쪽 기둥 */
 .app { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+.app:has(.minib) { grid-template-rows: minmax(0, 1fr) auto auto; }
 .screen { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--canvas); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
@@ -13,6 +14,13 @@
   background: var(--plate); border-bottom: 1px solid var(--hair);
 }
 .top-main { flex: 1; min-width: 0; }
+.top-dock {
+  flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap);
+  color: var(--ink); border-radius: var(--r-round);
+  transition: background-color var(--t-fast) var(--ease);
+}
+.top-dock:hover { background: var(--plate-2); }
+.top-dock .ic { width: 22px; height: 22px; }
 .top-me { position: relative; flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: var(--r-round); }
 .top-dot { position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border-radius: var(--r-round); background: var(--late); border: 2px solid var(--plate); }
 .avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-round); color: #fff; font-size: var(--fs-sub); font-weight: 700; line-height: 1; }
@@ -38,8 +46,11 @@
 .tab:focus-visible { outline-color: var(--exit); outline-offset: -4px; }
 
 @media (min-width: 1024px) {
-  .app { grid-template-rows: none; grid-template-columns: 96px minmax(0, 1fr); }
-  .tabs { order: -1; grid-auto-flow: row; grid-auto-rows: min-content; align-content: start; padding: var(--s4) 0; }
+  .app { grid-template-rows: minmax(0, 1fr); grid-template-columns: 96px minmax(0, 1fr); }
+  .app:has(.minib) { grid-template-rows: minmax(0, 1fr) auto; }
+  .tabs { order: -1; grid-column: 1; grid-row: 1 / -1; grid-auto-flow: row; grid-auto-rows: min-content; align-content: start; padding: var(--s4) 0; }
+  .screen { grid-column: 2; grid-row: 1; }
+  .minib { grid-column: 2; grid-row: 2; }
   .tab { min-height: 76px; font-size: var(--fs-sub); }
   .tab[aria-current="page"]::before { top: 50%; left: 0; width: 4px; height: 32px; margin: -16px 0 0; border-radius: 0 2px 2px 0; }
   .top { padding-left: var(--s5); padding-right: var(--s3); }
@@ -207,3 +218,115 @@
 .failed-l { display: grid; gap: var(--s1); margin-bottom: var(--s3); font-size: var(--fs-sub); }
 .failed-l li { padding: var(--s2) var(--s3); background: var(--plate-2); border-radius: var(--r-plate); }
 .failed-l span { display: block; font-size: var(--fs-meta); color: var(--late); }
+
+/* ── 여행 중 상시 미니 전광판 ── */
+.minib {
+  position: relative; z-index: var(--z-bar);
+  display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 var(--s1) 0 var(--s3);
+  color: var(--led); background: var(--led-bg);
+  border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.minib.is-solari {
+  color: #F4EFE3;
+  background: linear-gradient(180deg, #1E1C1A 0%, #141210 100%);
+  border-top-color: rgba(255, 255, 255, .14);
+}
+.minib-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2);
+  min-height: 44px; padding: 0 var(--s1) 0 0; text-align: left; color: inherit;
+}
+.minib-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--led-g); box-shadow: 0 0 6px var(--led-g);
+  animation: led-pulse 1.8s ease-in-out infinite;
+}
+.minib-k {
+  flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px;
+  font-family: var(--font-led); font-size: 12px; font-weight: 700; border-radius: 3px;
+}
+.minib-k.is-now { color: var(--led-bg); background: var(--led-g); }
+.minib-k.is-next { color: var(--led-bg); background: var(--led); }
+.minib-n {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-sub); font-weight: 700; color: #fff;
+}
+.minib-ln {
+  flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px; font-size: 12px; font-weight: 700; color: var(--led-b);
+  background: rgba(114, 198, 255, .14); border-radius: 4px;
+}
+.minib-t {
+  flex: none; margin-left: auto; font-family: var(--font-led); font-size: var(--fs-sub); font-weight: 700;
+  color: var(--led); white-space: nowrap;
+}
+.minib.is-solari .minib-t { font-family: var(--font-mono); color: #F5C451; }
+.minib-btn {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  color: var(--led-dim); border-radius: var(--r-round);
+}
+.minib-btn:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.minib-btn .ic { width: 18px; height: 18px; }
+/* 미니 전광판이 떠 있으면 토스트·도착 제안을 그 위로 올림 */
+.app:has(.minib) .toast-wrap, .app:has(.minib) .ask-wrap { bottom: calc(var(--bar-tab) + var(--safe-b) + 46px + var(--s3)); }
+.app:has(.minib) .ask-wrap + .toast-wrap { bottom: calc(var(--bar-tab) + var(--safe-b) + 46px + var(--s3) + 80px); }
+@media (min-width: 1024px) {
+  .app:has(.minib) .toast-wrap, .app:has(.minib) .ask-wrap { bottom: calc(46px + var(--s5)); }
+  .app:has(.minib) .ask-wrap + .toast-wrap { bottom: calc(46px + var(--s5) + 80px); }
+}
+
+/* ── 포켓 역무원 퀵 독 시트 ── */
+.dock-ctx {
+  margin-bottom: var(--s3); padding: var(--s2) var(--s3);
+  font-size: var(--fs-sub); font-weight: 700; color: var(--ink);
+  background: var(--plate-2); border-radius: var(--r-plate);
+  box-shadow: inset 3px 0 0 var(--info);
+}
+.dock-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.dock-tile {
+  display: grid; gap: 3px; align-content: start; min-height: 92px; padding: var(--s3); text-align: left;
+  color: var(--ink); background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1.5px var(--hair-2);
+  transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.dock-tile:hover:not(:disabled) { background: var(--plate-2); }
+.dock-tile:active:not(:disabled) { transform: scale(.98); }
+.dock-tile:disabled { opacity: .45; cursor: default; }
+.dock-ic {
+  display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 4px;
+  border-radius: 8px; color: #fff; background: var(--panel);
+}
+.dock-ic .ic { width: 18px; height: 18px; }
+.dock-tile.is-spend .dock-ic { background: var(--ok); }
+.dock-tile.is-nav .dock-ic { background: var(--info); }
+.dock-tile.is-ask .dock-ic { background: var(--mode-car); }
+.dock-tile.is-wrap {
+  color: #fff;
+  background: linear-gradient(145deg, #253F66 0%, var(--pass-cover) 60%, #162842 100%);
+  box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .5);
+}
+.dock-tile.is-wrap:hover { filter: brightness(1.06); background: linear-gradient(145deg, #253F66 0%, var(--pass-cover) 60%, #162842 100%); }
+.dock-tile.is-wrap .dock-ic { color: var(--pass-cover); background: var(--pass-gold); }
+.dock-tile.is-wrap span { color: rgba(255, 255, 255, .78); }
+.dock-tile b { font-size: var(--fs-sub); font-weight: 700; line-height: 1.25; }
+.dock-tile span:not(.dock-ic) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-meta); color: var(--ink-2);
+}
+.dock-sec { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--hair); display: grid; gap: var(--s2); }
+.dock-sec .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.dock-h { font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); }
+.dock-hotels { display: grid; gap: var(--s2); }
+.dock-hotel {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 52px; padding: var(--s2) var(--s3);
+  text-align: left; color: var(--ink); background: var(--plate-2); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.dock-hotel:hover { background: var(--plate); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.dock-hotel > .ic:first-child { flex: none; width: 20px; height: 20px; color: var(--info); }
+.dock-hotel > .ic:last-child { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.dock-hotel-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.dock-hotel-t b { font-size: var(--fs-sub); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-hotel-t span { font-size: var(--fs-meta); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-calc { margin-top: var(--s3); }
+.dock-calc .ycalc { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .minib-dot, .dock-tile { animation: none; transition: none; } }

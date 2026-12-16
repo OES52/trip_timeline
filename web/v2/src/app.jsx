@@ -14,6 +14,8 @@ import { Toast } from './ui/Toast.jsx';
 import { Dialogs } from './ui/Dialogs.jsx';
 import { ArriveAsk } from './ui/ArriveAsk.jsx';
 import { BookingSheet, ShowCard } from './ui/Extras.jsx';
+import { MiniBoard, PocketHub } from './ui/PocketDock.jsx';
+import { WrappedModal } from './ui/Wrapped.jsx';
 
 // 해 지면 어둡게: 오늘 일정 첫 장소(없으면 첫날) 기준으로 일출·일몰을 계산
 effect(() => {
@@ -54,7 +56,10 @@ export function App() {
   return (
     <div class="app" data-tab={route.value.tab}>
       <Screen />
+      <MiniBoard />
       <TabBar />
+      <PocketHub />
+      <WrappedModal />
       <Dialogs />
       <BookingSheet />
       <ShowCard />

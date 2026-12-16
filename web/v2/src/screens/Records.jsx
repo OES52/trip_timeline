@@ -1,17 +1,18 @@
 // 기록: 여권(장소마다 에키 스탬프·PNG 저장)과 돈(여행 전체 지출·카테고리 바·즉석 환율 계산기·하루 영수증)
 //  머리줄 = 여권 / 돈 전환. 여권 칸을 누르면 도장 찍기(빈칸) 또는 도장 시트, 돈은 날짜를 누르면 그날 영수증
 import { useState, useRef } from 'preact/hooks';
-import { view, tn, user, go, placeOpen, openDialog, askConfirm, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS } from '../data/store.js';
+import { view, tn, user, go, placeOpen, openDialog, askConfirm, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS, wrappedOpen } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { toggleVisit, clearStamps, canRecord } from '../data/records.js';
 import { passport, receipt, moneySummary, spendByCategory, passportMrz } from '../lib/passport.js';
 import { dayLabel, md, fmtHM } from '../lib/time.js';
 import { dayCity, vk, arrivedAt, departedAt } from '../lib/trip.js';
-import { YEN, WON, convertMoney } from '../lib/money.js';
+import { YEN, WON } from '../lib/money.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Stamp } from '../ui/Stamp.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { YenCalc } from '../ui/YenCalc.jsx';
 import { saveReceiptImage, SHOP, SHOP_EN } from '../ui/receiptImage.js';
 import { savePassportImage } from '../ui/passportImage.js';
 import { Hm } from '../ui/Hm.jsx';
@@ -69,9 +70,14 @@ function Cover({ v, ps }) {
       <GuillocheArt />
       <div class="pcover-top">
         <p class="pcover-t">TRAVEL PASSPORT · 여행 여권</p>
-        <button type="button" class="pcover-save" disabled={busy} onClick={saveCard} aria-label="여권 도장판 그림으로 저장">
-          <Icon name="down" />{busy ? '저장 중' : '카드 저장'}
-        </button>
+        <div class="pcover-acts">
+          <button type="button" class="pcover-save is-wrap" onClick={() => { haptic('tap'); wrappedOpen.value = true; }} aria-label="JAPAN 2026 여행 결산 스토리 보기">
+            <Icon name="sparkle" />결산 스토리
+          </button>
+          <button type="button" class="pcover-save" disabled={busy} onClick={saveCard} aria-label="여권 도장판 그림으로 저장">
+            <Icon name="down" />{busy ? '저장 중' : '카드 저장'}
+          </button>
+        </div>
       </div>
       <p class="pcover-who"><b>{u ? u.id : ''}</b><span class="num">{md(v.dates[0])} – {md(v.dates[v.dates.length - 1])}</span></p>
       <div class="pcover-n">
@@ -196,84 +202,6 @@ function Passport({ v }) {
 }
 
 /* ── 돈 ── */
-
-/** 현지 쇼핑용 초경량 즉석 엔↔원 계산기 (면세 ÷1.1 + 더치페이) */
-function YenCalc({ rate }) {
-  const [open, setOpen] = useState(false);
-  const [val, setVal] = useState(0);
-  const [dir, setDir] = useState('jpy2krw');
-  const [taxFree, setTaxFree] = useState(false);
-  const [split, setSplit] = useState(1);
-
-  const effRate = Number(rate) > 0 ? Number(rate) : 9;
-  const res = convertMoney(val, effRate, { dir, taxFree, split });
-  const steps = dir === 'jpy2krw' ? [100, 500, 1000, 5000] : [1000, 5000, 10000, 50000];
-  const add = n => { haptic('tap'); setVal(v => v + n); };
-
-  return (
-    <section class={'ycalc' + (open ? ' is-open' : '')} aria-label="엔화 원화 즉석 환율 계산기">
-      <button type="button" class="ycalc-head" aria-expanded={open} onClick={() => { haptic('tap'); setOpen(o => !o); }}>
-        <Icon name="wallet" />
-        <span><b>즉석 환율 계산기</b><small class="mono">¥1 = ₩{effRate}</small></span>
-        <Icon name="down" class="ycalc-caret" />
-      </button>
-      {open && (
-        <div class="ycalc-body">
-          <div class="ycalc-inrow">
-            <button type="button" class="ycalc-dir mono" onClick={() => { haptic('tap'); setDir(d => (d === 'jpy2krw' ? 'krw2jpy' : 'jpy2krw')); setVal(0); }}
-              aria-label="환산 방향 바꾸기">
-              {dir === 'jpy2krw' ? '¥ → ₩' : '₩ → ¥'}
-            </button>
-            <label class="ycalc-field">
-              <span class="sr">금액 입력</span>
-              <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder={dir === 'jpy2krw' ? '엔화 입력 (예: 1500)' : '원화 입력 (예: 20000)'}
-                value={val ? String(val) : ''}
-                onInput={e => { const d = e.currentTarget.value.replace(/[^\d]/g, ''); setVal(d ? Number(d) : 0); }} />
-            </label>
-            {val > 0 && (
-              <button type="button" class="ycalc-clr" onClick={() => { haptic('tap'); setVal(0); }} aria-label="금액 지우기">
-                <Icon name="close" />
-              </button>
-            )}
-          </div>
-
-          <div class="ycalc-chips">
-            {steps.map(n => (
-              <button type="button" key={n} class="chip" onClick={() => add(n)}>
-                +{dir === 'jpy2krw' ? n.toLocaleString('en-US') : (n / 1000) + '천'}
-              </button>
-            ))}
-          </div>
-
-          <div class="ycalc-opts">
-            <button type="button" class="chip" aria-pressed={taxFree} onClick={() => { haptic('tap'); setTaxFree(x => !x); }}>
-              면세 10% (÷1.1)
-            </button>
-            {[1, 2, 3, 4].map(n => (
-              <button type="button" key={n} class="chip" aria-pressed={split === n} onClick={() => { haptic('tap'); setSplit(n); }}>
-                {n === 1 ? '1인' : '÷' + n}
-              </button>
-            ))}
-          </div>
-
-          <div class="ycalc-out" role="status">
-            <p class="ycalc-res">
-              <b class="num">{dir === 'jpy2krw' ? WON(split > 1 ? res.perKrw : res.krw) : YEN(split > 1 ? res.perJpy : res.jpy)}</b>
-              <span class="num">
-                {split > 1
-                  ? '1인당 (' + (dir === 'jpy2krw' ? YEN(res.perJpy) : WON(res.perKrw)) + ')'
-                  : (dir === 'jpy2krw' ? YEN(res.jpy) : WON(res.krw))}
-              </span>
-            </p>
-            {taxFree && res.saved > 0 && (
-              <p class="ycalc-save">면세 적용 · {dir === 'jpy2krw' ? YEN(res.saved) : WON(res.saved)} 절약</p>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
 
 function Receipt({ r }) {
   const can = canRecord();
