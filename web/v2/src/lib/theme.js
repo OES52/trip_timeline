@@ -13,6 +13,7 @@ export const THEME_MODES = [
   { id: 'sun', label: '해 지면 어둡게' },
   { id: 'light', label: '밝게 (야외)' },
   { id: 'dark', label: '어둡게 (야간)' },
+  { id: 'oled', label: 'OLED 순흑' },
 ];
 
 export const FONT_SCALES = [
@@ -98,7 +99,7 @@ export function setFontScale(id) {
 
 export const darkTheme = computed(() => {
   const m = theme.value;
-  if (m === 'dark') return true;
+  if (m === 'dark' || m === 'oled') return true;
   if (m === 'light') return false;
   if (m === 'sun') return sunDark.value;
   return sysDark.value;
@@ -109,6 +110,7 @@ export function syncDomTheme() {
   const root = document.documentElement;
   const mode = theme.value;
   if (mode === 'system') root.removeAttribute('data-theme');
+  else if (mode === 'oled') root.setAttribute('data-theme', 'oled');
   else root.setAttribute('data-theme', darkTheme.value ? 'dark' : 'light');
 
   // C5: 시간대 하늘 광원
@@ -132,6 +134,8 @@ export function syncDomTheme() {
     if (mode === 'system') {
       const med = m.getAttribute('media') || '';
       m.setAttribute('content', med.indexOf('dark') >= 0 ? '#18202C' : '#FFFFFF');
+    } else if (mode === 'oled') {
+      m.setAttribute('content', '#000000');
     } else {
       m.setAttribute('content', darkTheme.value ? '#18202C' : '#FFFFFF');
     }

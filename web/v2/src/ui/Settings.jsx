@@ -46,10 +46,10 @@ function ThemeSet() {
       <div class="chips" role="group" aria-label="화면 테마">
         {THEME_MODES.map(m => (
           <button type="button" key={m.id} class="chip" aria-pressed={theme.value === m.id}
-            onClick={() => { haptic('tap'); withViewTransition(() => setTheme(m.id)); }}>
+            onClick={e => { haptic('tap'); withViewTransition(() => setTheme(m.id), { kind: 'ripple', event: e }); }}>
             {m.id === 'sun' && <Icon name="sunset" />}
             {m.id === 'light' && <Icon name="sun" />}
-            {m.id === 'dark' && <Icon name="moon" />}
+            {(m.id === 'dark' || m.id === 'oled') && <Icon name="moon" />}
             {m.label}
           </button>
         ))}

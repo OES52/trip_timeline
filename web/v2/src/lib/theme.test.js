@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skyPhaseOf, isNight } from './theme.js';
+import { skyPhaseOf, isNight, THEME_MODES } from './theme.js';
+
+test('THEME_MODES: OLED 순흑 모드 포함', () => {
+  assert.ok(THEME_MODES.some(m => m.id === 'oled'));
+});
 
 test('skyPhaseOf: 12월 말 도쿄 기준 여명·낮·골든아워·밤 구간 판정', () => {
   // 2026-12-28 도쿄: 일출 ~6:50(410분), 일몰 ~16:35(995분)

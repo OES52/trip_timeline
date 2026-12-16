@@ -21,14 +21,20 @@ const TABS = [
   { id: 'records', label: '기록', icon: 'stamp' },
 ];
 
-/** 남색 안내판 탭. 좁은 화면은 아래, 넓은 화면은 왼쪽 기둥 */
+/** 남색 안내판 탭. 좁은 화면은 아래(Liquid Glass 플로팅 독), 넓은 화면은 왼쪽 기둥 */
 export function TabBar() {
   const cur = route.value.tab;
+  const curIdx = TABS.findIndex(x => x.id === cur);
   return (
     <nav class="tabs" aria-label="화면">
-      {TABS.map(t => (
+      {TABS.map((t, idx) => (
         <button type="button" key={t.id} class="tab" aria-current={cur === t.id ? 'page' : undefined}
-          onClick={() => { if (cur === t.id) return; haptic('tap'); withViewTransition(() => go(t.id)); }}>
+          onClick={() => {
+            if (cur === t.id) return;
+            haptic('tap');
+            const kind = curIdx >= 0 ? (idx > curIdx ? 'tab-next' : 'tab-prev') : '';
+            withViewTransition(() => go(t.id), { kind });
+          }}>
           <Icon name={t.icon} />
           <span>{t.label}</span>
         </button>
