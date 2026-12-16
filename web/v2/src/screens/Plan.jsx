@@ -1,11 +1,12 @@
 // 일정: 날짜를 고르고 그날 타임라인과 지도를 봄
 //  머리줄 = 날짜 띠(도시색 밑줄, 활성 날짜 중앙 자동 스크롤)
 //  본문 = 넓은 화면(좌 타임라인 · 우 지도), 좁은 화면(상단 지도 + 하단 3단 스냅 드로어: 지도/반반/목록 + 좌우 스와이프 날짜 이동)
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
-import { view, tn, day, go, planView, setPlanView } from '../data/store.js';
+import { view, tn, day, go, pick, planView, setPlanView } from '../data/store.js';
 import { dayLabel } from '../lib/time.js';
 import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips } from '../lib/trip.js';
+import { simulateDayDelay } from '../lib/delaySim.js';
 import { cityMeta } from '../lib/colors.js';
 import { money, YEN, WON } from '../lib/money.js';
 import { haptic } from '../lib/fx.js';
@@ -15,6 +16,7 @@ import { Timeline } from '../ui/Timeline.jsx';
 import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
+import { RollingNum } from '../ui/RollingNum.jsx';
 import { weatherInfo } from '../ui/icons.js';
 import { useWide } from '../ui/hooks.js';
 
@@ -140,6 +142,76 @@ function DayTicket({ v, date }) {
   );
 }
 
+const SIM_STEPS = [0, 15, 30, 45, 60, 90, 120];
+
+/** "+N분 밀리면?" 지연 시뮬레이터 막대 */
+function DelaySimBar({ simMin, setSimMin, open, setOpen, sim, onJump }) {
+  if (!open) {
+    return (
+      <button type="button" class="sim-toggle" onClick={() => { haptic('tap'); setOpen(true); if (simMin === 0) setSimMin(30); }}>
+        <Icon name="sliders" />
+        <span><b>“+N분 밀리면?”</b> 지연 시뮬레이터</span>
+        <Icon name="down" class="sim-caret" />
+      </button>
+    );
+  }
+  const hasRisk = sim.risks.length > 0;
+  return (
+    <section class={'sim' + (simMin > 0 ? (hasRisk ? ' is-risk' : ' is-safe') : '')} aria-label="일정 지연 시뮬레이터">
+      <div class="sim-head">
+        <span class="sim-title">
+          <Icon name="sliders" />
+          <b>{simMin > 0 ? <><RollingNum value={simMin} prefix="+" suffix="분" /> 밀리면?</> : '지연 시뮬레이터'}</b>
+        </span>
+        <div class="sim-acts">
+          {simMin > 0 && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={() => { haptic('tap'); setSimMin(0); }}>원래대로</button>
+          )}
+          <button type="button" class="btn btn-quiet btn-sm" onClick={() => { haptic('tap'); setSimMin(0); setOpen(false); }}>닫기</button>
+        </div>
+      </div>
+
+      <div class="sim-chips" role="group" aria-label="지연 시간 빠른 선택">
+        {SIM_STEPS.map(m => (
+          <button type="button" key={m} class="chip" aria-pressed={simMin === m}
+            onClick={() => { haptic('tap'); setSimMin(m); }}>
+            {m === 0 ? '정시' : '+' + m + '분'}
+          </button>
+        ))}
+      </div>
+
+      <label class="sim-slider">
+        <span class="sr">미룰 시간 (0분~120분)</span>
+        <input type="range" min="0" max="120" step="5" value={simMin}
+          onInput={e => setSimMin(Number(e.currentTarget.value))} />
+        <span class="sim-scale num"><span>0분</span><span>+60분</span><span>+120분</span></span>
+      </label>
+
+      {simMin > 0 && (
+        <div class={'sim-res' + (hasRisk ? ' is-risk' : ' is-safe')} role="status">
+          {!hasRisk ? (
+            <p class="sim-ok"><Icon name="check" />+{simMin}분 밀려도 영업 마감·예약·막차 충돌 없음</p>
+          ) : (
+            <>
+              <p class="sim-warn-h"><Icon name="warn" />새로 걸리는 충돌 <b>{sim.risks.length}건</b> (누르면 해당 일정으로 이동)</p>
+              <ul class="sim-risks">
+                {sim.risks.map((r, i) => (
+                  <li key={r.key + i}>
+                    <button type="button" class={'sim-risk is-' + r.level} onClick={() => onJump(r.stopKey || r.key)}>
+                      <b>{r.name}</b>
+                      <span>{r.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 const DOCK_H = 56;
 const SNAP_MODES = ['list', 'half', 'map'];
 function snapYOf(mode, h) {
@@ -164,6 +236,16 @@ export function Plan() {
   const listRef = useRef(null);
   const [splitH, setSplitH] = useState(640);
   const [swipeAnim, setSwipeAnim] = useState('');
+  const [simOpen, setSimOpen] = useState(false);
+  const [simMin, setSimMin] = useState(0);
+
+  useEffect(() => { setSimMin(0); }, [d]);
+  const sim = useMemo(() => simulateDayDelay(v, d, simOpen ? simMin : 0), [v, d, simOpen, simMin]);
+  const jumpRisk = key => {
+    if (!key) return;
+    haptic('tap');
+    pick(key, 'board');
+  };
 
   const wideRef = useRef(wide); wideRef.current = wide;
   const modeRef = useRef(mode); modeRef.current = mode;
@@ -238,7 +320,7 @@ export function Plan() {
         startScroll: lEl.scrollTop,
         dir: null,
         pullY: 0,
-        noSwipe: !!e.target.closest('.strip, .chips, .daypass, .map, .psheet-ph, button, a, input'),
+        noSwipe: !!e.target.closest('.strip, .chips, .daypass, .map, .psheet-ph, .sim, button, a, input'),
         noPull: !!e.target.closest('input, select, textarea'),
       };
     };
@@ -363,7 +445,8 @@ export function Plan() {
             <div class={'plan-in ' + swipeAnim}>
               <DaySign v={v} date={d} />
               <DayTicket v={v} date={d} />
-              <Timeline date={d} focus={d === now.date} />
+              <DelaySimBar simMin={simMin} setSimMin={setSimMin} open={simOpen} setOpen={setSimOpen} sim={sim} onJump={jumpRisk} />
+              <Timeline date={d} focus={d === now.date} sim={sim} />
             </div>
           </div>
         </section>

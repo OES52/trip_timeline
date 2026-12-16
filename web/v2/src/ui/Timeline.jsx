@@ -42,7 +42,7 @@ function LineBadge({ line, color }) {
 }
 
 /* ── 장소 줄 ── */
-function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on }) {
+function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop }) {
   const pl = placeOf(v, p);
   const key = vk(p);
   const name = pname(v, p);
@@ -84,8 +84,11 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
   );
   const fullPhotos = pl && pl.photos ? pl.photos.map(u => photoUrl(u, PHOTO_FULL)) : [];
 
+  const simRisk = !!(simStop && simStop.newWarns.length > 0);
+  const simAp = simStop && simStop.arrive ? hmParts(simStop.arrive) : null;
+
   return (
-    <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '')}
+    <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '') + (simRisk ? ' is-sim-risk' : '')}
       style={{ '--c-in': cIn, '--c-out': cOut }} data-key={key}>
       <div class="stop-rail" aria-hidden="true"><i class="dot">{visited && <Icon name="check" />}</i></div>
       <button type="button" class="stop-head" aria-expanded={open} aria-controls={'more-' + key} onClick={onToggle}>
@@ -94,11 +97,16 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           <b class="num">{ap.t}</b>
           {p.depart && p.depart !== p.arrive && dp.nd && !ap.nd && <span class="nd">익일</span>}
           {p.depart && p.depart !== p.arrive && <span class="num">~{dp.t}</span>}
-          {arr
+          {simAp && (
+            <span class={'stop-sim-t num ' + (simRisk ? 'is-risk' : '')}>
+              →{simAp.nd ? '익일 ' : ''}{simAp.t}
+            </span>
+          )}
+          {!simAp && (arr
             ? <span class={'stop-real ' + (diff > 0 ? 'note-late' : 'note-ok')}>{dep ? <>종료 <span class="num">{dep}</span></> : <>실제 <span class="num">{arr}</span></>}{diff ? ' (' + sgn(diff) + ')' : ''}</span>
             : pred != null && delay && delay.delay
               ? <span class={'stop-real ' + (delay.delay > 0 ? 'note-late' : 'note-ok')}>예상 <span class="num"><Hm min={pred} /></span></span>
-              : null}
+              : null)}
         </span>
         <span class="stop-body">
           <span class="stop-n">
@@ -109,6 +117,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           {sub && <span class="stop-m">{type && <Icon name={placeIcon(type, name)} label={type} />}<span>{sub}</span></span>}
           {pass && <span class="stop-m"><Icon name="walk" /><span>{pass}</span></span>}
           {warns.map((w, i) => <span class="stop-w" key={i}><Icon name="warn" label="주의" /><span>{w}</span></span>)}
+          {simStop && simStop.newWarns.map((w, i) => <span class="stop-sim-w" key={'sw' + i}><Icon name="warn" label="지연 충돌" /><span>지연 시: {w}</span></span>)}
           {p.slack != null && p.slack < 0 && <span class="stop-w"><Icon name="clock" /><span>{Math.abs(p.slack)}분 늦음</span></span>}
         </span>
         <Icon name="down" class="stop-caret" />
@@ -194,7 +203,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
 }
 
 /* ── 이동 줄 ── */
-function Move({ v, s, past, open, onToggle, fromName, toName, now, tail }) {
+function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg }) {
   const taxiOn = s.taxi && s.taxi.on;
   const k = taxiOn ? 'taxi' : MODE_KEY[s.mode] || 'manual';
   const rides = segRides(s);
@@ -219,10 +228,11 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail }) {
           {transfers && <span class="move-x">{transfers}</span>}
           <Icon name="down" class="move-caret" />
         </button>
-        {(s.warn || (lt && lt.level !== 'info')) && (
+        {(s.warn || (lt && lt.level !== 'info') || simSeg) && (
           <div class="move-alert">
             {s.warn && <p><Icon name="warn" label="주의" /><span>{s.warn}</span></p>}
             {lt && lt.level !== 'info' && <p><Icon name="moon" label="막차" /><span>{lt.text}</span></p>}
+            {simSeg && <p class={'move-sim-a is-' + simSeg.level}><Icon name="moon" label="지연 막차 경고" /><span>지연 시: {simSeg.text}</span></p>}
           </div>
         )}
         {open && (
@@ -328,7 +338,7 @@ let handledPick = null;
  * @param date 날짜  @param fromOrder 이 순서 뒤부터만 (오늘 화면: 남은 일정)
  * @param focus 열릴 때 지금·다음 줄이 보이게 스크롤  @param compact 줄 안 행동 버튼 숨김
  */
-export function Timeline({ date, fromOrder, focus, compact }) {
+export function Timeline({ date, fromOrder, focus, compact, sim }) {
   const v = view.value;
   const now = tn.value;   // 자정 넘어 전날 일정이 이어지는 중이면 전날 기준 (그날 줄이 '지남'으로 안 바뀜)
   const [open, setOpen] = useState(() => new Set());
@@ -399,10 +409,12 @@ export function Timeline({ date, fromOrder, focus, compact }) {
 
     const sIn = v.segTo.get(key), sOut = v.segFrom.get(key);
     const state = states.get(p.order) || 'future';
+    const simStop = sim && sim.shift > 0 ? sim.stopMap.get(key) : null;
     items.push(
       <Stop key={key} v={v} p={p} state={state} first={i === 0} last={i === pts.length - 1 && !(over && fromOrder == null)}
         cIn={segLine(i === 0 ? null : sIn).c} cOut={segLine(sOut).c}
-        open={open.has(key)} onToggle={() => { toggle(key); pick(key, 'list'); }} compact={compact} on={!compact && !!pk && pk.key === key} />,
+        open={open.has(key)} onToggle={() => { toggle(key); pick(key, 'list'); }} compact={compact} on={!compact && !!pk && pk.key === key}
+        simStop={simStop} />,
     );
 
     // 머무는 동안 해 짐: 장소 줄 바로 아래
@@ -416,8 +428,9 @@ export function Timeline({ date, fromOrder, focus, compact }) {
     if (sOut && i < pts.length - 1) {
       const toPt = pts.find(x => x.order === sOut.toOrder);
       const mk = 'm' + key;
+      const simSeg = sim && sim.shift > 0 ? sim.segMap.get(sOut.date + '#' + sOut.fromOrder) : null;
       items.push(
-        <Move key={mk} v={v} s={sOut} past={state === 'past'} now={now}
+        <Move key={mk} v={v} s={sOut} past={state === 'past'} now={now} simSeg={simSeg}
           open={open.has(mk)} onToggle={() => toggle(mk)} fromName={pname(v, p)} toName={toPt ? pname(v, toPt) : ''} />,
       );
     }
@@ -426,7 +439,8 @@ export function Timeline({ date, fromOrder, focus, compact }) {
 
   if (over && fromOrder == null) {
     const mk = 'over' + date;
-    items.push(<Move key={mk} v={v} s={over} tail now={now} open={open.has(mk)} onToggle={() => toggle(mk)} fromName="" toName="" />);
+    const simOver = sim && sim.shift > 0 ? sim.segMap.get(over.date + '#' + over.fromOrder) : null;
+    items.push(<Move key={mk} v={v} s={over} tail now={now} simSeg={simOver} open={open.has(mk)} onToggle={() => toggle(mk)} fromName="" toName="" />);
   }
 
   return <ol class={'tl' + (isToday ? ' is-today' : '')} ref={el => { list.current = el; animRef(el); }}>{items}</ol>;

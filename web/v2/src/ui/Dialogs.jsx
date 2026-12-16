@@ -1,6 +1,6 @@
 // 입력 창: PIN(4칸 숫자), 실제 지출(3초 입력 + 원화 환산 + 더치페이), 도착 시각
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, dialog, closeDialog } from '../data/store.js';
+import { view, dialog, closeDialog, ocrOpen } from '../data/store.js';
 import { verifyPin, flush, saveSpend, saveArrival } from '../data/records.js';
 import { vk, pname, arrivedAt, departedAt, planPerYen } from '../lib/trip.js';
 import { parseAmount } from '../lib/ops.js';
@@ -8,6 +8,8 @@ import { YEN, WON } from '../lib/money.js';
 import { fmtHM } from '../lib/time.js';
 import { haptic } from '../lib/fx.js';
 import { Sheet } from './Sheet.jsx';
+import { Icon } from './Icon.jsx';
+import { RollingNum } from './RollingNum.jsx';
 
 /** 4칸 숫자 입력 (PIN · 접속 코드 공용). 4자리 채우면 즉시 onComplete, 일반 코드 전환 가능 */
 export function PinSlots({ label, value, onChange, onComplete, disabled, invalid, errId, inputRef }) {
@@ -130,9 +132,9 @@ export function PinForm({ id, error, okLabel, onDone, onCancel, cancelLabel }) {
 const QUICK_DELTAS = [100, 500, 1000, 5000];
 const SPLITS = [1, 2, 3, 4, 5];
 
-function SpendSheet({ v, p }) {
+function SpendSheet({ v, p, prefillYen }) {
   const cur = v.spend[vk(p)] || null;
-  const [amt, setAmt] = useState(cur ? String(cur.amount) : '');
+  const [amt, setAmt] = useState(prefillYen > 0 ? String(prefillYen) : cur ? String(cur.amount) : '');
   const [memo, setMemo] = useState(cur ? cur.memo || '' : '');
   const [split, setSplit] = useState(1);
   const [err, setErr] = useState('');
@@ -143,7 +145,7 @@ function SpendSheet({ v, p }) {
   const finalYen = split > 1 ? Math.round(rawYen / split) : rawYen;
   const py = planPerYen(p, v.rate);
   const planYen = py != null ? Math.round(py) : null;
-  const wonEst = v.rate && finalYen > 0 ? WON(Math.round(finalYen * v.rate)) : '';
+  const wonNum = v.rate && finalYen > 0 ? Math.round(finalYen * v.rate) : 0;
 
   const addDelta = d => {
     haptic('tap');
@@ -186,6 +188,10 @@ function SpendSheet({ v, p }) {
             onBlur={() => { if (amt.trim()) setErr(parseAmount(amt).error || ''); }} />
         </label>
         <div class="spend-quick" role="group" aria-label="금액 빠르게 넣기">
+          <button type="button" class="chip is-scan" onClick={() => {
+            haptic('tap');
+            ocrOpen.value = { onPick: yen => { setAmt(String(yen)); setErr(''); } };
+          }}><Icon name="scan" />영수증 스캔</button>
           {planYen > 0 && (
             <button type="button" class="chip" onClick={applyPlan}>계획 <span class="num">{YEN(planYen)}</span></button>
           )}
@@ -207,8 +213,8 @@ function SpendSheet({ v, p }) {
         {rawYen > 0 && (
           <div class="spend-live" role="status">
             <p class="spend-live-main">
-              <b>{YEN(finalYen)}</b>
-              {wonEst && <span class="num">≈ {wonEst}</span>}
+              <b><RollingNum value={finalYen} prefix="¥" /></b>
+              {wonNum > 0 && <span class="num">≈ <RollingNum value={wonNum} prefix="₩" /></span>}
               {split > 1 && <em class="spend-tag">총 {YEN(rawYen)} ÷ {split}명</em>}
             </p>
             {diffPlan != null && (
@@ -300,5 +306,5 @@ export function Dialogs() {
   }
   const p = v.points.find(x => vk(x) === d.key);
   if (!p) return null;
-  return d.kind === 'spend' ? <SpendSheet key={d.key} v={v} p={p} /> : <ArriveSheet key={d.key} v={v} p={p} />;
+  return d.kind === 'spend' ? <SpendSheet key={d.key + ':' + (d.prefillYen || '')} v={v} p={p} prefillYen={d.prefillYen} /> : <ArriveSheet key={d.key} v={v} p={p} />;
 }

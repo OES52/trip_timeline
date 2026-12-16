@@ -1,9 +1,11 @@
 // 현지 쇼핑용 초경량 즉석 엔↔원 계산기 (면세 ÷1.1 + 더치페이)
 //  기록>돈 탭(접힌 기본)과 포켓 역무원 퀵 독(펼친 기본)이 같이 씀
 import { useState } from 'preact/hooks';
+import { ocrOpen } from '../data/store.js';
 import { YEN, WON, convertMoney } from '../lib/money.js';
 import { haptic } from '../lib/fx.js';
 import { Icon } from './Icon.jsx';
+import { RollingNum } from './RollingNum.jsx';
 
 export function YenCalc({ rate, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -37,6 +39,12 @@ export function YenCalc({ rate, defaultOpen = false }) {
                 value={val ? String(val) : ''}
                 onInput={e => { const d = e.currentTarget.value.replace(/[^\d]/g, ''); setVal(d ? Number(d) : 0); }} />
             </label>
+            <button type="button" class="ycalc-scan" onClick={() => {
+              haptic('tap');
+              ocrOpen.value = { onPick: yen => { setDir('jpy2krw'); setVal(yen); setOpen(true); } };
+            }} aria-label="가격표·영수증 숫자를 카메라로 스캔">
+              <Icon name="scan" />
+            </button>
             {val > 0 && (
               <button type="button" class="ycalc-clr" onClick={() => { haptic('tap'); setVal(0); }} aria-label="금액 지우기">
                 <Icon name="close" />
@@ -65,7 +73,11 @@ export function YenCalc({ rate, defaultOpen = false }) {
 
           <div class="ycalc-out" role="status">
             <p class="ycalc-res">
-              <b class="num">{dir === 'jpy2krw' ? WON(split > 1 ? res.perKrw : res.krw) : YEN(split > 1 ? res.perJpy : res.jpy)}</b>
+              <b class="num">
+                <RollingNum
+                  value={dir === 'jpy2krw' ? (split > 1 ? res.perKrw : res.krw) : (split > 1 ? res.perJpy : res.jpy)}
+                  prefix={dir === 'jpy2krw' ? '₩' : '¥'} />
+              </b>
               <span class="num">
                 {split > 1
                   ? '1인당 (' + (dir === 'jpy2krw' ? YEN(res.perJpy) : WON(res.perKrw)) + ')'

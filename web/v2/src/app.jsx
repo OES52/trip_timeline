@@ -16,6 +16,8 @@ import { ArriveAsk } from './ui/ArriveAsk.jsx';
 import { BookingSheet, ShowCard } from './ui/Extras.jsx';
 import { MiniBoard, PocketHub } from './ui/PocketDock.jsx';
 import { WrappedModal } from './ui/Wrapped.jsx';
+import { CompassHud } from './ui/CompassHud.jsx';
+import { PriceScanner } from './ui/PriceScanner.jsx';
 
 // 해 지면 어둡게: 오늘 일정 첫 장소(없으면 첫날) 기준으로 일출·일몰을 계산
 effect(() => {
@@ -60,7 +62,9 @@ export function App() {
       <TabBar />
       <PocketHub />
       <WrappedModal />
+      <CompassHud />
       <Dialogs />
+      <PriceScanner />
       <BookingSheet />
       <ShowCard />
       <ArriveAsk />

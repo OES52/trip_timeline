@@ -2,7 +2,7 @@
 //  - TopBar의 포켓 버튼을 누르면 어느 탭에서든 즉석 환율·3초 지출·숙소 택시 카드·역무원 승차 카드·결산 스토리를 1탭에 실행
 //  - 여행 중에는 '오늘' 외 탭 하단에 접이식 미니 전광판이 떠서 다음 열차·목적지까지 남은 시간을 바로 확인
 import { useState } from 'preact/hooks';
-import { view, tn, nowMs, route, go, dockOpen, wrappedOpen, openDialog, showPlace, miniBoardHidden, setMiniBoardHidden } from '../data/store.js';
+import { view, tn, nowMs, route, go, dockOpen, wrappedOpen, compassOpen, ocrOpen, openDialog, showPlace, miniBoardHidden, setMiniBoardHidden } from '../data/store.js';
 import { canRecord } from '../data/records.js';
 import { phase, nowNext, remainMin, nightRide, pname, vk, dayPoints, segRides, tripRange } from '../lib/trip.js';
 import { dayRouteLegs, buildLegDetail } from '../lib/routeView.js';
@@ -149,6 +149,32 @@ export function PocketHub() {
               <span>{spendTarget ? pname(v, spendTarget) : '일정 없음'}</span>
             </button>
 
+            <button type="button" class="dock-tile is-scan"
+              onClick={() => { haptic('tap'); close(); ocrOpen.value = { targetKey: spendTarget ? vk(spendTarget) : null }; }}>
+              <span class="dock-ic"><Icon name="scan" /></span>
+              <b>가격표·영수증 스캔</b>
+              <span>카메라 OCR → 엔·원 환산</span>
+            </button>
+
+            <button type="button" class="dock-tile is-compass"
+              onClick={() => { haptic('tap'); close(); compassOpen.value = navTarget ? vk(navTarget) : 'auto'; }}>
+              <span class="dock-ic"><Icon name="compass" /></span>
+              <b>포켓 나침반 HUD</b>
+              <span>{navTarget ? pname(v, navTarget) + ' 방향' : '실시간 화살표 안내'}</span>
+            </button>
+
+            <button type="button" class="dock-tile is-ask"
+              onClick={() => {
+                haptic('tap');
+                close();
+                if (upcoming) setAskRide(upcoming.ride);
+                else go('routes');
+              }}>
+              <span class="dock-ic"><Icon name="taxi" /></span>
+              <b>역무원 승차 카드</b>
+              <span>{upcoming ? upcoming.ride.line : '경로 탭에서 보기'}</span>
+            </button>
+
             {navTarget ? (
               <a class="dock-tile is-nav" href={navUrl(navTarget.lat, navTarget.lng, 'transit')} target="_blank" rel="noopener"
                 onClick={() => { haptic('tap'); close(); }}>
@@ -163,18 +189,6 @@ export function PocketHub() {
                 <span>노선·역 안내</span>
               </button>
             )}
-
-            <button type="button" class="dock-tile is-ask"
-              onClick={() => {
-                haptic('tap');
-                close();
-                if (upcoming) setAskRide(upcoming.ride);
-                else go('routes');
-              }}>
-              <span class="dock-ic"><Icon name="taxi" /></span>
-              <b>역무원 승차 카드</b>
-              <span>{upcoming ? upcoming.ride.line : '경로 탭에서 보기'}</span>
-            </button>
 
             <button type="button" class="dock-tile is-wrap"
               onClick={() => { haptic('tap'); close(); wrappedOpen.value = true; }}>
