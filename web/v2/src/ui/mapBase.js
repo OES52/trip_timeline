@@ -67,7 +67,7 @@ function poiIcon(map, o) {
   if (x.roundRect) x.roundRect(3, 3, n - 6, n - 6, 10); else x.rect(3, 3, n - 6, n - 6);
   x.fill(); x.stroke();
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '700 ' + o.size + 'px "LINE Seed KR", "Pretendard JP Variable", sans-serif';
+  x.font = '700 ' + o.size + 'px "Barlow Semi Condensed", "LINE Seed KR", "Pretendard JP Variable", sans-serif';
   x.fillText(o.txt, n / 2, n / 2 + 1);
   map.addImage(id, x.getImageData(0, 0, n, n), { pixelRatio: 2 });
   return id;
