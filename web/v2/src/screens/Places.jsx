@@ -1,5 +1,6 @@
 // 장소: 일정에 있는 곳 + 추천 장소를 한 목록으로 (v1의 추천 가이드와 도감을 합침)
 //  머리줄 = 도시 띠 / 본문 = 찾기·거르기 + 도시 → 구역별 목록. 누르면 장소 시트
+import { useEffect, useRef } from 'preact/hooks';
 import { view, tn, go, pick, placeFilter, setPlaceFilter, placeOpen } from '../data/store.js';
 import { dayLabel, fmtDur } from '../lib/time.js';
 import { vk, isVisited } from '../lib/trip.js';
@@ -13,12 +14,19 @@ import { Icon } from '../ui/Icon.jsx';
 import { placeIcon } from '../ui/icons.js';
 import { Hm } from '../ui/Hm.jsx';
 import { ShowButton } from '../ui/Extras.jsx';
+import { useAutoAnimate } from '../ui/hooks.js';
+import { openLightbox } from '../ui/lightbox.js';
 
 /** 머리줄 도시 띠: 전체 + 첫 방문 순 도시 */
 function CityStrip({ v, cur }) {
   const cities = cityList(v);
+  const stripRef = useRef(null);
+  useEffect(() => {
+    const el = stripRef.current && stripRef.current.querySelector('[aria-pressed="true"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [cur]);
   return (
-    <div class="strip strip-city" role="group" aria-label="도시">
+    <div class="strip strip-city" role="group" aria-label="도시" ref={stripRef}>
       <button type="button" class="strip-c" aria-pressed={!cur} style={{ '--c': 'var(--ink-3)' }} onClick={() => setPlaceFilter({ city: '' })}>
         <b>전체</b><span class="num">{v.allPlaces.length}</span>
       </button>
@@ -71,13 +79,15 @@ function Row({ v, pl, onOpen, today }) {
   );
 }
 
-/** 장소 시트: 사진, 들르는 때, 영업·비용·메뉴·소개·메모, 길찾기 */
+/** 장소 시트: 사진(탭하면 확대), 들르는 때, 영업·비용·메뉴·소개·메모, 길찾기 */
 function PlaceSheet({ v, pl, onClose }) {
   const vs = visitsOf(v, pl.key);
   const today = tn.value.date;
   const date = (vs.find(p => p.date >= today) || vs[0] || {}).date || null;
   const h = date ? hoursFor(pl.hours, date) : null;
   const cost = costText(pl);
+  const imgRefs = useRef([]);
+  const photos = (pl.photos || []).map(u => photoUrl(u, PHOTO_FULL));
   const facts = [];
   if (pl.hours) facts.push(['영업', h ? (h.closed ? '휴무' : h.text) + (h.label ? ' (' + h.label + ')' : '') + (date ? ' · ' + dayLabel(date) + ' 기준' : '') : pl.hours]);
   if (pl.closed) facts.push(['휴무', pl.closed]);
@@ -86,9 +96,15 @@ function PlaceSheet({ v, pl, onClose }) {
   return (
     <Sheet title={placeName(pl)} onClose={onClose}>
       <div class="psheet">
-        {pl.photos && pl.photos.length > 0 && (
-          <div class="psheet-ph" role="group" aria-label={'사진 ' + pl.photos.length + '장'}>
-            {pl.photos.map((u, i) => <img key={i} src={photoUrl(u, PHOTO_FULL)} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />)}
+        {photos.length > 0 && (
+          <div class="psheet-ph" role="group" aria-label={'사진 ' + photos.length + '장, 누르면 확대'}>
+            {photos.map((src, i) => (
+              <button type="button" key={i} class="psheet-ph-btn" aria-label={'사진 ' + (i + 1) + ' 크게 보기'}
+                onClick={() => openLightbox(photos, i, imgRefs.current)}>
+                <img ref={el => { imgRefs.current[i] = el; }} src={src} alt="" loading="lazy"
+                  onError={e => { const btn = e.currentTarget.closest('.psheet-ph-btn'); if (btn) btn.hidden = true; }} />
+              </button>
+            ))}
           </div>
         )}
         <p class="psheet-m"><Icon name={placeIcon(pl.type, pl.name)} />{pl.type || '기타'}{pl.alias && pl.alias !== pl.name ? ' · ' + pl.name : ''}</p>
@@ -135,6 +151,7 @@ export function Places() {
   const f = placeFilter.value;
   const openKey = placeOpen.value;
   const setOpenKey = k => { placeOpen.value = k; };
+  const animRef = useAutoAnimate({ duration: 180 });
   const list = filterPlaces(v, f);
   const groups = groupPlaces(v, list);
   const types = TYPE_ORDER.filter(t => v.allPlaces.some(p => (p.type || '기타') === t && (!f.city || p.city === f.city)));
@@ -147,7 +164,7 @@ export function Places() {
       <TopBar><CityStrip v={v} cur={f.city} /></TopBar>
       <SyncLine />
       <div class="scroll">
-        <div class="places-in">
+        <div class="places-in" ref={animRef}>
           <div class="pfind">
             <div class="pfind-q">
               <label>

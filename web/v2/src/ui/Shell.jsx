@@ -1,20 +1,22 @@
 // 껍데기: 머리줄(흰 판), 탭(남색 안내판), 사용자 고르기, 연결 상태 줄
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { route, go, user, users, userId, chooseUser, sync, refresh, raw, view, unlock, ops, sendState, openDialog, settingsOpen } from '../data/store.js';
 import { stampCount } from '../lib/passport.js';
 import { getPin, flush, failed, sendError } from '../data/records.js';
 import { updateReady } from '../data/offline.js';
-import { PinForm } from './Dialogs.jsx';
+import { PinForm, PinSlots } from './Dialogs.jsx';
 import { Sheet } from './Sheet.jsx';
 import { userColor } from '../lib/colors.js';
 import { md, tokyoNow, hhmm } from '../lib/time.js';
 import { preview } from '../preview.js';
 import { Icon } from './Icon.jsx';
 import { SettingsSheet } from './Settings.jsx';
+import { withViewTransition, haptic } from '../lib/fx.js';
 
 const TABS = [
   { id: 'today', label: '오늘', icon: 'clock' },
   { id: 'plan', label: '일정', icon: 'path' },
+  { id: 'routes', label: '경로', icon: 'train' },
   { id: 'places', label: '장소', icon: 'pin' },
   { id: 'records', label: '기록', icon: 'stamp' },
 ];
@@ -25,7 +27,8 @@ export function TabBar() {
   return (
     <nav class="tabs" aria-label="화면">
       {TABS.map(t => (
-        <button type="button" key={t.id} class="tab" aria-current={cur === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+        <button type="button" key={t.id} class="tab" aria-current={cur === t.id ? 'page' : undefined}
+          onClick={() => { if (cur === t.id) return; haptic('tap'); withViewTransition(() => go(t.id)); }}>
           <Icon name={t.icon} />
           <span>{t.label}</span>
         </button>
@@ -232,26 +235,34 @@ export function CodeForm({ okLabel, onDone }) {
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const submit = async e => {
-    e.preventDefault();
-    if (!code.trim()) { setErr('접속 코드를 입력해야 들어감'); return; }
+  const busyRef = useRef(false);
+  const input = useRef(null);
+
+  const check = async rawCode => {
+    if (busyRef.current) return;
+    const val = String(rawCode != null ? rawCode : code).trim();
+    if (!val) { setErr('접속 코드를 입력해야 들어감'); if (input.current) input.current.focus(); return; }
+    busyRef.current = true;
     setBusy(true);
     try {
-      const ok = await unlock(code.trim());
+      const ok = await unlock(val);
       if (ok) { if (onDone) onDone(); return; }
+      haptic('error');
       setErr('코드가 맞지 않음. 다시 입력');
+      setCode('');
     } catch (ex) {
+      haptic('error');
       setErr(ex.status === 429 ? '시도가 너무 많아 잠깐 막힘. 1분쯤 뒤 다시 입력' : '서버에 연결 안 됨. 네트워크 확인 후 다시 입력');
     }
+    busyRef.current = false;
     setBusy(false);
+    if (input.current) input.current.focus();
   };
+
   return (
-    <form class="form" onSubmit={submit} novalidate>
-      <label class="field">
-        <span>접속 코드</span>
-        <input type="password" autocomplete="off" data-autofocus value={code} aria-invalid={err ? 'true' : undefined} aria-describedby="code-err"
-          onInput={e => { setCode(e.currentTarget.value); setErr(''); }} />
-      </label>
+    <form class="form" onSubmit={e => { e.preventDefault(); check(); }} novalidate>
+      <PinSlots label="접속 코드" value={code} onChange={v => { setCode(v); setErr(''); }} onComplete={check}
+        disabled={busy} invalid={!!err} errId="code-err" inputRef={input} />
       <p class="field-err" id="code-err" role="alert">{err}</p>
       <button type="submit" class="btn btn-exit btn-block" disabled={busy}>{busy ? '확인 중' : okLabel || '들어가기'}</button>
     </form>

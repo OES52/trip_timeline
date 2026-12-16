@@ -35,6 +35,24 @@ test('filterPlaces: 도시·종류·일정 여부·검색 (메뉴까지)', () =>
   assert.deepEqual(keys({ q: '오사카 성' }), ['O1']);
 });
 
+test('filterPlaces: 초성·혼합 초성·띄어쓰기 무시·일본어/주소 검색', () => {
+  const r = raw();
+  r.places[0].ja = '清水寺';
+  r.places[0].addr = '京都市東山区清水1丁目';
+  r.places.push({ key: 'K3', name: '하치다이메 기헤이 교토기온', alias: '', type: '식당', city: '교토', area: '기온', menu: [] });
+  r.places.push({ key: 'K4', name: '니넨자카', alias: '', type: '관광지', city: '교토', area: '히가시야마', menu: [] });
+  const v = buildView(r, r.users[0]);
+  const keys = q => filterPlaces(v, { q }).map(p => p.key);
+  assert.deepEqual(keys('ㄴㄴㅈㅋ'), ['K4']);
+  assert.deepEqual(keys('ㅎㅊㄷㅇㅁ'), ['K3']);
+  assert.deepEqual(keys('니넨ㅈ'), ['K4']);
+  assert.deepEqual(keys('기ㅎ'), ['K3']);
+  assert.deepEqual(keys('교토ㄱㅇ'), ['K3']);
+  assert.deepEqual(keys('오사카성'), ['O1']);
+  assert.deepEqual(keys('清水寺'), ['K1']);
+  assert.deepEqual(keys('東山区'), ['K1']);
+});
+
 test('groupPlaces: 첫 방문 날짜 순, 일정 없는 곳은 뒤', () => {
   const v = buildView(raw(), null);
   const g = groupPlaces(v, v.allPlaces);

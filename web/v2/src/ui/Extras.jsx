@@ -1,13 +1,17 @@
 // 할 일 · 예약·티켓 · 보여주기 카드 · 비상 연락처
 //  할 일·예약은 시트("할 일", "예약")에서 오고, 보여주기는 장소 시트의 일본어 이름·주소를 씀
-import { useState } from 'preact/hooks';
-import { view, user, go, pick, showToast, bookingOpen, showPlace } from '../data/store.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { renderSVG } from 'uqr';
+import { view, user, go, pick, showToast, bookingOpen, showPlace, settingsOpen } from '../data/store.js';
 import { toggleTodo, canRecord } from '../data/records.js';
 import { myTodos, ddayText, myBookings, bookingPoint, bookingDateText, dayBookings, phoneOf, lodgings, canShow } from '../lib/extras.js';
 import { pname, vk } from '../lib/trip.js';
 import { dayLabel, fmtHM } from '../lib/time.js';
 import { navUrl, photoUrl } from '../lib/geo.js';
 import { placeName } from '../lib/places.js';
+import { haptic, speakJa } from '../lib/fx.js';
+import { useAutoAnimate, useWakeLock } from './hooks.js';
+import { openLightbox } from './lightbox.js';
 import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 
@@ -46,6 +50,7 @@ function TodoRow({ t, today, can }) {
 export function TodoBlock({ v, today }) {
   const u = user.value;
   const [showDone, setShowDone] = useState(false);
+  const listRef = useAutoAnimate();
   const list = myTodos(v, u ? u.id : '');
   if (!list.length) return null;
   const open = list.filter(t => !t.done), done = list.filter(t => t.done);
@@ -54,7 +59,7 @@ export function TodoBlock({ v, today }) {
     <section class="block" aria-labelledby="todo-h">
       <h2 class="block-h" id="todo-h">할 일 {open.length > 0 && <span class="num">{open.length}</span>}</h2>
       {open.length === 0 && <p class="todo-none">다 끝냄</p>}
-      <ul class="todos">
+      <ul class="todos" ref={listRef}>
         {open.map(t => <TodoRow key={t.key} t={t} today={today} can={can} />)}
         {showDone && done.map(t => <TodoRow key={t.key} t={t} today={today} can={can} />)}
       </ul>
@@ -163,15 +168,34 @@ export function BookingButtons({ list }) {
   ));
 }
 
-/** 예약 시트 (앱 맨 바깥에 하나): 예약번호 크게 + 복사, 티켓 그림, 링크 */
+/** 즉석 벡터 QR 카드 */
+function QrBox({ value, caption }) {
+  if (!value) return null;
+  const svg = renderSVG(String(value), { pixelSize: 8, border: 2, whiteColor: '#FFFFFF', blackColor: '#1B2536', ecc: 'M' });
+  return (
+    <div class="qrbox">
+      <div class="qrbox-svg" role="img" aria-label={caption || 'QR 코드'} dangerouslySetInnerHTML={{ __html: svg }} />
+      {caption && <p class="qrbox-cap">{caption}</p>}
+    </div>
+  );
+}
+
+/** 예약 시트 (앱 맨 바깥에 하나): 예약번호 크게 + 복사, 티켓 그림(확대), QR, 링크 */
 export function BookingSheet() {
   const key = bookingOpen.value, v = view.value;
   const b = key && v ? v.bookings.find(x => x.key === key) : null;
+  const [showQr, setShowQr] = useState(false);
+  const imgRefs = useRef([]);
+  useWakeLock(!!b);
+  useEffect(() => { setShowQr(false); imgRefs.current = []; }, [key]);
   if (!b) return null;
   const p = bookingPoint(v, b);
   const dt = bookingDateText(b);
+  const imgs = (b.images || []).map(u => photoUrl(u));
+  const qrVal = b.link || b.no;
   const close = () => { bookingOpen.value = null; };
   const copy = async () => {
+    haptic('tap');
     try { await navigator.clipboard.writeText(b.no); showToast('예약번호 복사함'); }
     catch (e) { showToast('복사 못 함. 번호를 길게 눌러서 복사'); }
   };
@@ -188,13 +212,26 @@ export function BookingSheet() {
           <div class="bsheet-no">
             <span>예약번호</span>
             <b class="num">{b.no}</b>
-            <button type="button" class="btn btn-plate btn-sm" onClick={copy}>복사</button>
+            <button type="button" class="btn btn-plate btn-sm" onClick={copy}><Icon name="copy" />복사</button>
           </div>
         )}
-        {/* 티켓 그림은 줄이지 않은 원본으로 (QR이 뭉개지지 않게). 한 번 열면 폰에 저장됨 */}
-        {(b.images || []).map((u, i) => <img key={i} class="bsheet-img" src={photoUrl(u)} alt={'티켓 그림 ' + (i + 1)} onError={e => { e.currentTarget.hidden = true; }} />)}
+        {/* 티켓 그림은 줄이지 않은 원본으로 (QR이 뭉개지지 않게). 누르면 PhotoSwipe 핀치 줌 */}
+        {imgs.map((src, i) => (
+          <button type="button" key={i} class="bsheet-zoom" aria-label={'티켓 그림 ' + (i + 1) + ' 크게 보기'}
+            onClick={() => openLightbox(imgs, i, imgRefs.current)}>
+            <img ref={el => { imgRefs.current[i] = el; }} class="bsheet-img" src={src} alt={'티켓 그림 ' + (i + 1)}
+              onError={e => { const wrap = e.currentTarget.closest('.bsheet-zoom'); if (wrap) wrap.hidden = true; }} />
+            <span class="bsheet-hint">눌러서 확대</span>
+          </button>
+        ))}
+        {showQr && qrVal && <QrBox value={qrVal} caption={b.link ? '예약 링크 QR' : '예약번호 QR'} />}
         {b.memo && <p class="stop-memo"><Linkify text={b.memo} /></p>}
         <div class="stop-btns">
+          {qrVal && (
+            <button type="button" class="btn btn-plate btn-sm" aria-pressed={showQr} onClick={() => { haptic('tap'); setShowQr(x => !x); }}>
+              <Icon name="qr" />{showQr ? 'QR 닫기' : 'QR 보기'}
+            </button>
+          )}
           {b.link && <a class="btn btn-plate btn-sm" href={b.link} target="_blank" rel="noopener"><Icon name="out" />예약 열기</a>}
           {p && <button type="button" class="btn btn-plate btn-sm" onClick={() => { close(); pick(vk(p), 'map'); go('plan', p.date); }}><Icon name="path" />일정에서 보기</button>}
         </div>
@@ -206,16 +243,42 @@ export function BookingSheet() {
 /* ── 보여주기 카드 ── */
 
 /** "보여주기" 버튼 (일본어 이름이나 주소가 있는 장소만) */
-export function ShowButton({ pl, label }) {
+export function ShowButton({ pl, label, onPick }) {
   if (!canShow(pl)) return null;
-  return <button type="button" class="btn btn-plate btn-sm" onClick={() => { showPlace.value = pl.key; }}><Icon name="taxi" />{label || '보여주기'}</button>;
+  return (
+    <button type="button" class="btn btn-plate btn-sm" onClick={() => { if (onPick) onPick(); showPlace.value = pl.key; }}>
+      <Icon name="taxi" />{label || '보여주기'}
+    </button>
+  );
 }
 
 /** 택시 기사·역무원에게 그대로 보여주는 카드 (앱 맨 바깥에 하나) */
 export function ShowCard() {
   const key = showPlace.value, v = view.value;
   const pl = key && v ? v.placeByKey.get(key) : null;
+  const [speaking, setSpeaking] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  useWakeLock(!!pl);
+  useEffect(() => {
+    setSpeaking(false);
+    setShowQr(false);
+    return () => { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); };
+  }, [key]);
   if (!pl) return null;
+  const qrVal = pl.link || (pl.lat != null ? navUrl(pl.lat, pl.lng) : [pl.ja, pl.addr].filter(Boolean).join(' '));
+  const copyAddr = async () => {
+    haptic('tap');
+    const txt = [pl.ja || pl.name, pl.addr].filter(Boolean).join(' ');
+    try { await navigator.clipboard.writeText(txt); showToast('일본어 주소 복사함'); }
+    catch (e) { showToast('복사 못 함. 주소를 길게 눌러서 복사'); }
+  };
+  const speak = () => {
+    haptic('tap');
+    const txt = 'ここへ行ってください。' + (pl.ja || pl.name) + (pl.addr ? '。' + pl.addr : '');
+    const started = speakJa(txt, () => setSpeaking(false));
+    setSpeaking(started);
+    if (!started && typeof window !== 'undefined' && !('speechSynthesis' in window)) showToast('이 브라우저는 음성 읽기를 지원하지 않음');
+  };
   return (
     <Sheet title={placeName(pl) + ' 보여주기'} onClose={() => { showPlace.value = null; }} full>
       <div class="show">
@@ -223,7 +286,19 @@ export function ShowCard() {
         <p class="show-ja" lang="ja">{pl.ja || pl.name}</p>
         {pl.addr && <p class="show-addr" lang="ja">{pl.addr}</p>}
         <p class="show-ko">{placeName(pl)}{pl.area ? ' · ' + pl.area : ''}. 화면을 그대로 보여주기</p>
+        {showQr && qrVal && <QrBox value={qrVal} caption="지도 위치 QR" />}
         <div class="stop-btns">
+          <button type="button" class="btn btn-plate btn-sm" aria-pressed={speaking} onClick={speak}>
+            <Icon name="speaker" />{speaking ? '읽기 멈춤' : '일본어 읽기'}
+          </button>
+          <button type="button" class="btn btn-plate btn-sm" onClick={copyAddr}>
+            <Icon name="copy" />주소 복사
+          </button>
+          {qrVal && (
+            <button type="button" class="btn btn-plate btn-sm" aria-pressed={showQr} onClick={() => { haptic('tap'); setShowQr(x => !x); }}>
+              <Icon name="qr" />{showQr ? 'QR 닫기' : '위치 QR'}
+            </button>
+          )}
           {pl.lat != null && <a class="btn btn-exit btn-sm" href={navUrl(pl.lat, pl.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>}
           {pl.link && <a class="btn btn-plate btn-sm" href={pl.link} target="_blank" rel="noopener"><Icon name="map" />지도에서 보기</a>}
         </div>
@@ -258,7 +333,7 @@ export function EmergencySet() {
       {extra.length === 0 && <p class="set-note">여행자 보험 번호 등은 시트 "설정"의 비상 연락처 칸에 넣으면 여기 나옴</p>}
       {homes.length > 0 && (
         <div class="set-btns">
-          {homes.map(pl => <ShowButton key={pl.key} pl={pl} label={placeName(pl) + ' 주소 보여주기'} />)}
+          {homes.map(pl => <ShowButton key={pl.key} pl={pl} label={placeName(pl) + ' 주소 보여주기'} onPick={() => { settingsOpen.value = false; }} />)}
         </div>
       )}
     </section>

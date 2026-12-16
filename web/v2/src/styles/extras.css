@@ -96,8 +96,16 @@
 .bsheet-no span { grid-column: 1; font-size: var(--fs-meta); color: var(--ink-2); }
 .bsheet-no b { grid-column: 1; font-size: var(--fs-time); font-weight: 600; line-height: 1.2; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
 .bsheet-no .btn { grid-column: 2; grid-row: 1 / span 2; }
-/* 티켓 그림: 흰 바탕에 꽉 차게 (QR 읽기 쉽게) */
+/* 티켓 그림: 흰 바탕에 꽉 차게 (QR 읽기 쉽게). 누르면 핀치 줌 */
+.bsheet-zoom { position: relative; display: block; width: 100%; border-radius: var(--r-plate); overflow: hidden; }
 .bsheet-img { width: 100%; height: auto; background: #fff; border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair); }
+.bsheet-hint { position: absolute; right: var(--s2); bottom: var(--s2); padding: 2px var(--s2); font-size: var(--fs-meta); font-weight: 700; color: var(--panel-ink); background: rgba(27, 37, 54, .72); border-radius: 4px; pointer-events: none; }
+
+/* 즉석 벡터 QR 카드 */
+.qrbox { display: grid; justify-items: center; gap: var(--s1); padding: var(--s3); background: #fff; color: #1B2536; border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair-2); }
+.qrbox-svg { width: min(200px, 60vw); aspect-ratio: 1; }
+.qrbox-svg svg { width: 100%; height: 100%; display: block; }
+.qrbox-cap { font-size: var(--fs-meta); font-weight: 700; color: #56627A; }
 
 /* ── 다음 장소 카드·장소 시트에 붙는 줄 ── */
 .nextup { flex-wrap: wrap; }

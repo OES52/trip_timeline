@@ -46,20 +46,22 @@
 }
 
 /* ── 시트 ── */
-.sheet-wrap { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: flex-end; justify-content: center; background: rgba(13, 18, 26, .5); animation: fade var(--t-base) var(--ease); }
+.sheet-wrap { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: flex-end; justify-content: center; background: rgba(13, 18, 26, .5); animation: fade var(--t-base) var(--ease); transition: opacity 180ms var(--ease); }
+.sheet-wrap.is-closing { opacity: 0; pointer-events: none; }
 .sheet { display: flex; flex-direction: column; width: 100%; max-width: 520px; max-height: 88dvh; padding-bottom: var(--safe-b); background: var(--plate); border-radius: var(--r-sheet) var(--r-sheet) 0 0; animation: rise var(--t-base) var(--ease); transition: transform var(--t-base) var(--ease); }
 /* 머리 부분: 아래로 끌면 닫힘 (끄는 동안 화면이 같이 스크롤되지 않게) */
 .sheet-head { position: relative; display: flex; align-items: center; justify-content: space-between; padding: var(--s3) var(--s1) var(--s1) var(--s4); touch-action: none; }
 .sheet-grab { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--hair-2); }
 .sheet-head h2 { font-size: var(--fs-name); }
 .sheet-x { display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--ink-2); border-radius: var(--r-round); }
-.sheet-body { overflow-y: auto; padding: 0 var(--s4) var(--s4); }
+.sheet-body { overflow-y: auto; overscroll-behavior-y: contain; padding: 0 var(--s4) var(--s4); }
 .sheet-lead { margin-bottom: var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @media (min-width: 640px) {
   .sheet-wrap { align-items: center; }
   .sheet { border-radius: var(--r-sheet); }
+  .sheet-wrap.is-closing .sheet { transform: translateY(16px) scale(.98) !important; opacity: 0; transition: transform 180ms var(--ease), opacity 180ms var(--ease) !important; }
   .sheet-grab { display: none; }
 }
 
@@ -121,6 +123,31 @@
 .btn-danger:hover { color: var(--late); background: var(--late-bg); }
 .who-pin { display: grid; gap: var(--s3); }
 .who-pin-h { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-name); }
+
+/* ── 4칸 숫자 PIN / 접속 코드 ── */
+.pinslots-wrap { display: grid; gap: var(--s1); }
+.pinslots { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.pinslot {
+  display: grid; place-items: center; height: 56px;
+  font-family: var(--font-num); font-size: var(--fs-time); font-weight: 700;
+  color: var(--ink); background: var(--plate); border: 2px solid var(--hair-2); border-radius: var(--r-plate);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.pinslot.is-filled { background: var(--plate-2); border-color: var(--ink); }
+.pinslots.is-focus .pinslot.is-cur { border-color: var(--info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--info) 24%, transparent); }
+.pinslots.is-err .pinslot { border-color: var(--late); }
+.pinslots-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
+.pinslots-alt { justify-self: center; min-height: 36px; font-size: var(--fs-meta); }
+
+/* ── 3초 지출 입력 (빠른 금액 칩 · 더치페이 · 실시간 환산) ── */
+.spend-quick, .spend-split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.spend-quick .chip, .spend-split .chip { min-height: 36px; padding: 0 var(--s3); font-size: var(--fs-meta); }
+.spend-split-l { font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); margin-right: 2px; }
+.spend-live { display: grid; gap: 2px; padding: var(--s2) var(--s3); background: var(--plate-2); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair); }
+.spend-live-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--fs-sub); color: var(--ink-2); }
+.spend-live-main b { font-family: var(--font-num); font-size: var(--fs-time); font-weight: 600; color: var(--ink); }
+.spend-tag { margin-left: auto; padding: 0 6px; font-size: var(--fs-meta); font-style: normal; font-weight: 700; line-height: 20px; color: var(--ink); background: var(--plate); border-radius: 4px; box-shadow: inset 0 0 0 1px var(--hair); }
+.spend-live-sub { font-size: var(--fs-meta); font-weight: 700; }
 
 /* ── 설정 시트 ── */
 .set + .set, .set + .me-sync { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--hair); }

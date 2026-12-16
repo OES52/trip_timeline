@@ -7,6 +7,54 @@ export const INK = { '숙소': '#5B3FA8', '식당': '#B23A0E', '카페': '#6E4E3
 /** 문자열 → 0 이상 정수 (도장 기울기·번짐 모양을 장소마다 고정) */
 export function hashNum(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
+const glyphW = ch => (ch.codePointAt(0) <= 0x024f ? 0.53 : 1);
+export const stampLineWidth = s => Array.from(String(s || '')).reduce((a, c) => a + glyphW(c), 0);
+
+/**
+ * 도장 SVG 안에 넣을 이름 줄바꿈 (시각 폭 기준 한 줄 7.2칸, 최대 2줄)
+ *  영문 알파벳은 한글보다 폭이 좁아 단어 단위로 자연스럽게 줄바꿈함
+ */
+export function wrapStampName(name) {
+  const MAX = 7.2, lines = [];
+  let cur = '', curW = 0;
+  String(name || '').trim().split(/\s+/).filter(Boolean).forEach(w => {
+    let word = Array.from(w);
+    while (word.length) {
+      const ww = word.reduce((a, c) => a + glyphW(c), 0);
+      const sep = cur ? 0.45 : 0;
+      if (curW + sep + ww <= MAX) {
+        cur += (cur ? ' ' : '') + word.join('');
+        curW += sep + ww;
+        word = [];
+      } else if (!cur) {
+        let part = '', pw = 0;
+        while (word.length && (pw + glyphW(word[0]) <= MAX || !part)) {
+          const ch = word.shift();
+          part += ch;
+          pw += glyphW(ch);
+        }
+        lines.push(part);
+      } else {
+        lines.push(cur);
+        cur = '';
+        curW = 0;
+      }
+    }
+  });
+  if (cur) lines.push(cur);
+  if (lines.length > 2) {
+    lines.length = 2;
+    let out = '', ow = 0;
+    for (const ch of Array.from(lines[1])) {
+      if (ow + glyphW(ch) > MAX - 0.8) break;
+      out += ch;
+      ow += glyphW(ch);
+    }
+    lines[1] = out + '…';
+  }
+  return lines;
+}
+
 /** 여권 칸 열쇠: 장소 키, 없으면 이름 */
 export const slotKey = p => p.placeKey || 'n:' + p.place;
 

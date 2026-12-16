@@ -1,24 +1,6 @@
 // 여권 도장 그림 (SVG). 종류마다 모양, 장소마다 기울기·번짐이 고정, 금박은 금색 그라데이션
 import { useId } from 'preact/hooks';
-import { INK, hashNum } from '../lib/passport.js';
-
-/** 띄어쓰기 기준 최대 2줄, 한 줄 7자 안쪽 */
-function wrap(name) {
-  const MAX = 7, lines = [];
-  let cur = '';
-  String(name).split(/\s+/).filter(Boolean).forEach(w => {
-    let word = Array.from(w);
-    while (word.length) {
-      const room = MAX - Array.from(cur).length - (cur ? 1 : 0);
-      if (word.length <= room) { cur += (cur ? ' ' : '') + word.join(''); word = []; }
-      else if (!cur) { lines.push(word.slice(0, MAX).join('')); word = word.slice(MAX); }
-      else { lines.push(cur); cur = ''; }
-    }
-  });
-  if (cur) lines.push(cur);
-  if (lines.length > 2) { lines.length = 2; lines[1] = Array.from(lines[1]).slice(0, MAX - 1).join('') + '…'; }
-  return lines;
-}
+import { INK, hashNum, wrapStampName, stampLineWidth } from '../lib/passport.js';
 
 function Shape({ type, c }) {
   if (type === '식당') return <><rect x="14" y="14" width="172" height="172" rx="26" fill="none" stroke={c} stroke-width="8" /><rect x="26" y="26" width="148" height="148" rx="18" fill="none" stroke={c} stroke-width="2.5" /></>;
@@ -37,9 +19,9 @@ export function Stamp({ name, type, sub, seed, rare }) {
   const n = hashNum(seed || name);
   const fid = 'sf' + uid, gid = 'sg' + uid;
   const c = rare ? 'url(#' + gid + ')' : INK[type] || INK['기타'];
-  const lines = wrap(name);
-  const longest = Math.max.apply(null, lines.map(l => Array.from(l).length).concat(1));
-  const fs = lines.length > 1 ? 19 : longest <= 4 ? 30 : longest <= 6 ? 25 : 21;
+  const lines = wrapStampName(name);
+  const longest = Math.max(1, ...lines.map(stampLineWidth));
+  const fs = lines.length > 1 ? (longest > 6.6 ? 17 : 19) : longest <= 4 ? 30 : longest <= 6 ? 25 : 20;
   return (
     <svg class="stamp" viewBox="0 0 200 200" role="img" aria-label={name + ' 도장' + (rare ? ', 금박: ' + rare : '')}>
       <defs>

@@ -7,6 +7,7 @@ import { YEN } from '../lib/money.js';
 import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep, stopPrep } from '../data/offline.js';
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
+import { soundOn, setSoundOn, hapticOn, setHapticOn, haptic, playSound } from '../lib/fx.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -27,9 +28,30 @@ export function SettingsSheet({ onClose }) {
       <EmergencySet />
       <PushSet />
       <GeoSet />
+      <FxSet />
       <OfflineSet />
       <SyncSet />
     </Sheet>
+  );
+}
+
+/** 손맛·효과: 마이크로 효과음, 진동 피드백 */
+function FxSet() {
+  return (
+    <section class="set" aria-labelledby="set-fx">
+      <h3 id="set-fx" class="set-h">손맛 · 효과</h3>
+      <p class="set-note">도장 찍기, 체크, 전광판 넘김 때 소리와 진동을 냄</p>
+      <div class="set-btns">
+        <label class="switch">
+          <input type="checkbox" role="switch" checked={soundOn.value} onChange={e => { const on = e.currentTarget.checked; setSoundOn(on); if (on) playSound('check'); }} />
+          <span>효과음 (도장·체크·전광판)</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" role="switch" checked={hapticOn.value} onChange={e => { const on = e.currentTarget.checked; setHapticOn(on); if (on) haptic('tap'); }} />
+          <span>진동 피드백</span>
+        </label>
+      </div>
+    </section>
   );
 }
 

@@ -10,6 +10,7 @@ import { vk, pname, isVisited, arrivedRaw, arrivedAt, departedAt } from '../lib/
 import { tokyoNow } from '../lib/time.js';
 import { YEN } from '../lib/money.js';
 import { stampable } from '../lib/passport.js';
+import { haptic, playSound } from '../lib/fx.js';
 import { preview } from '../preview.js';
 
 const OUTBOX_KEY = 'trip2-outbox-v1';
@@ -185,6 +186,7 @@ export function recordArrivalNow(p) {
   if (!had) list.unshift({ kind: 'visit', user: me(), key, value: 1 });
   push(list);
   if (!had && st) stampFx.value = key;
+  else { haptic('arrive'); playSound('arrive'); }
   showToast(pname(v, p) + ' 도착 ' + t + ' 기록' + (had || !st ? '' : ', 도장 찍음'), {
     label: '되돌리기',
     fn: () => push([{ kind: 'arrive', user: me(), key, value: prev }].concat(had ? [] : [{ kind: 'visit', user: me(), key, value: 0 }])),
@@ -203,6 +205,8 @@ export function recordDepartNow(p) {
   const list = [{ kind: 'arrive', user: me(), key, value: nextVal }];
   if (!had) list.unshift({ kind: 'visit', user: me(), key, value: 1 });
   push(list);
+  haptic('arrive');
+  playSound('arrive');
   showToast(pname(v, p) + ' ' + t + ' 일정 종료', {
     label: '되돌리기',
     fn: () => push([{ kind: 'arrive', user: me(), key, value: prev }].concat(had ? [] : [{ kind: 'visit', user: me(), key, value: 0 }])),
@@ -257,6 +261,7 @@ export function toggleTodo(t) {
   if (!canRecord() || previewBlocks()) return;
   const on = !t.done;
   push([{ kind: 'todo', user: me(), key: t.key, value: on ? 1 : 0 }]);
+  if (on) { haptic('todo'); playSound('check'); } else { haptic('tap'); }
   showToast(t.text + (on ? ' 끝냄' : ' 다시 할 일로'), { label: '되돌리기', fn: () => push([{ kind: 'todo', user: me(), key: t.key, value: on ? 0 : 1 }]) });
 }
 
@@ -267,5 +272,6 @@ export function saveSpend(p, amount, memo) {
   const prev = v.spend[key] ? { amount: v.spend[key].amount, memo: v.spend[key].memo || '' } : null;
   const value = amount == null ? null : { amount: Number(amount), memo: memo || '' };
   push([{ kind: 'spend', user: me(), key, place, value }]);
+  if (value) { haptic('todo'); playSound('check'); }
   showToast(place + (value ? ' 지출 ' + YEN(value.amount) + ' 저장' : ' 지출 기록 지움'), { label: '되돌리기', fn: () => push([{ kind: 'spend', user: me(), key, place, value: prev }]) });
 }

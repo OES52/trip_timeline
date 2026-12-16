@@ -32,7 +32,8 @@
 .slot > button, .slot-in { display: grid; place-items: center; align-content: center; gap: 2px; width: 100%; height: 100%; padding: var(--s2); text-align: center; border-radius: 50%; }
 .slot:not(.is-on) > button, .slot-in { border: 1.5px dashed var(--pass-line); }
 .slot:not(.is-on) > button:hover { background: rgba(42, 38, 32, .05); }
-.slot-n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-meta); font-weight: 700; line-height: 1.3; color: var(--pass-ink-2); word-break: keep-all; }
+.slot-n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-inline: 2px; font-size: var(--fs-meta); font-weight: 700; line-height: 1.3; color: var(--pass-ink-2); word-break: keep-all; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
+.slot-n.is-long { font-size: 11px; line-height: 1.22; -webkit-line-clamp: 3; }
 .slot-h { font-size: 11px; color: var(--pass-ink-2); opacity: .8; }
 .slot.is-on > button { padding: 8%; border-radius: var(--r-plate); }
 .stamp { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -45,8 +46,9 @@
 .ssheet-v b { color: var(--ink); }
 
 /* 도장 찍는 장면 */
-.stampfx { position: fixed; inset: 0; z-index: var(--z-sheet); display: grid; place-items: center; pointer-events: auto; background: rgba(13, 18, 26, .18); animation: stampfx-out 1.3s var(--ease) forwards; }
+.stampfx { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); pointer-events: auto; background: rgba(13, 18, 26, .18); animation: stampfx-out 1.3s var(--ease) forwards; }
 .stampfx-in { width: min(56vw, 240px); aspect-ratio: 1; padding: var(--s3); background: var(--pass); border-radius: 50%; box-shadow: 0 12px 40px rgba(13, 18, 26, .3); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+.stampfx-ban { padding: var(--s2) var(--s4); font-size: var(--fs-body); font-weight: 700; color: var(--pass-cover); background: var(--pass-gold); border-radius: var(--r-round); box-shadow: 0 6px 20px rgba(13, 18, 26, .25); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes stampfx-hit { 0% { transform: scale(1.9) rotate(-8deg); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes stampfx-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stampfx-in { animation: none; } }

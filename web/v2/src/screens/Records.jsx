@@ -14,6 +14,7 @@ import { Stamp } from '../ui/Stamp.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { saveReceiptImage, SHOP, SHOP_EN } from '../ui/receiptImage.js';
 import { Hm } from '../ui/Hm.jsx';
+import { withViewTransition, haptic } from '../lib/fx.js';
 
 const VIEW_KEY = 'trip2-records-view';
 const when = p => p.date.slice(5).replace('-', '.');
@@ -22,7 +23,7 @@ function Switch({ cur, set }) {
   return (
     <div class="rtabs" role="group" aria-label="기록 보기">
       {[['pass', '여권'], ['money', '돈']].map(([k, t]) => (
-        <button type="button" key={k} aria-pressed={cur === k} onClick={() => set(k)}>{t}</button>
+        <button type="button" key={k} aria-pressed={cur === k} onClick={() => { if (cur === k) return; haptic('tap'); withViewTransition(() => set(k)); }}>{t}</button>
       ))}
     </div>
   );
@@ -57,11 +58,12 @@ function Slot({ s, onOpen }) {
     );
   }
   const can = canRecord();
+  const isLong = /[A-Za-z]{8,}/.test(s.name) || s.name.length > 12;
   return (
     <li class="slot">
       {can
-        ? <button type="button" onClick={() => toggleVisit(s.point)}><span class="slot-n">{s.name}</span><span class="slot-h">눌러서 도장</span></button>
-        : <span class="slot-in"><span class="slot-n">{s.name}</span></span>}
+        ? <button type="button" onClick={() => toggleVisit(s.point)}><span class={'slot-n' + (isLong ? ' is-long' : '')}>{s.name}</span><span class="slot-h">눌러서 도장</span></button>
+        : <span class="slot-in"><span class={'slot-n' + (isLong ? ' is-long' : '')}>{s.name}</span></span>}
     </li>
   );
 }

@@ -1,7 +1,7 @@
 // 하루 타임라인. 오늘 화면(남은 일정)과 일정 화면이 같은 부품을 씀
 //  장소 줄 하나 = 시각 | 선 위의 점 | 이름·한 줄 설명 | 행동 하나. 누르면 펼쳐서 사진·영업시간·메모
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, tn, picked, pick, user, openDialog } from '../data/store.js';
+import { view, tn, picked, pick, user, openDialog, go } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow, undoArrival, toggleVisit } from '../data/records.js';
 import { editing, canEdit, changeStay, skipStop, setTaxi } from '../data/edit.js';
 import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
@@ -21,6 +21,8 @@ import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
+import { useAutoAnimate } from './hooks.js';
+import { openLightbox } from './lightbox.js';
 
 const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 
@@ -71,6 +73,16 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
   if (pl && pl.closed) facts.push(['휴무', pl.closed]);
   if (sp) facts.push(['실제', YEN(sp.amount) + (sp.memo ? ' (' + sp.memo + ')' : '')]);
   if (p.slack != null && !isNaN(p.slack)) facts.push(p.slack < 0 ? ['시간', Math.abs(p.slack) + '분 늦음', 'late'] : ['여유', p.slack + '분', 'ok']);
+
+  const infoExists = !!(
+    (pl && pl.photos && pl.photos[0]) ||
+    name !== p.place ||
+    facts.length > 0 ||
+    (pl && pl.menu && pl.menu.length > 0) ||
+    (pl && pl.intro) ||
+    p.memo
+  );
+  const fullPhotos = pl && pl.photos ? pl.photos.map(u => photoUrl(u, PHOTO_FULL)) : [];
 
   return (
     <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '')}
@@ -146,16 +158,26 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
             <ShowButton pl={pl} />
             <BookingButtons list={bookingsFor(v, p, user.value ? user.value.id : '')} />
           </div>
-          {pl && pl.photos && pl.photos[0] && <img class="stop-photo" src={photoUrl(pl.photos[0], PHOTO_FULL)} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}
-          {name !== p.place && <p class="stop-alt">{p.place}</p>}
-          {facts.length > 0 && (
-            <dl class="facts">
-              {facts.map(([k, val, tone]) => <div key={k}><dt>{k}</dt><dd class={tone ? 'note-' + tone : undefined}>{val}</dd></div>)}
-            </dl>
+          {infoExists && (
+            <div class="stop-card">
+              {fullPhotos.length > 0 && (
+                <button type="button" class="stop-photo-btn" aria-label={name + ' 사진 크게 보기'}
+                  onClick={e => { const img = e.currentTarget.querySelector('img'); openLightbox(fullPhotos, 0, [img]); }}>
+                  <img class="stop-photo" src={fullPhotos[0]} alt="" loading="lazy"
+                    onError={e => { const btn = e.currentTarget.closest('.stop-photo-btn'); if (btn) btn.hidden = true; }} />
+                </button>
+              )}
+              {name !== p.place && <p class="stop-alt">{p.place}</p>}
+              {facts.length > 0 && (
+                <dl class="facts">
+                  {facts.map(([k, val, tone]) => <div key={k}><dt>{k}</dt><dd class={tone ? 'note-' + tone : undefined}>{val}</dd></div>)}
+                </dl>
+              )}
+              {pl && pl.menu && pl.menu.length > 0 && <ul class="menu">{pl.menu.slice(0, 5).map((m, i) => <li key={i}>{m}</li>)}</ul>}
+              {pl && pl.intro && <p class="stop-intro">{pl.intro}</p>}
+              {p.memo && <p class="stop-memo">{p.memo}</p>}
+            </div>
           )}
-          {pl && pl.menu && pl.menu.length > 0 && <ul class="menu">{pl.menu.slice(0, 5).map((m, i) => <li key={i}>{m}</li>)}</ul>}
-          {pl && pl.intro && <p class="stop-intro">{pl.intro}</p>}
-          {p.memo && <p class="stop-memo">{p.memo}</p>}
           {canEdit() && state !== 'past' && (
             <div class="adj" role="group" aria-label="일정 조정">
               <span class="adj-h">일정 조정</span>
@@ -224,6 +246,9 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail }) {
             {editing.value && editing.value.key === s.date + '#' + s.fromOrder && <p class="adj-busy" role="status"><Icon name="hourglass" />경로 다시 계산 중. 10~30초 걸림</p>}
             {!split && k !== 'walk' && summary && <p class="move-s">{summary}</p>}
             {approx && <p class="move-s">시간표는 같은 요일 기준 근사값</p>}
+            <button type="button" class="btn btn-plate btn-sm" onClick={() => go('routes', s.date, tail ? 'over' : String(s.fromOrder))}>
+              <Icon name="train" />경로·환승 지도로 보기
+            </button>
             {s.mode === '대중교통' && !taxiOn && !tail && (
               <NextTrains date={s.date} order={s.toOrder} useGps={s.date === now.date && !past} />
             )}
@@ -308,6 +333,7 @@ export function Timeline({ date, fromOrder, focus, compact }) {
   const now = tn.value;   // 자정 넘어 전날 일정이 이어지는 중이면 전날 기준 (그날 줄이 '지남'으로 안 바뀜)
   const [open, setOpen] = useState(() => new Set());
   const list = useRef(null);
+  const animRef = useAutoAnimate({ duration: 160 });
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const pk = picked.value;
 
@@ -318,7 +344,20 @@ export function Timeline({ date, fromOrder, focus, compact }) {
     if (!el) return;
     handledPick = pk;
     setOpen(new Set([pk.key]));
-    const id = requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    const id = requestAnimationFrame(() => {
+      const scroller = list.current && list.current.closest('.plan-list');
+      if (scroller) {
+        const sheet = scroller.closest('.plan-sheet');
+        const snapY = sheet ? parseFloat(getComputedStyle(sheet).getPropertyValue('--snap-y')) || 0 : 0;
+        const visH = Math.max(180, scroller.clientHeight - snapY);
+        const listRect = scroller.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const targetTop = scroller.scrollTop + (elRect.top - listRect.top) - Math.max(40, visH * 0.18);
+        scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+      } else {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    });
     return () => cancelAnimationFrame(id);
   }, [pk]);
 
@@ -387,5 +426,5 @@ export function Timeline({ date, fromOrder, focus, compact }) {
     items.push(<Move key={mk} v={v} s={over} tail now={now} open={open.has(mk)} onToggle={() => toggle(mk)} fromName="" toName="" />);
   }
 
-  return <ol class={'tl' + (isToday ? ' is-today' : '')} ref={list}>{items}</ol>;
+  return <ol class={'tl' + (isToday ? ' is-today' : '')} ref={el => { list.current = el; animRef(el); }}>{items}</ol>;
 }

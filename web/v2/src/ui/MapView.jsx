@@ -12,22 +12,22 @@ import { ICONS } from './icons.js';
 import { ReplayPanel } from './Replay.jsx';
 
 // 지도 자료(스타일·타일·글꼴)는 홈랩 프록시를 거침: 캐시돼서 빠르고, 일정 주변 타일은 서버가 미리 받아둠
-const OFM = 'https://tiles.openfreemap.org/';
-const proxied = u => (u.indexOf(OFM) === 0 ? location.origin + '/api/map/ofm/' + u.slice(OFM.length) : u);
+export const OFM = 'https://tiles.openfreemap.org/';
+export const proxied = u => (u.indexOf(OFM) === 0 ? location.origin + '/api/map/ofm/' + u.slice(OFM.length) : u);
 // 지명은 한국어 먼저, 없으면 로마자, 그것도 없으면 현지어
-const NAME_KO = ['coalesce', ['get', 'name:ko'], ['get', 'name:latin'], ['get', 'name']];
-const LOCALE = {
+export const NAME_KO = ['coalesce', ['get', 'name:ko'], ['get', 'name:latin'], ['get', 'name']];
+export const LOCALE = {
   'NavigationControl.ZoomIn': '확대', 'NavigationControl.ZoomOut': '축소', 'NavigationControl.ResetBearing': '북쪽을 위로',
   'GeolocateControl.FindMyLocation': '내 위치 보기', 'GeolocateControl.LocationNotAvailable': '위치를 쓸 수 없음',
   'AttributionControl.ToggleAttribution': '지도 출처', 'Map.Title': '지도',
 };
 
-function hasWebGL() {
+export function hasWebGL() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }
 
-/** 지도 오른쪽 위 버튼 묶음. btns = [{ id, icon, label, fn }] */
-class BtnControl {
+/** 지도 오른쪽 위 버튼 묶음. btns = [{ id, icon, short, label, fn }] */
+export class BtnControl {
   constructor(btns) { this.btns = btns; this.els = {}; }
   onAdd() {
     const box = document.createElement('div');
@@ -38,7 +38,7 @@ class BtnControl {
       b.className = 'mapctl';
       b.title = o.label;
       b.setAttribute('aria-label', o.label);
-      b.innerHTML = ICONS[o.icon];
+      b.innerHTML = ICONS[o.icon] + (o.short ? '<span class="mapctl-l" aria-hidden="true">' + o.short + '</span>' : '');
       b.addEventListener('click', o.fn);
       box.appendChild(b);
       this.els[o.id] = b;
@@ -108,30 +108,14 @@ function legPaint(map, o) {
   });
 }
 
-/** 스타일이 실릴 때마다: 지명 언어를 맞추고 경로 층을 얹음 */
-function decorate(map, dark) {
-  (map.getStyle().layers || []).forEach(l => {
+/** 지명 한국어·3D 건물·하늘·시설(출구·화장실·편의점) 공통 얹기 */
+export function applyMapBase(map, dark) {
+  const st = map.getStyle();
+  (st.layers || []).forEach(l => {
     if (l.type !== 'symbol' || !l.layout || !l.layout['text-field']) return;
     if (JSON.stringify(l.layout['text-field']).indexOf('name') === -1) return;
     try { map.setLayoutProperty(l.id, 'text-field', NAME_KO); } catch (e) { /* 그 층만 건너뜀 */ }
   });
-  // 관통하는 장소 안 길: 도시색 반투명 띠 + 도보 점선. 이동 선보다 아래
-  map.addSource('trip-inner', { type: 'geojson', data: EMPTY });
-  map.addLayer({ id: 'trip-inner-band', type: 'line', source: 'trip-inner', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 8, 15, 18], 'line-opacity': INNER_FADE } });
-  map.addLayer({ id: 'trip-inner-walk', type: 'line', source: 'trip-inner', layout: { 'line-join': 'round' },
-    paint: { 'line-color': MODE_HEX.walk, 'line-width': 3, 'line-dasharray': [1.4, 1.4], 'line-opacity': FADE } });
-  map.addSource('trip', { type: 'geojson', data: EMPTY });
-  // 테두리를 먼저 깔아서 지도 위에서 선이 묻히지 않게
-  map.addLayer({ id: 'trip-casing', type: 'line', source: 'trip', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': dark ? '#0D121A' : '#FFFFFF', 'line-width': 9, 'line-opacity': 0.9, 'line-offset': OFFSET } });
-  map.addLayer({ id: 'trip-line', type: 'line', source: 'trip', filter: ['==', ['get', 'dash'], 0], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-opacity': FADE, 'line-offset': OFFSET } });
-  map.addLayer({ id: 'trip-dash', type: 'line', source: 'trip', filter: ['==', ['get', 'dash'], 1], layout: { 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.4, 1.4], 'line-opacity': FADE, 'line-offset': OFFSET } });
-
-  // 3D 건물: 높이별 색, 확대하면 솟아오름 (기울였을 때 도시 모양이 보이게)
-  const st = map.getStyle();
   const src = Object.keys(st.sources).find(id => st.sources[id].type === 'vector');
   const h = ['coalesce', ['get', 'render_height'], ['get', 'height'], 8];
   const paint = {
@@ -155,7 +139,6 @@ function decorate(map, dark) {
   } catch (e) { /* 하늘 미지원 */ }
   try { map.setLight({ anchor: 'map', position: [1.15, 210, 30], color: '#ffffff', intensity: dark ? 0.3 : 0.45 }); } catch (e) { /* 무시 */ }
 
-  // 시설 (겹치면 숨김, 일정 핀은 DOM이라 늘 위)
   if (src) {
     const on = readPoi();
     POI.forEach(o => {
@@ -171,16 +154,40 @@ function decorate(map, dark) {
   }
 }
 
+/** 스타일이 실릴 때마다: 지명 언어를 맞추고 경로 층을 얹음 */
+function decorate(map, dark) {
+  // 관통하는 장소 안 길: 도시색 반투명 띠 + 도보 점선. 이동 선보다 아래
+  map.addSource('trip-inner', { type: 'geojson', data: EMPTY });
+  map.addLayer({ id: 'trip-inner-band', type: 'line', source: 'trip-inner', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 8, 15, 18], 'line-opacity': INNER_FADE } });
+  map.addLayer({ id: 'trip-inner-walk', type: 'line', source: 'trip-inner', layout: { 'line-join': 'round' },
+    paint: { 'line-color': MODE_HEX.walk, 'line-width': 3, 'line-dasharray': [1.4, 1.4], 'line-opacity': FADE } });
+  map.addSource('trip', { type: 'geojson', data: EMPTY });
+  // 테두리를 먼저 깔아서 지도 위에서 선이 묻히지 않게
+  map.addLayer({ id: 'trip-casing', type: 'line', source: 'trip', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': dark ? '#0D121A' : '#FFFFFF', 'line-width': 9, 'line-opacity': 0.9, 'line-offset': OFFSET } });
+  map.addLayer({ id: 'trip-line', type: 'line', source: 'trip', filter: ['==', ['get', 'dash'], 0], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-opacity': FADE, 'line-offset': OFFSET } });
+  map.addLayer({ id: 'trip-dash', type: 'line', source: 'trip', filter: ['==', ['get', 'dash'], 1], layout: { 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [1.4, 1.4], 'line-opacity': FADE, 'line-offset': OFFSET } });
+  applyMapBase(map, dark);
+}
+
 /**
- * @param date 날짜  @param active 지금 화면에 보이는지 (좁은 화면에서 타임라인을 볼 땐 false: 숨겨 둔 채 유지)
+ * @param date 날짜
+ * @param active 지금 화면에 보이는지 (좁은 화면에서 목록 전체 보기일 땐 false)
+ * @param snap 'wide' | 'map' | 'half' | 'list'
+ * @param occludedBottom 하단 시트·도킹 바가 지도를 가리는 높이(px)
  */
-export function MapView({ date, active }) {
+export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
   const v = view.value;
   const now = tn.value;
   const pk = picked.value;
   const box = useRef(null);
   const card = useRef(null);
-  const S = useRef({ map: null, ml: null, markers: new Map(), planes: [], ends: [], coords: [], sig: '', fitFor: null, needFit: false, eased: null }).current;
+  const S = useRef({ map: null, ml: null, markers: new Map(), planes: [], ends: [], coords: [], sig: '', fitFor: null, needFit: false, eased: null, occ: 0, snap: 'wide' }).current;
+  S.occ = occludedBottom || 0;
+  S.snap = snap;
   const [phase, setPhase] = useState('loading');   // loading | ready | error | nogl
   const [gen, setGen] = useState(0);               // 스타일이 (다시) 실릴 때마다 +1 → 선·핀을 다시 그림
   const [attempt, setAttempt] = useState(0);       // "다시 불러오기"
@@ -201,8 +208,12 @@ export function MapView({ date, active }) {
   const curIdx = pts.findIndex(p => vk(p) === curKey);
   const cur = curIdx >= 0 ? pts[curIdx] : null;
 
-  // 카드가 지도 아래쪽을 가리는 만큼 비워서 맞춤 (넓은 화면은 카드가 없음)
-  const cardH = () => (card.current && card.current.offsetParent ? card.current.offsetHeight + 12 : 0);
+  // 하단 시트(반반 60%) 또는 지도 카드가 지도를 가리는 높이를 비워서 맞춤
+  const bottomOcc = () => {
+    const ch = card.current && card.current.offsetParent ? card.current.offsetHeight + 12 : 0;
+    const dock = S.snap === 'map' ? 56 : 0;
+    return Math.max(S.occ, ch ? dock + ch : 0);
+  };
   // 오른쪽 버튼 줄(확대·내 위치·맞춤 …)에 핀이 가리지 않게 그 폭만큼 비움
   const ctlW = () => {
     const el = S.map && S.map.getContainer().querySelector('.maplibregl-ctrl-top-right');
@@ -211,7 +222,9 @@ export function MapView({ date, active }) {
   const fit = animate => {
     const b = boundsOf(S.coords);
     if (!b || !S.map) return;
-    S.map.fitBounds(b, { padding: { top: 72, right: Math.max(72, ctlW() + 40), bottom: cardH() + 40, left: 48 }, maxZoom: 15.5, duration: animate ? 600 : 0 });
+    const bot = bottomOcc();
+    const padTop = S.snap === 'half' ? 40 : 64;
+    S.map.fitBounds(b, { padding: { top: padTop, right: Math.max(68, ctlW() + 32), bottom: bot + 32, left: 40 }, maxZoom: 15.5, duration: animate ? 500 : 0 });
   };
 
   // 지도 만들기 (한 번, 또는 "다시 불러오기"를 누를 때)
@@ -228,10 +241,11 @@ export function MapView({ date, active }) {
         container: box.current,
         style: proxied(OFM + 'styles/' + (dark ? 'dark' : 'liberty')),
         center: [135.5, 34.69], zoom: 10, maxPitch: 60,
-        attributionControl: { compact: true },
+        attributionControl: false,
         locale: LOCALE,
         transformRequest: url => (url.indexOf(OFM) === 0 ? { url: proxied(url) } : undefined),
       });
+      map.addControl(new ml.AttributionControl({ compact: true }), 'top-left');
       // 어두운 스타일을 못 받으면 밝은 것으로 한 번 바꿔 보고, 그래도 안 되면 못 불러옴
       const giveUp = () => { if (!ready && !dead) setPhase('error'); };
       map.on('error', () => {
@@ -253,11 +267,11 @@ export function MapView({ date, active }) {
       map.addControl(new ml.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
       map.addControl(new ml.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
       const ctl = new BtnControl([
-        { id: 'fit', icon: 'fit', label: '하루(또는 전체) 다 보이게 (비행기·밤버스 같은 먼 이동은 빼고)', fn: () => fit(true) },
-        { id: '3d', icon: 'cube', label: '기울여서 3D 건물 보기', fn: () => set3d(x => !x) },
-        { id: 'poi', icon: 'layers', label: '역 출구·화장실·편의점 표시', fn: () => setMenu(x => !x) },
-        { id: 'all', icon: 'globe', label: '여행 전체 날짜 한꺼번에 보기', fn: () => { setRp(false); setAll(x => !x); } },
-        { id: 'rp', icon: 'play', label: '이날 일정 리플레이', fn: () => { setAll(false); setMenu(false); setRp(x => !x); } },
+        { id: 'fit', icon: 'fit', short: '맞춤', label: '하루(또는 전체) 다 보이게 (비행기·밤버스 같은 먼 이동은 빼고)', fn: () => fit(true) },
+        { id: '3d', icon: 'cube', short: '3D', label: '기울여서 3D 건물 보기', fn: () => set3d(x => !x) },
+        { id: 'poi', icon: 'layers', short: '시설', label: '역 출구·화장실·편의점 표시', fn: () => setMenu(x => !x) },
+        { id: 'all', icon: 'globe', short: '전체', label: '여행 전체 날짜 한꺼번에 보기', fn: () => { setRp(false); setAll(x => { const n = !x; if (n && S.snap === 'half') setPlanView('map'); return n; }); } },
+        { id: 'rp', icon: 'play', short: '재생', label: '이날 일정 리플레이', fn: () => { setAll(false); setMenu(false); setRp(x => { const n = !x; if (n && S.snap === 'half') setPlanView('map'); return n; }); } },
       ]);
       map.addControl(ctl, 'top-right');
       map.on('pitchend', () => { if (S.map) set3d(S.map.getPitch() > 5); });
@@ -389,8 +403,23 @@ export function MapView({ date, active }) {
     if (m) m.el.classList.add('is-picked');
     if (!m || !pkKey || pk.from === 'map' || S.eased === pk || !active || S.needFit) return;
     S.eased = pk;
-    S.map.easeTo({ center: [m.g.lng, m.g.lat], zoom: Math.max(S.map.getZoom(), 14), offset: [0, -cardH() / 2], duration: 500 });
+    S.map.easeTo({ center: [m.g.lng, m.g.lat], zoom: Math.max(S.map.getZoom(), 14), offset: [0, -Math.round(bottomOcc() / 2)], duration: 500 });
   }, [curKey, pk, phase, sig, active]);
+
+  // 반반 ↔ 지도 크게 전환 시 보이는 영역(상단 40% / 전체)에 맞춰 다시 프레이밍
+  useEffect(() => {
+    if (phase !== 'ready' || !active || !S.map || S.needFit) return undefined;
+    const t = setTimeout(() => {
+      if (!S.map) return;
+      const m = pkKey && S.markers.get(pkKey);
+      if (m) {
+        S.map.easeTo({ center: [m.g.lng, m.g.lat], zoom: Math.max(S.map.getZoom(), 14), offset: [0, -Math.round(bottomOcc() / 2)], duration: 350 });
+      } else {
+        fit(true);
+      }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [snap]);
 
   // 3D: 기울이고 살짝 돌림 / 평면으로
   useEffect(() => {
@@ -459,9 +488,9 @@ export function MapView({ date, active }) {
         </section>
       )}
       {phase === 'ready' && rp && S.map && <ReplayPanel map={S.map} ml={S.ml} v={v} date={date} onClose={() => setRp(false)} />}
-      {phase === 'ready' && cur && !all && !rp && (
+      {phase === 'ready' && cur && !all && !rp && snap !== 'half' && (
         <section class="mapcard" ref={card} aria-label="고른 장소">
-          <button type="button" class="mapcard-main" onClick={() => { pick(vk(cur), 'map'); setPlanView('list'); }}
+          <button type="button" class="mapcard-main" onClick={() => { pick(vk(cur), 'map'); setPlanView('half'); }}
             aria-label={pname(v, cur) + ', 타임라인에서 보기'}>
             <span class="mapcard-n num" aria-hidden="true">{cur.order}</span>
             <span class="mapcard-t">

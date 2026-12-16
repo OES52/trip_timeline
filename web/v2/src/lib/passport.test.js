@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView } from './trip.js';
-import { passport, receipt, moneySummary, hashNum, stampCount } from './passport.js';
+import { passport, receipt, moneySummary, hashNum, stampCount, wrapStampName } from './passport.js';
 
 const raw = () => ({
   dates: ['2026-12-25', '2026-12-26'], walk: { '2026-12-25': { m: 4200, min: 60 } },
@@ -78,4 +78,10 @@ test('moneySummary: 같은 예산 번호는 하루에 한 번, 인원 분할 항
   assert.equal(m.days[1].plan, 600 + 500);
   assert.equal(m.n, 2);
   assert.ok(hashNum('C') >= 0);
+});
+
+test('wrapStampName: 한글 전각과 영문 반각 폭을 구분해 자연스럽게 줄바꿈', () => {
+  assert.deepEqual(wrapStampName('기요미즈데라'), ['기요미즈데라']);
+  assert.deepEqual(wrapStampName('Kakinohazushi Hiraso'), ['Kakinohazushi', 'Hiraso']);
+  assert.deepEqual(wrapStampName('Blue Bottle Coffee'), ['Blue Bottle', 'Coffee']);
 });
