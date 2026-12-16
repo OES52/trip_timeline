@@ -70,3 +70,58 @@ test('frameAt: 종착점 없이 경유만 있으면 머무는 끝에 마지막 �
   assert.ok(Math.abs(end[0] - 34.62) < 1e-6);
   assert.ok(Math.abs(R.ev[1].coords[0][0] - 34.62) < 1e-6);   // 이동 선은 경유2에서 시작 (구간 선이 없을 때)
 });
+
+function encodeCoords(pts) {
+  let out = '', plat = 0, plng = 0;
+  const enc = n => {
+    let v = n < 0 ? ~(n << 1) : (n << 1), s = '';
+    while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; }
+    return s + String.fromCharCode(v + 63);
+  };
+  pts.forEach(([lat, lng]) => {
+    const la = Math.round(lat * 1e5), ln = Math.round(lng * 1e5);
+    out += enc(la - plat) + enc(ln - plng);
+    plat = la; plng = ln;
+  });
+  return out;
+}
+
+test('frameAt: 구간·단계별 탈것 아이콘(도보·신칸센·전철·비행기) 및 방문 도장 표시', () => {
+  const walkPoly = encodeCoords([[34.60, 135.50], [34.605, 135.50]]);
+  const shinkPoly = encodeCoords([[34.605, 135.50], [34.66, 135.50]]);
+  const r = {
+    dates: ['2026-12-25'],
+    places: [
+      { key: 'PA', name: '간사이 공항', type: '교통' },
+      { key: 'PB', name: '기요미즈데라', type: '관광지' },
+      { key: 'PC', name: '김포 공항', type: '교통' },
+    ],
+    points: [
+      { placeKey: 'PA', date: '2026-12-25', order: 1, place: '간사이 공항', arrive: '9:00', depart: '9:20', lat: 34.60, lng: 135.50 },
+      { placeKey: 'PB', date: '2026-12-25', order: 2, place: '기요미즈데라', arrive: '10:00', depart: '11:00', lat: 34.66, lng: 135.50 },
+      { placeKey: 'PC', date: '2026-12-25', order: 3, place: '김포 공항', arrive: '12:00', depart: '12:10', lat: 37.55, lng: 126.80 },
+    ],
+    segments: [
+      {
+        date: '2026-12-25', fromOrder: 1, toOrder: 2, mode: '대중교통', minutes: 40,
+        steps: [
+          { t: 'walk', min: 5, poly: walkPoly },
+          { t: 'transit', min: 35, vehicle: '신칸센', line: '도카이도 신칸센 노조미', poly: shinkPoly },
+        ],
+      },
+      { date: '2026-12-25', fromOrder: 2, toOrder: 3, mode: '수동', minutes: 60, summary: '비행기' },
+    ],
+    overnight: [], users: [{ id: 'U1', from: '2026-12-25', to: '2026-12-25' }],
+    visitedBy: { U1: { '2026-12-25#2': 1 } }, arrivedBy: {}, spend: {},
+  };
+  const v = buildView(r, r.users[0]);
+  const R = buildReplay(v, '2026-12-25');
+  assert.equal(frameAt(v, R, 0).icon, 'plane');
+  const mv1 = R.ev[1];
+  assert.equal(frameAt(v, R, mv1.u0 + mv1.len * 0.02).icon, 'walk');
+  assert.equal(frameAt(v, R, mv1.u0 + mv1.len * 0.5).icon, 'shinkansen');
+  assert.equal(R.ev[2].visited, true);
+  assert.equal(frameAt(v, R, R.ev[2].u0).icon, 'camera');
+  const mv2 = R.ev[3];
+  assert.equal(frameAt(v, R, mv2.u0 + mv2.len * 0.5).icon, 'plane');
+});

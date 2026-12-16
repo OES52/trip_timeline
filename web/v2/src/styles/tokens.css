@@ -104,7 +104,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --canvas: #0D121A;
     --plate: #18202C;
     --plate-2: #202A38;
@@ -131,4 +131,32 @@
     --gold-ink: #E3B54A;
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0D121A;
+  --plate: #18202C;
+  --plate-2: #202A38;
+  --ink: #EEF1F5;
+  --ink-2: #A8B2C2;
+  --ink-3: #6C788A;
+  --hair: rgba(255, 255, 255, .10);
+  --hair-2: rgba(255, 255, 255, .20);
+  --panel: #121A26;
+  --exit-press: #FFE04D;
+  --late: #FF6F63;
+  --late-bg: #3A1D1B;
+  --ok: #47D89B;
+  --ok-bg: #12301F;
+  --info: #86B4FF;
+  --seal: #F0584C;
+  --mode-transit: #6E9BFF;
+  --mode-walk: #47D89B;
+  --mode-car: #FF9A4D;
+  --paper: #2A2620;
+  --paper-ink: #EFE6D2;
+  --paper-ink-2: #B5AA95;
+  --paper-line: rgba(239, 230, 210, .24);
+  --gold-ink: #E3B54A;
+  color-scheme: dark;
 }

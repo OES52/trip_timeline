@@ -29,7 +29,13 @@
 @keyframes flipc { from { transform: rotateX(88deg); opacity: .25; } }
 
 /* 지금·다음 줄 */
-.brow { display: grid; grid-template-columns: 54px 74px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); padding: 7px 0; font-size: 17px; border-bottom: 1px solid #1C1C1C; }
+.brow {
+  position: relative; z-index: 1; display: grid; grid-template-columns: 54px 74px minmax(0, 1fr) auto; align-items: center; gap: var(--s2);
+  width: 100%; padding: 7px 2px; font-family: inherit; font-size: 17px; color: inherit; text-align: left;
+  border-bottom: 1px solid #1C1C1C; border-radius: 3px; transition: background-color var(--t-fast) var(--ease);
+}
+.brow:hover, .brow:active, .drow:hover, .drow:active { background: rgba(255, 174, 0, .08); }
+.brow:focus-visible, .drow:focus-visible { outline: 2px solid var(--led); outline-offset: 2px; }
 .brow .t { white-space: nowrap; letter-spacing: .02em; }
 .brow .kind { padding: 1px 0; font-size: 13px; text-align: center; border: 1px solid currentColor; border-radius: 3px; text-shadow: none; }
 .brow .kind.now { color: var(--led-r); }
@@ -58,7 +64,16 @@
 .dhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 2px; font-size: 12px; color: var(--led-dim); }
 .dhead .ds { display: inline-flex; gap: 10px; white-space: nowrap; }
 .dhead .dx { display: inline-flex; align-items: center; gap: 4px; color: var(--led-g); }
-.drow { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 16px; border-bottom: 1px solid #1C1C1C; }
+.dtips { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0 6px; border-bottom: 1px dashed var(--led-line); font-size: 12px; }
+.dtip { display: inline-flex; align-items: center; gap: 4px; color: var(--led-w); }
+.dtip .ic { width: 14px; height: 14px; }
+.dtip.is-rain, .dtip.is-snow { color: var(--led-b); }
+.dtip.is-cold, .dtip.is-gap { color: var(--led); }
+.drow {
+  position: relative; z-index: 1; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: baseline; gap: 10px;
+  width: 100%; padding: 7px 2px; font-family: inherit; font-size: 16px; color: inherit; text-align: left;
+  border-bottom: 1px solid #1C1C1C; border-radius: 3px; transition: background-color var(--t-fast) var(--ease);
+}
 .drow .t { letter-spacing: .02em; text-shadow: 0 0 4px rgba(255, 174, 0, .6), 0 0 10px rgba(255, 140, 0, .22); }
 .drow .dest { color: var(--led-w); }
 .drow .ty { font-size: 13px; white-space: nowrap; }

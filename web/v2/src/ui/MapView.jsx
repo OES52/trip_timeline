@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, tn, picked, pick, setPlanView, go } from '../data/store.js';
 import { local } from '../data/cache.js';
+import { darkTheme } from '../lib/theme.js';
 import { dayLines, pinGroups, pinState, boundsOf, fitCoords, assignLanes, innerLines, MODE_HEX } from '../lib/route.js';
 import { stopStates, dayPoints, pname, placeOf, vk, dayCity, exitsElsewhere, exitPoint, passText } from '../lib/trip.js';
 import { navUrl } from '../lib/geo.js';
@@ -183,6 +184,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
   const v = view.value;
   const now = tn.value;
   const pk = picked.value;
+  const isDark = darkTheme.value;
   const box = useRef(null);
   const card = useRef(null);
   const S = useRef({ map: null, ml: null, markers: new Map(), planes: [], ends: [], coords: [], sig: '', fitFor: null, needFit: false, eased: null, occ: 0, snap: 'wide' }).current;
@@ -235,7 +237,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
     import('./maplibre.js').then(m => {
       if (dead) return;
       const ml = m.default;
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = isDark;
       let ready = false, swapped = false;
       map = new ml.Map({
         container: box.current,
@@ -291,7 +293,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
       S.fitFor = null;
       if (map) map.remove();
     };
-  }, [attempt]);
+  }, [attempt, isDark]);
 
   // 선과 핀 그리기: 날짜·데이터·핀 상태가 바뀔 때만
   const sig = [gen, fitKey, v._v || '', all ? '' : groups.map(g => g.label + pinState(v, g, states)).join(',')].join('|');
@@ -383,7 +385,18 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
     const id = requestAnimationFrame(() => {
       if (!S.map) return;
       S.map.resize();
-      if (S.needFit) { fit(false); S.needFit = false; S.fitFor = fitKey; }
+      if (S.needFit) {
+        fit(false);
+        S.needFit = false;
+        S.fitFor = fitKey;
+        if (pkKey && pk && pk.from === 'board') {
+          const m = S.markers.get(pkKey);
+          if (m) {
+            S.eased = pk;
+            S.map.easeTo({ center: [m.g.lng, m.g.lat], zoom: Math.max(S.map.getZoom(), 14.5), offset: [0, -Math.round(bottomOcc() / 2)], duration: 0 });
+          }
+        }
+      }
     });
     return () => cancelAnimationFrame(id);
   }, [sig, phase, active]);
