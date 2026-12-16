@@ -1,0 +1,230 @@
+/* ── 전역 시각·촉감 폴리시: T1 도시 자동 싱크 · C2 실물 질감 · C3 스크롤 모션 · C4 글래스 바 · C5 시간대 하늘빛 · C6 스프링 촉감 · C7 블러업 ── */
+
+/* ── C5: 시간대별 하늘 앰비언트 광원 (@property로 부드러운 색상 전환) ── */
+@property --sky-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(110, 186, 255, 0.14);
+}
+@property --sky-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(190, 228, 255, 0.04);
+}
+
+:root {
+  --sky-a: rgba(110, 186, 255, .14);
+  --sky-b: rgba(190, 228, 255, .04);
+  /* C2: 0KB 인라인 SVG 종이·법랑 미세 질감 (feTurbulence) */
+  --grain-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.048'/%3E%3C/svg%3E");
+  --grain-enamel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.028'/%3E%3C/svg%3E");
+  transition: --sky-a 1.2s ease, --sky-b 1.2s ease;
+}
+
+:root[data-sky="dawn"] {
+  --sky-a: rgba(255, 162, 122, .20);
+  --sky-b: rgba(255, 214, 156, .07);
+}
+:root[data-sky="day"] {
+  --sky-a: rgba(98, 178, 255, .15);
+  --sky-b: rgba(188, 226, 255, .05);
+}
+:root[data-sky="golden"] {
+  --sky-a: rgba(255, 134, 64, .22);
+  --sky-b: rgba(255, 198, 92, .08);
+}
+:root[data-sky="night"] {
+  --sky-a: rgba(74, 114, 224, .18);
+  --sky-b: rgba(132, 96, 232, .06);
+}
+
+/* 오늘·일정·장소·기록 배경 상단에 시간대 하늘빛 은은하게 투영 */
+.screen > .scroll {
+  background-image: radial-gradient(115% 230px at 50% -70px, var(--sky-a), var(--sky-b) 56%, transparent 100%);
+  background-repeat: no-repeat;
+}
+
+/* ── T1: 도시 자동 싱크 (Dynamic City) ── */
+:root[data-city-sync="on"] {
+  --canvas: color-mix(in srgb, var(--city-accent) 6%, #ECEEF0);
+  --plate-2: color-mix(in srgb, var(--city-accent) 4.5%, #F4F5F7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-city-sync="on"] {
+    --canvas: color-mix(in srgb, var(--city-accent) 9%, #0D121A);
+    --plate-2: color-mix(in srgb, var(--city-accent) 8%, #202A38);
+  }
+}
+:root[data-theme="dark"][data-city-sync="on"] {
+  --canvas: color-mix(in srgb, var(--city-accent) 9%, #0D121A);
+  --plate-2: color-mix(in srgb, var(--city-accent) 8%, #202A38);
+}
+
+:root[data-city-sync="on"] .top::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; pointer-events: none;
+  background: linear-gradient(90deg, var(--city-accent), color-mix(in srgb, var(--city-accent) 32%, transparent));
+  opacity: .85;
+}
+:root[data-city-sync="on"] .tab[aria-current="page"]::before {
+  background: linear-gradient(90deg, var(--exit), color-mix(in srgb, var(--city-accent) 60%, var(--exit)));
+}
+
+/* ── C2: 실물 재질 마이크로 텍스처 (종이 승차권·영수증·여권 · 법랑 표지판) ── */
+.ticket, .rc, .msum, .ycalc-out {
+  background-image: var(--grain-paper);
+}
+.ppage {
+  background-image: var(--grain-paper), radial-gradient(rgba(42, 38, 32, .038) 1px, transparent 1px);
+  background-size: 160px 160px, 12px 12px;
+}
+.sign, .nextup {
+  background-image: var(--grain-enamel);
+}
+
+/* ── C4: 플로팅 글래스 헤더·탭바·시트 + 가로 스크롤 페이드 마스크 ── */
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+  .top {
+    background: color-mix(in srgb, var(--plate) 82%, transparent);
+    backdrop-filter: blur(16px) saturate(165%);
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    box-shadow: 0 4px 18px -12px rgba(13, 18, 26, .18);
+  }
+  .tabs {
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .sheet {
+    background: color-mix(in srgb, var(--plate) 92%, transparent);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), 0 -10px 32px rgba(13, 18, 26, .28);
+  }
+  .plan-handle {
+    background: color-mix(in srgb, var(--plate) 88%, transparent);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+}
+
+/* 가로 스크롤 띠 양끝/우측 부드러운 페이드 마스크 통일 */
+.rlegs, .mapall-l, .rdiag {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+}
+
+/* ── C3: CSS Scroll-Driven Animations (JS 0줄 스크롤 진행 게이지 + 카드 리빌) ── */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .screen > .scroll::before {
+      content: "";
+      display: block;
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      width: 100%;
+      height: 2.5px;
+      margin-bottom: -2.5px;
+      pointer-events: none;
+      transform-origin: left center;
+      background: linear-gradient(90deg, var(--city-accent, var(--info)), var(--exit));
+      animation: scroll-rail linear both;
+      animation-timeline: scroll(nearest block);
+    }
+
+    @keyframes scroll-rail {
+      from { transform: scaleX(0); opacity: .25; }
+      4% { opacity: 1; }
+      to { transform: scaleX(1); opacity: 1; }
+    }
+
+    .ppage, .mday, .pcity, .dayrow {
+      animation: scroll-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 20%;
+    }
+
+    @keyframes scroll-reveal {
+      from { opacity: .72; transform: translateY(10px) scale(.988); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  }
+}
+
+/* ── C6: 스프링 프레스 & 광택 호버 마이크로 인터랙션 ── */
+.btn, .chip, .tab, .dock-tile, .rleg, .mday, .slot > button, .who-row, .dayrow, .prow {
+  transition:
+    transform 210ms var(--ease-spring),
+    background-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.btn:active:not(:disabled), .chip:active:not(:disabled), .tab:active {
+  transform: scale(.955);
+}
+.dock-tile:active:not(:disabled), .rleg:active, .mday:active, .slot > button:active, .who-row:active {
+  transform: scale(.98);
+}
+
+.tab[aria-current="page"] .ic {
+  animation: tab-pop 280ms var(--ease-spring);
+}
+@keyframes tab-pop {
+  0% { transform: scale(.86); }
+  60% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@media (hover: hover) {
+  .nextup:hover, .rleg:hover, .dock-tile:not(.is-wrap):hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--city-accent, var(--ink)) 28%, var(--hair-2)), 0 6px 18px -12px rgba(13, 18, 26, .22);
+  }
+  .mday:hover {
+    box-shadow: inset 4px 0 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 26%, var(--hair)), 0 6px 16px -12px rgba(13, 18, 26, .2);
+  }
+  .ppage:hover {
+    box-shadow: inset 0 4px 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 24%, var(--hair)), 0 8px 20px -14px rgba(13, 18, 26, .2);
+  }
+}
+
+/* ── C7: 이미지 블러업 트랜지션 & 스켈레톤 쉬머 ── */
+.img-skel {
+  background-color: var(--plate-2);
+  background-image: linear-gradient(
+    110deg,
+    var(--plate-2) 25%,
+    color-mix(in srgb, var(--plate) 65%, var(--plate-2)) 50%,
+    var(--plate-2) 75%
+  );
+  background-size: 220% 100%;
+  animation: img-shimmer 1.35s ease-in-out infinite;
+}
+.img-skel.is-loaded,
+.img-skel:has(> .is-loaded),
+.img-skel:has(> img[hidden]) {
+  background-image: none;
+  animation: none;
+}
+@keyframes img-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.img-fade {
+  opacity: 0;
+  filter: blur(8px);
+  transform: scale(1.035);
+  transition: opacity 300ms var(--ease), filter 380ms var(--ease), transform 380ms var(--ease);
+}
+.img-fade.is-loaded {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .img-skel, .tab[aria-current="page"] .ic { animation: none; }
+  .img-fade { opacity: 1; filter: none; transform: none; transition: none; }
+}

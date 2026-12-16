@@ -17,6 +17,7 @@ import { Hm } from '../ui/Hm.jsx';
 import { ShowButton } from '../ui/Extras.jsx';
 import { useAutoAnimate } from '../ui/hooks.js';
 import { openLightbox } from '../ui/lightbox.js';
+import { SmoothImg } from '../ui/SmoothImg.jsx';
 
 /** 머리줄 도시 띠: 전체 + 첫 방문 순 도시 */
 function CityStrip({ v, cur }) {
@@ -58,10 +59,12 @@ function Row({ v, pl, onOpen, today }) {
   return (
     <li>
       <button type="button" class={'prow is-' + st} onClick={() => onOpen(pl.key)}>
-        <span class="prow-ph">
+        <span class={'prow-ph' + (pl.photos && pl.photos[0] ? ' img-skel' : '')}>
           {/* 사진을 못 받으면 사진만 숨겨서 밑에 깔린 종류 아이콘이 보이게 */}
           <Icon name={placeIcon(pl.type, pl.name)} />
-          {pl.photos && pl.photos[0] && <img src={photoUrl(pl.photos[0], PHOTO_THUMB)} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}
+          {pl.photos && pl.photos[0] && (
+            <SmoothImg src={photoUrl(pl.photos[0], PHOTO_THUMB)} onError={e => { e.currentTarget.hidden = true; }} />
+          )}
           {st === 'done' && <i class="prow-seal" aria-label="다녀옴"><Icon name="check" /></i>}
         </span>
         <span class="prow-t">
@@ -100,9 +103,9 @@ function PlaceSheet({ v, pl, onClose }) {
         {photos.length > 0 && (
           <div class="psheet-ph" role="group" aria-label={'사진 ' + photos.length + '장, 누르면 확대'}>
             {photos.map((src, i) => (
-              <button type="button" key={i} class="psheet-ph-btn" aria-label={'사진 ' + (i + 1) + ' 크게 보기'}
+              <button type="button" key={i} class="psheet-ph-btn img-skel" aria-label={'사진 ' + (i + 1) + ' 크게 보기'}
                 onClick={() => openLightbox(photos, i, imgRefs.current)}>
-                <img ref={el => { imgRefs.current[i] = el; }} src={src} alt="" loading="lazy"
+                <SmoothImg imgRef={el => { imgRefs.current[i] = el; }} src={src}
                   onError={e => { const btn = e.currentTarget.closest('.psheet-ph-btn'); if (btn) btn.hidden = true; }} />
               </button>
             ))}

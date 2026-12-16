@@ -11,6 +11,7 @@ import { passport } from '../lib/passport.js';
 import { navUrl } from '../lib/geo.js';
 import { toMin, fmtDur, hmParts, splitSec, dayLabel } from '../lib/time.js';
 import { haptic, playSound, BOARD_SKINS, boardSkin, setBoardSkin } from '../lib/fx.js';
+import { citySync, setCitySync, fontScale, setFontScale, FONT_SCALES } from '../lib/theme.js';
 import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 import { YenCalc } from './YenCalc.jsx';
@@ -221,7 +222,7 @@ export function PocketHub() {
             <YenCalc rate={v.rate} defaultOpen />
           </div>
 
-          <section class="dock-sec" aria-label="전광판 및 미니바 빠른 설정">
+          <section class="dock-sec" aria-label="전광판·글자 크기·미니바 빠른 설정">
             <h3 class="dock-h">전광판 스타일</h3>
             <div class="chips" role="group" aria-label="전광판 스타일">
               {BOARD_SKINS.map(s => (
@@ -231,6 +232,20 @@ export function PocketHub() {
                 </button>
               ))}
             </div>
+            <h3 class="dock-h">글자 크기</h3>
+            <div class="chips" role="group" aria-label="글자 크기">
+              {FONT_SCALES.map(f => (
+                <button type="button" key={f.id} class="chip" aria-pressed={fontScale.value === f.id}
+                  onClick={() => { haptic('tap'); setFontScale(f.id); }}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <label class="switch">
+              <input type="checkbox" checked={citySync.value}
+                onChange={e => { haptic('tap'); setCitySync(e.currentTarget.checked); }} />
+              <span>도시 컬러 자동 싱크 (오늘·선택 날짜 도시 반영)</span>
+            </label>
             <label class="switch">
               <input type="checkbox" checked={miniOn}
                 onChange={e => { haptic('tap'); setMiniBoardHidden(!e.currentTarget.checked); }} />

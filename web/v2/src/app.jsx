@@ -1,8 +1,8 @@
-import { view, user, userId, sync, route, tn, effect, ops } from './data/store.js';
+import { view, user, userId, sync, route, day, tn, effect, ops } from './data/store.js';
 import { failed } from './data/records.js';
 import { myTodos, badgeCount } from './lib/extras.js';
-import { dayPoints } from './lib/trip.js';
-import { setSunPlace } from './lib/theme.js';
+import { dayPoints, dayCity } from './lib/trip.js';
+import { setSunPlace, setCityAccent } from './lib/theme.js';
 import { TabBar, FirstWho, Booting, LoadError, Locked } from './ui/Shell.jsx';
 import { Today } from './screens/Today.jsx';
 import { Plan } from './screens/Plan.jsx';
@@ -19,13 +19,17 @@ import { WrappedModal } from './ui/Wrapped.jsx';
 import { CompassHud } from './ui/CompassHud.jsx';
 import { PriceScanner } from './ui/PriceScanner.jsx';
 
-// 해 지면 어둡게: 오늘 일정 첫 장소(없으면 첫날) 기준으로 일출·일몰을 계산
+// 해 지면 어둡게 + 시간대 하늘빛 + T1 도시 컬러 자동 싱크
+//  일정·경로 탭에서는 지금 보는 날짜의 도시색을, 나머지 탭은 오늘(없으면 첫날) 도시색을 반영
 effect(() => {
   const v = view.value;
   if (!v || !v.dates.length) return;
-  const d = v.dates.includes(tn.value.date) ? tn.value.date : v.dates[0];
+  const r = route.value;
+  const baseDay = v.dates.includes(tn.value.date) ? tn.value.date : v.dates[0];
+  const d = (r.tab === 'plan' || r.tab === 'routes') && day.value ? day.value : baseDay;
   const p = dayPoints(v, d).find(x => x.lat != null && x.lng != null);
   if (p) setSunPlace(p.lat, p.lng);
+  setCityAccent(dayCity(v, d).color || '');
 });
 
 // 홈 화면 아이콘 배지 (설치한 앱에서만 보임): 안 보낸 기록 + 못 보낸 기록 + 오늘까지 할 일

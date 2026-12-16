@@ -8,7 +8,7 @@ import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep,
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
 import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, boardSkin, setBoardSkin, BOARD_SKINS, haptic, playSound, withViewTransition } from '../lib/fx.js';
-import { theme, setTheme, THEME_MODES } from '../lib/theme.js';
+import { theme, setTheme, THEME_MODES, citySync, setCitySync, fontScale, setFontScale, FONT_SCALES } from '../lib/theme.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -62,6 +62,22 @@ function ThemeSet() {
             {s.label}
           </button>
         ))}
+      </div>
+      <p class="set-sub">글자 크기</p>
+      <div class="chips" role="group" aria-label="글자 크기">
+        {FONT_SCALES.map(f => (
+          <button type="button" key={f.id} class="chip" aria-pressed={fontScale.value === f.id}
+            onClick={() => { haptic('tap'); setFontScale(f.id); }}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div class="set-btns">
+        <label class="switch">
+          <input type="checkbox" role="switch" checked={citySync.value}
+            onChange={e => { haptic('tap'); setCitySync(e.currentTarget.checked); }} />
+          <span>도시 컬러 자동 싱크 (오사카·교토·도쿄 등)</span>
+        </label>
       </div>
     </section>
   );
