@@ -467,4 +467,31 @@ export function lastTrain(s, nt = tokyoNow()) {
   };
 }
 
+/** 날씨({ code, min, max, pop }) → 우산·복장 한 줄 팁 배열 */
+export function weatherTips(w) {
+  if (!w || typeof w !== 'object') return [];
+  const tips = [];
+  const code = Number(w.code);
+  const pop = w.pop != null && !isNaN(w.pop) ? Math.round(Number(w.pop)) : null;
+  const min = w.min != null && !isNaN(w.min) ? Number(w.min) : null;
+  const max = w.max != null && !isNaN(w.max) ? Number(w.max) : null;
+
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) {
+    tips.push({ kind: 'snow', icon: 'umbrella', text: '눈 예보 · 우산·방수화' + (pop != null ? ' (' + pop + '%)' : '') });
+  } else if (pop != null && pop >= 70) {
+    tips.push({ kind: 'rain', icon: 'umbrella', text: '우산 챙기기 · 비 ' + pop + '%' });
+  } else if ((pop != null && pop >= 40) || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+    tips.push({ kind: 'rain', icon: 'umbrella', text: '접이식 우산' + (pop != null ? ' · 비 ' + pop + '%' : '') });
+  }
+
+  if (min != null && max != null) {
+    if (min <= 0) tips.push({ kind: 'cold', icon: 'cold', text: '방한 외투·목도리·핫팩' });
+    else if (min <= 5 || max <= 10) tips.push({ kind: 'cold', icon: 'coat', text: '두꺼운 외투·겹쳐 입기' });
+    else if (max - min >= 10) tips.push({ kind: 'gap', icon: 'coat', text: '일교차 ' + Math.round(max - min) + '° · 겉옷 챙기기' });
+    else if (max >= 26) tips.push({ kind: 'warm', icon: 'sun', text: '가벼운 옷차림·수분 보충' });
+    else if (min <= 11) tips.push({ kind: 'gap', icon: 'coat', text: '가벼운 코트·자켓' });
+  }
+  return tips;
+}
+
 export { hhmm };

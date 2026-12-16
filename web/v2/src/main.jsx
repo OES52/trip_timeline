@@ -1,4 +1,5 @@
 import './preview.js';   // ?now= 시간 미리보기. 다른 코드가 시계를 읽기 전에 먼저
+import './lib/theme.js'; // 저장된 밝게/어둡게 테마를 첫 그리기 전에 맞춤
 import { render } from 'preact';
 import './styles/tokens.css';
 import './styles/fonts.css';

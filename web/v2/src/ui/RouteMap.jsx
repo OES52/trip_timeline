@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view } from '../data/store.js';
 import { local } from '../data/cache.js';
+import { darkTheme } from '../lib/theme.js';
 import { dayLines, boundsOf } from '../lib/route.js';
 import { layoutPinOffsets } from '../lib/routeView.js';
 import { onColor } from '../lib/colors.js';
@@ -11,6 +12,27 @@ import { ICONS } from './icons.js';
 
 const POI_KEY = 'trip2-map-poi';
 const EMPTY = { type: 'FeatureCollection', features: [] };
+
+function ensureLegArrow(map) {
+  if (map.hasImage('leg-arrow')) return;
+  const n = 36, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d');
+  x.beginPath();
+  x.moveTo(11, 8);
+  x.lineTo(26, 18);
+  x.lineTo(11, 28);
+  x.lineTo(15, 18);
+  x.closePath();
+  x.strokeStyle = 'rgba(13, 18, 26, 0.72)';
+  x.lineWidth = 5;
+  x.lineJoin = 'round';
+  x.lineCap = 'round';
+  x.stroke();
+  x.fillStyle = '#FFFFFF';
+  x.fill();
+  map.addImage('leg-arrow', x.getImageData(0, 0, n, n), { pixelRatio: 2 });
+}
 
 function addRouteLayers(map, dark) {
   map.addSource('bg-day', { type: 'geojson', data: EMPTY });
@@ -36,6 +58,21 @@ function addRouteLayers(map, dark) {
     layout: { 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': 4.5, 'line-dasharray': [1.4, 1.4], 'line-opacity': 1 },
   });
+  ensureLegArrow(map);
+  map.addLayer({
+    id: 'leg-arrow', type: 'symbol', source: 'leg',
+    layout: {
+      'symbol-placement': 'line',
+      'symbol-spacing': 72,
+      'icon-image': 'leg-arrow',
+      'icon-size': ['case', ['==', ['get', 'dash'], 1], 0.72, 0.92],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'icon-keep-upright': false,
+      'icon-rotation-alignment': 'map',
+    },
+    paint: { 'icon-opacity': 0.94 },
+  });
   applyMapBase(map, dark);
 }
 
@@ -48,10 +85,12 @@ function paintFocus(map, stepId) {
   set('leg-solid', 'line-width', by(8, 5, 6.5));
   set('leg-dash', 'line-opacity', by(1, 0.28, 1));
   set('leg-dash', 'line-width', by(6, 3.5, 4.5));
+  set('leg-arrow', 'icon-opacity', by(1, 0.22, 0.94));
 }
 
 export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, snap = 'wide', occludedBottom = 0 }) {
   const v = view.value;
+  const isDark = darkTheme.value;
   const box = useRef(null);
   const S = useRef({
     map: null, ml: null, ctl: null, markers: [], plane: null,
@@ -143,7 +182,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
     import('./maplibre.js').then(m => {
       if (dead) return;
       const ml = m.default;
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = isDark;
       let ready = false, swapped = false;
       map = new ml.Map({
         container: box.current,
@@ -198,7 +237,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       S.fitId = '';
       if (map) map.remove();
     };
-  }, [attempt]);
+  }, [attempt, isDark]);
 
   // 배경 하루 선 + 선택한 구간 선·역 핀 갱신
   const legKey = date + '|' + (leg ? leg.id : '') + '|' + (v && v._v ? v._v : '');

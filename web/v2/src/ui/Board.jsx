@@ -1,12 +1,20 @@
 // 전광판. "지금 이 순간"만 맡는 재료라 오늘 화면의 주인공으로만 씀
 //  여행 전: 출발 카운트다운 + 첫날 행선지 / 여행 중: 今·次·その次 (남은 일정은 바로 아래 타임라인이 보여줌) / 여행 뒤: 인사
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, go } from '../data/store.js';
+import { view, go, pick, planView, setPlanView } from '../data/store.js';
 import { tokyoNow, tokyoClock, toMin, hhmm, dayLabel, splitSec, hmParts, fmtHM, fmtDur, addDays } from '../lib/time.js';
-import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, dayPoints, isVisited, segModeName, segRides } from '../lib/trip.js';
+import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, vk, dayPoints, isVisited, segModeName, segRides, weatherTips } from '../lib/trip.js';
 import { weatherInfo } from './icons.js';
 import { Icon } from './Icon.jsx';
-import { playSound } from '../lib/fx.js';
+import { playSound, haptic } from '../lib/fx.js';
+
+function jumpToStop(p) {
+  if (!p) return;
+  haptic('tap');
+  if (planView.value === 'map') setPlanView('half');
+  pick(vk(p), 'board');
+  go('plan', p.date);
+}
 
 const WIDE = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
 
@@ -73,6 +81,7 @@ function BoardDay({ v, date, title, fromOrder, max }) {
   const rest = pts.length - show.length;
   const visited = all.filter(p => isVisited(v, p)).length;
   const w = v.weather && v.weather[date];
+  const tips = weatherTips(w);
   const [first] = useState(() => !arrived);
   useEffect(() => {
     if (!arrived) playSound('flap');
@@ -87,17 +96,24 @@ function BoardDay({ v, date, title, fromOrder, max }) {
           {w && <span class="dx"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /> {Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + w.pop + '%' : ''}</span>}
         </span>
       </div>
+      {tips.length > 0 && (
+        <div class="dtips">
+          {tips.map((t, i) => <span class={'dtip is-' + t.kind} key={i}><Icon name={t.icon} />{t.text}</span>)}
+        </div>
+      )}
       {show.map((p, i) => {
         const pl = placeOf(v, p);
         const done = isVisited(v, p);
         const ty = pl && pl.type ? pl.type : '';
         const tp = hmParts(p.arrive || p.depart || '');
+        const name = pname(v, p);
         return (
-          <div class={'drow' + (done ? ' done' : '')} key={p.order}>
+          <button type="button" class={'drow' + (done ? ' done' : '')} key={p.order}
+            onClick={() => jumpToStop(p)} aria-label={(tp.t ? tp.t + ' ' : '') + name + ', 일정에서 보기'}>
             <span class="t">{tp.t}{tp.nd && <i class="nd">익일</i>}</span>
-            <Dest text={pname(v, p)} stagger={first ? 160 + i * 80 : 0} />
+            <Dest text={name} stagger={first ? 160 + i * 80 : 0} />
             <span class="ty" style={{ color: done ? 'var(--led-dim)' : LED_TYPE[ty] || '#C9C9C9' }}>{done ? '済' : ty}</span>
-          </div>
+          </button>
         );
       })}
       <button type="button" class="dmore" onClick={() => go('plan', date)}>
@@ -185,20 +201,20 @@ export function Board() {
       <div class="b-main">
         {head}
         {cur && (
-          <div class="brow glow">
+          <button type="button" class="brow glow" onClick={() => jumpToStop(cur)} aria-label={'지금 ' + pname(v, cur) + ', 일정에서 보기'}>
             <span class="kind now">今</span>
             <span class="t"><Flap text={'~' + cp.t} />{cp.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, cur)} />
             <span class="rem"><Flap text={left > 0 ? (ride ? '도착까지 ' : '출발까지 ') + fmtDur(left) : ride ? '도착' : '출발'} /></span>
-          </div>
+          </button>
         )}
         {next && (
-          <div class="brow glow">
+          <button type="button" class="brow glow" onClick={() => jumpToStop(next)} aria-label={'다음 ' + pname(v, next) + ', 일정에서 보기'}>
             <span class="kind next">次</span>
             <span class="t"><Flap text={np.t} />{np.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, next)} />
             <span class="rem"><Flap text={nrem} /></span>
-          </div>
+          </button>
         )}
         {seg && (
           <p class="bsub">
@@ -207,12 +223,12 @@ export function Board() {
           </p>
         )}
         {after && (
-          <div class="brow glow">
+          <button type="button" class="brow glow" onClick={() => jumpToStop(after)} aria-label={'그다음 ' + pname(v, after) + ', 일정에서 보기'}>
             <span class="kind after">その次</span>
             <span class="t"><Flap text={ap.t} />{ap.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, after)} />
             <span class="rem" />
-          </div>
+          </button>
         )}
         {!cur && !next && <p class="count-sub">오늘 일정 끝. 푹 쉬기</p>}
         <p class="bfoot">일본 시간 기준</p>

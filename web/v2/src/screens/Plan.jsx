@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, planView, setPlanView } from '../data/store.js';
 import { dayLabel } from '../lib/time.js';
-import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited } from '../lib/trip.js';
+import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips } from '../lib/trip.js';
 import { money, YEN, WON } from '../lib/money.js';
 import { haptic } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
@@ -22,6 +22,7 @@ function DaySign({ v, date }) {
   const route = dayRoute(v, date);
   const prev = v.dates[i - 1], next = v.dates[i + 1];
   const w = v.weather && v.weather[date];
+  const tips = weatherTips(w);
   const band = route.length ? route : [{ name: '', color: '' }];
   return (
     <section class="sign" aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
@@ -29,8 +30,13 @@ function DaySign({ v, date }) {
       <h1 class="sign-d">{dayLabel(date)}</h1>
       <p class="sign-r">
         {route.map((c, k) => <span key={k}>{k > 0 && <i aria-hidden="true">›</i>}{c.name}</span>)}
-        {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°</span></span>}
+        {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + w.pop + '%' : ''}</span></span>}
       </p>
+      {tips.length > 0 && (
+        <div class="sign-tips">
+          {tips.map((t, k) => <span class={'wtip is-' + t.kind} key={k}><Icon name={t.icon} />{t.text}</span>)}
+        </div>
+      )}
       <div class="sign-band" aria-hidden="true">
         {band.map((c, k) => <i key={k} style={{ background: c.color || 'var(--ink-3)' }} />)}
       </div>

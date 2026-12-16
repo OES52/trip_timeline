@@ -206,7 +206,7 @@ export function recordDepartNow(p) {
   if (!had) list.unshift({ kind: 'visit', user: me(), key, value: 1 });
   push(list);
   haptic('arrive');
-  playSound('arrive');
+  playSound('depart');
   showToast(pname(v, p) + ' ' + t + ' 일정 종료', {
     label: '되돌리기',
     fn: () => push([{ kind: 'arrive', user: me(), key, value: prev }].concat(had ? [] : [{ kind: 'visit', user: me(), key, value: 0 }])),

@@ -337,9 +337,20 @@ export function Timeline({ date, fromOrder, focus, compact }) {
   const toggle = k => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const pk = picked.value;
 
-  // 지도에서 장소를 고르면 그 줄만 펼치고 그 줄로 감 (같은 선택에 두 번 반응하지 않게 기억)
+  // 날짜가 바뀌면 펼친 것 접고, 오늘이면 지금·다음 줄로 (전광판·지도에서 점프해 온 경우 제외)
   useEffect(() => {
-    if (compact || !pk || pk.from !== 'map' || pk === handledPick || !list.current) return;
+    const curPk = picked.value;
+    const incoming = !compact && curPk && (curPk.from === 'map' || curPk.from === 'board') && curPk !== handledPick && curPk.key.indexOf(date + '#') === 0;
+    if (incoming) return;
+    setOpen(new Set());
+    if (!focus || !list.current) return;
+    const el = list.current.querySelector('.stop.is-now, .stop.is-next');
+    if (el) el.scrollIntoView({ block: 'center' });
+  }, [date]);
+
+  // 지도·전광판에서 장소를 고르면 그 줄만 펼치고 그 줄로 감 (같은 선택에 두 번 반응하지 않게 기억)
+  useEffect(() => {
+    if (compact || !pk || (pk.from !== 'map' && pk.from !== 'board') || pk === handledPick || !list.current) return;
     const el = list.current.querySelector('.stop[data-key="' + pk.key + '"]');
     if (!el) return;
     handledPick = pk;
@@ -359,15 +370,7 @@ export function Timeline({ date, fromOrder, focus, compact }) {
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [pk]);
-
-  // 날짜가 바뀌면 펼친 것 접고, 오늘이면 지금·다음 줄로
-  useEffect(() => {
-    setOpen(new Set());
-    if (!focus || !list.current) return;
-    const el = list.current.querySelector('.stop.is-now, .stop.is-next');
-    if (el) el.scrollIntoView({ block: 'center' });
-  }, [date]);
+  }, [pk, date]);
 
   if (!v) return null;
   const all = dayPoints(v, date);

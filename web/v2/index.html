@@ -28,6 +28,12 @@
       } catch (err) { /* 저장소를 못 쓰면 다시 불러오지 않음 (무한 반복 막기) */ }
     }, true);
   </script>
+  <script>
+    try {
+      var t = localStorage.getItem('trip2-theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="app"></div>

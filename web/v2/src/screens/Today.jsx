@@ -1,21 +1,22 @@
 // 오늘: 여행 단계에 따라 바뀌는 첫 화면
 //  전: 전광판 카운트다운 + 날짜별 여정 / 중: 지금·다음 + 길찾기 + 오늘 남은 일정 / 후: 여정 돌아보기
 import { view, tn, nowMs, go, user } from '../data/store.js';
-import { recordArrivalNow } from '../data/records.js';
+import { recordArrivalNow, recordDepartNow } from '../data/records.js';
 import { dayLabel, md, fmtDur, fmtMin } from '../lib/time.js';
-import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, MODE_KEY } from '../lib/trip.js';
+import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, MODE_KEY } from '../lib/trip.js';
 import { money } from '../lib/money.js';
 import { stepNow } from '../lib/steps.js';
 import { navUrl, fmtDist } from '../lib/geo.js';
 import { liveEta } from '../lib/liveEta.js';
 import { pos, geoState, startGeo } from '../data/location.js';
 import { onColor } from '../lib/colors.js';
+import { playSound } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Board } from '../ui/Board.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
-import { MODE_ICON } from '../ui/icons.js';
+import { MODE_ICON, weatherInfo } from '../ui/icons.js';
 import { Hm } from '../ui/Hm.jsx';
 import { TodoBlock, BookingBlock, BookingButtons, ShowButton, DayPassBar } from '../ui/Extras.jsx';
 import { bookingsFor, canShow } from '../lib/extras.js';
@@ -54,7 +55,7 @@ function Title({ v, ph, now }) {
 
 /** 다음 장소로 가는 행동 한 줄 (전광판 바로 아래) */
 function NextUp({ v, now }) {
-  const { next } = nowNext(v, now);
+  const { cur, next } = nowNext(v, now);
   if (!next || next.lat == null) return null;
   const seg = v.segTo.get(vk(next));
   const k = seg ? (seg.taxi && seg.taxi.on ? 'taxi' : MODE_KEY[seg.mode] || 'manual') : null;
@@ -69,6 +70,7 @@ function NextUp({ v, now }) {
   const isTransit = !!(seg && seg.mode === '대중교통' && !(seg.taxi && seg.taxi.on));
   // 계획보다 일찍 닿았을 때도 여기서 바로 도착을 적을 수 있게 (보기 전용 사용자는 버튼 없음)
   const showRec = !!(user.value && user.value.canStamp) && isToday && !arr;
+  const canDepCur = !!(user.value && user.value.canStamp) && !!cur && cur.date === now.date && !departedAt(v, cur);
   return (
     <section class={'nextup' + (showRec ? ' has-rec' : '')} aria-label="다음 장소로 가기">
       <div class="nextup-t">
@@ -90,15 +92,20 @@ function NextUp({ v, now }) {
       </div>
       <div class="nextup-act">
         {showRec && <button type="button" class="btn btn-plate" onClick={() => recordArrivalNow(next)}><Icon name="clock" />도착 기록</button>}
-        <a class="btn btn-exit" href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>
+        <a class="btn btn-exit" href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener" onClick={() => playSound('depart')}><Icon name="nav" />길찾기</a>
       </div>
       {isTransit && !arr && (
         <div class="nextup-trains">
           <NextTrains date={next.date} order={next.order} useGps={isToday} />
         </div>
       )}
-      {(seg || books.length > 0 || showable) && (
+      {(canDepCur || seg || books.length > 0 || showable) && (
         <div class="nextup-more">
+          {canDepCur && (
+            <button type="button" class="btn btn-ok btn-sm" onClick={() => recordDepartNow(cur)}>
+              <Icon name="train" />{pname(v, cur)} 출발·종료
+            </button>
+          )}
           {seg && (
             <button type="button" class="btn btn-plate btn-sm" onClick={() => go('routes', seg.date, String(seg.fromOrder))}>
               <Icon name="train" />경로·환승 지도
@@ -270,6 +277,28 @@ function TripDays({ v, now }) {
   );
 }
 
+function TodayWeather({ v, date }) {
+  const w = v.weather && v.weather[date];
+  if (!w) return null;
+  const [ic, label] = weatherInfo(w.code);
+  const tips = weatherTips(w);
+  return (
+    <section class="today-w" aria-label="오늘 날씨와 준비물">
+      <div class="today-w-main">
+        <Icon name={ic} label={label} />
+        <b>{label || '날씨'}</b>
+        <span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°</span>
+        {w.pop != null && <span class="today-w-pop">비 {w.pop}%</span>}
+      </div>
+      {tips.length > 0 && (
+        <div class="today-w-tips">
+          {tips.map((t, i) => <span class={'wtip is-' + t.kind} key={i}><Icon name={t.icon} />{t.text}</span>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Today() {
   const v = view.value;
   const now = tn.value;   // 자정 넘어 전날 일정이 이어지는 중이면 전날 기준
@@ -285,6 +314,7 @@ export function Today() {
       <div class="scroll">
         <Board />
         <div class="today-in">
+          {ph === 'during' && <TodayWeather v={v} date={now.date} />}
           {ph === 'during' && <NextUp v={v} now={now} />}
           {ph === 'during' && from && (
             <section class="block" aria-labelledby="left-h">

@@ -1,25 +1,83 @@
-// 하루 리플레이: 그날 일정대로 점이 움직이며 지나온 길을 그림. 시계는 실제 일정 시각
+// 하루 리플레이: 그날 일정대로 탈것·장소 아이콘이 움직이며 지나온 길을 그림. 도장 찍은 장소를 지나면 도장·사진 팝업이 뜸
 //  약 45초에 하루(1배속). 2·4배속, 끌어서 넘기기, 일시정지. 카메라는 머무는 곳은 가깝게, 이동은 구간이 한 화면에 들어오게
+import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { buildReplay, frameAt, trailUntil } from '../lib/replay.js';
 import { boundsOf } from '../lib/route.js';
-import { hhmm, dayLabel } from '../lib/time.js';
+import { photoUrl, PHOTO_THUMB } from '../lib/geo.js';
+import { hhmm, dayLabel, md } from '../lib/time.js';
+import { vk, dayPoints, pname, placeOf, isVisited, arrivedAt } from '../lib/trip.js';
+import { passport, slotKey, stampable } from '../lib/passport.js';
 import { Icon } from './Icon.jsx';
+import { ICONS } from './icons.js';
+import { Stamp } from './Stamp.jsx';
 
 const SECS = 45;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function RpPop({ item, out }) {
+  if (!item) return null;
+  return (
+    <div class={'rp-pop' + (out ? ' is-out' : '') + (item.rare ? ' is-gold' : '')}>
+      {item.photo && (
+        <img class="rp-pop-photo" src={item.photo} alt="" loading="eager"
+          onError={e => { e.currentTarget.style.display = 'none'; }} />
+      )}
+      {item.isStamp ? (
+        <div class={'rp-pop-stamp' + (item.photo ? ' is-sm' : '')}>
+          <Stamp name={item.name} type={item.type} sub={item.sub} seed={item.seed} rare={item.rare} />
+        </div>
+      ) : (
+        <span class="rp-pop-badge" aria-hidden="true"><Icon name="check" /></span>
+      )}
+      <div class="rp-pop-t">
+        <b>{item.name}</b>
+        <span>{item.rare ? '★ ' + item.rare : item.time ? item.time + ' 도착' : '다녀옴'}</span>
+      </div>
+    </div>
+  );
+}
+
+function buildPopMap(v, date) {
+  const pass = passport(v);
+  const rareBySlot = new Map(pass.slots.map(s => [s.key, s.rare || '']));
+  const map = new Map();
+  dayPoints(v, date).forEach(p => {
+    if (p.lat == null || p.lng == null || !isVisited(v, p)) return;
+    const pl = placeOf(v, p);
+    const sk = slotKey(p);
+    const rawPhoto = pl && pl.photos && pl.photos[0];
+    map.set(p.order, {
+      key: vk(p),
+      ll: [p.lat, p.lng],
+      name: pname(v, p),
+      type: (pl && pl.type) || '기타',
+      sub: md(p.date),
+      seed: sk,
+      rare: rareBySlot.get(sk) || '',
+      isStamp: stampable(v, p),
+      photo: rawPhoto ? photoUrl(rawPhoto, PHOTO_THUMB) : '',
+      time: arrivedAt(v, p) || p.arrive || '',
+    });
+  });
+  return map;
+}
+
 export function ReplayPanel({ map, ml, v, date, onClose }) {
   const R = useRef(null);
-  const st = useRef({ u: 0, last: null, raf: 0, camZ: null, dt: 0 }).current;
+  const st = useRef({
+    u: 0, last: null, raf: 0, camZ: null, dt: 0,
+    prevIdx: -1, lastIcon: '', lastColor: '',
+    shownKey: '', curPop: null, popOutT: 0, popHideT: 0,
+  }).current;
   const [playing, setPlaying] = useState(!reduced());
   const [speed, setSpeed] = useState(1);
-  const [ui, setUi] = useState({ clock: '', label: '', pct: 0 });
+  const [ui, setUi] = useState({ clock: '', label: '', pct: 0, icon: 'pin', color: '#FF3B30' });
   const panel = useRef(null);
   const ref = useRef({ playing, speed });
   ref.current = { playing, speed };
 
-  // 준비: 사건 목록, 지나온 길 층, 움직이는 점
+  // 준비: 사건 목록, 지나온 길 층, 탈것 마커, 도장·사진 팝업 마커
   useEffect(() => {
     const r = buildReplay(v, date);
     R.current = r;
@@ -33,27 +91,108 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
     });
     map.addSource('rp', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } });
     map.addLayer({ id: 'rp-trail', type: 'line', source: 'rp', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FF3B30', 'line-width': 5, 'line-opacity': 0.9 } });
-    const dot = document.createElement('span');
-    dot.className = 'rp-dot';
-    dot.setAttribute('aria-hidden', 'true');
-    const marker = new ml.Marker({ element: dot }).setLngLat([r.ev[0].type === 'stay' ? r.ev[0].p.lng : r.ev[0].coords[0][1], r.ev[0].type === 'stay' ? r.ev[0].p.lat : r.ev[0].coords[0][0]]).addTo(map);
+
+    const mover = document.createElement('div');
+    mover.className = 'rp-mover';
+    mover.setAttribute('aria-hidden', 'true');
+    const moverIc = document.createElement('span');
+    moverIc.className = 'rp-mover-ic';
+    mover.appendChild(moverIc);
+
+    const startLL = r.ev[0].type === 'stay' ? [r.ev[0].p.lng, r.ev[0].p.lat] : [r.ev[0].coords[0][1], r.ev[0].coords[0][0]];
+    const marker = new ml.Marker({ element: mover, anchor: 'center' }).setLngLat(startLL).addTo(map);
+    const popBox = document.createElement('div');
+    popBox.className = 'rp-pop-wrap';
+    const popMarker = new ml.Marker({ element: popBox, anchor: 'bottom', offset: [0, -24] }).setLngLat(startLL);
+
     r.marker = marker;
-    st.u = 0; st.camZ = null; st.last = null;
+    r.mover = mover;
+    r.moverIc = moverIc;
+    r.popBox = popBox;
+    r.popMarker = popMarker;
+    r.popByOrder = buildPopMap(v, date);
+    st.u = 0; st.camZ = null; st.last = null; st.prevIdx = -1; st.lastIcon = ''; st.lastColor = ''; st.shownKey = ''; st.curPop = null;
     draw(true);
     return () => {
       cancelAnimationFrame(st.raf);
+      clearTimeout(st.popOutT);
+      clearTimeout(st.popHideT);
+      render(null, popBox);
+      popMarker.remove();
       marker.remove();
       try { map.removeLayer('rp-trail'); map.removeSource('rp'); } catch (err) { /* 스타일이 바뀌었으면 이미 없음 */ }
       try { map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (err) { /* 무시 */ }
     };
   }, [date]);
 
-  // 재생 위치(st.u)에 맞춰 점·길·카메라·글자를 그림. seek = 끌어서 넘겼을 때(길을 다시 그림, 카메라 바로)
+  function clearPopTimers() {
+    clearTimeout(st.popOutT); st.popOutT = 0;
+    clearTimeout(st.popHideT); st.popHideT = 0;
+  }
+
+  function hidePopImmediate(r) {
+    clearPopTimers();
+    st.curPop = null;
+    st.shownKey = '';
+    if (r && r.popBox) render(null, r.popBox);
+    if (r && r.popMarker) r.popMarker.remove();
+  }
+
+  function showPop(r, item) {
+    clearPopTimers();
+    st.curPop = item;
+    st.shownKey = item.key;
+    r.popMarker.setLngLat([item.ll[1], item.ll[0]]).addTo(map);
+    render(<RpPop key={item.key} item={item} out={false} />, r.popBox);
+  }
+
+  function scheduleHidePop(r) {
+    if (!st.curPop || st.popOutT) return;
+    const target = st.curPop;
+    st.popOutT = setTimeout(() => {
+      st.popOutT = 0;
+      if (st.curPop !== target) return;
+      render(<RpPop key={target.key} item={target} out={true} />, r.popBox);
+      st.popHideT = setTimeout(() => {
+        st.popHideT = 0;
+        if (st.curPop !== target) return;
+        st.curPop = null;
+        render(null, r.popBox);
+        r.popMarker.remove();
+      }, 240);
+    }, 1450);
+  }
+
+  // 재생 위치(st.u)에 맞춰 탈것·길·카메라·글자·팝업을 그림
   function draw(seek) {
     const r = R.current;
     if (!r || !r.ev.length) return;
     const f = frameAt(v, r, Math.min(st.u, r.total - 1e-6));
     r.marker.setLngLat([f.pos[1], f.pos[0]]);
+
+    if (st.lastIcon !== f.icon || st.lastColor !== f.color) {
+      st.lastIcon = f.icon;
+      st.lastColor = f.color;
+      r.mover.style.setProperty('--rp-c', f.color);
+      r.moverIc.innerHTML = ICONS[f.icon] || ICONS.pin;
+    }
+
+    if (seek) {
+      const hit = f.ev.type === 'stay' ? r.popByOrder.get(f.ev.p.order) : null;
+      if (hit) showPop(r, hit);
+      else hidePopImmediate(r);
+    } else {
+      const fromI = st.prevIdx < 0 ? 0 : Math.min(st.prevIdx, f.i);
+      let hit = null;
+      for (let k = fromI; k <= f.i; k++) {
+        const ev = r.ev[k];
+        if (ev && ev.type === 'stay' && r.popByOrder.has(ev.p.order)) hit = r.popByOrder.get(ev.p.order);
+      }
+      if (hit && hit.key !== st.shownKey) showPop(r, hit);
+      else if (f.ev.type !== 'stay' && st.curPop) scheduleHidePop(r);
+    }
+    st.prevIdx = f.i;
+
     const src = map.getSource('rp');
     if (src) {
       if (seek || !r.trail) r.trail = trailUntil(v, r, st.u);
@@ -74,7 +213,7 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
       center = [c.lng + (center[0] - c.lng) * k, c.lat + (center[1] - c.lat) * k];
     }
     map.jumpTo({ center, zoom: st.camZ, padding: { top: 0, left: 0, right: 0, bottom: ph } });
-    setUi({ clock: hhmm(Math.round(f.clock)), label: f.label, pct: Math.round((st.u / r.total) * 1000) });
+    setUi({ clock: hhmm(Math.round(f.clock)), label: f.label, pct: Math.round((st.u / r.total) * 1000), icon: f.icon, color: f.color });
   }
 
   // 재생 루프
@@ -113,13 +252,14 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
   return (
     <section class="mapcard rp" ref={panel} aria-label={dayLabel(date) + ' 리플레이'}>
       <div class="rp-top">
+        <span class="rp-mode" style={{ '--rp-c': ui.color }} aria-hidden="true"><Icon name={ui.icon} /></span>
         <span class="rp-clock num" aria-live="off">{ui.clock}</span>
         <span class="rp-label">{ui.label}</span>
       </div>
       <input class="rp-range" type="range" min="0" max="1000" value={ui.pct} aria-label="재생 위치"
         onInput={e => { if (!r) return; st.u = (e.currentTarget.value / 1000) * r.total; st.dt = 0; draw(true); }} />
       <div class="rp-ctrl">
-        <button type="button" class="btn btn-exit btn-sm" onClick={() => { if (r && st.u >= r.total) { st.u = 0; r.trail = null; } setPlaying(p => !p); }}>
+        <button type="button" class="btn btn-exit btn-sm" onClick={() => { if (r && st.u >= r.total) { st.u = 0; r.trail = null; st.prevIdx = -1; st.shownKey = ''; } setPlaying(p => !p); }}>
           <Icon name={playing ? 'pause' : 'play'} />{playing ? '멈춤' : '재생'}
         </button>
         <button type="button" class="btn btn-plate btn-sm" onClick={() => setSpeed(s => (s === 1 ? 2 : s === 2 ? 4 : 1))} aria-label={'재생 속도 ' + speed + '배, 바꾸기'}>{speed}배속</button>

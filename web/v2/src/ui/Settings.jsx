@@ -7,7 +7,8 @@ import { YEN } from '../lib/money.js';
 import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep, stopPrep } from '../data/offline.js';
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
-import { soundOn, setSoundOn, hapticOn, setHapticOn, haptic, playSound } from '../lib/fx.js';
+import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, haptic, playSound, withViewTransition } from '../lib/fx.js';
+import { theme, setTheme, THEME_MODES } from '../lib/theme.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -24,6 +25,7 @@ export function SettingsSheet({ onClose }) {
         <p class="set-note">고른 사람에 맞춰 일정이 보이고, 도장은 사람마다 따로 모임</p>
         <UserList onPick={onClose} />
       </section>
+      <ThemeSet />
       <FailedSet />
       <EmergencySet />
       <PushSet />
@@ -35,7 +37,27 @@ export function SettingsSheet({ onClose }) {
   );
 }
 
-/** 손맛·효과: 마이크로 효과음, 진동 피드백 */
+/** 화면 밝기 테마: 기기 설정 / 밝게(야외) / 어둡게(야간) */
+function ThemeSet() {
+  return (
+    <section class="set" aria-labelledby="set-theme">
+      <h3 id="set-theme" class="set-h">화면 테마</h3>
+      <p class="set-note">야외 햇빛 아래에서는 밝게, 야간 이동 중에는 어둡게 고정할 수 있음</p>
+      <div class="chips" role="group" aria-label="화면 테마">
+        {THEME_MODES.map(m => (
+          <button type="button" key={m.id} class="chip" aria-pressed={theme.value === m.id}
+            onClick={() => { haptic('tap'); withViewTransition(() => setTheme(m.id)); }}>
+            {m.id === 'light' && <Icon name="sun" />}
+            {m.id === 'dark' && <Icon name="moon" />}
+            {m.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 손맛·효과: 마이크로 효과음, 발차 차임 테마, 진동 피드백 */
 function FxSet() {
   return (
     <section class="set" aria-labelledby="set-fx">
@@ -50,6 +72,15 @@ function FxSet() {
           <input type="checkbox" role="switch" checked={hapticOn.value} onChange={e => { const on = e.currentTarget.checked; setHapticOn(on); if (on) haptic('tap'); }} />
           <span>진동 피드백</span>
         </label>
+      </div>
+      <p class="set-sub">발차 · 일정 종료 차임</p>
+      <div class="chips" role="group" aria-label="발차 차임 테마">
+        {CHIME_THEMES.map(c => (
+          <button type="button" key={c.id} class="chip" aria-pressed={chimeTheme.value === c.id} disabled={!soundOn.value}
+            onClick={() => { haptic('tap'); setChimeTheme(c.id); playSound('depart'); }}>
+            <Icon name="speaker" />{c.label}
+          </button>
+        ))}
       </div>
     </section>
   );
