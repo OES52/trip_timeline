@@ -34,7 +34,20 @@ export const view = computed(() => (raw.value ? buildView(raw.value, user.value,
 /** 알림 한 줄 (아래쪽에 잠깐). action = { label, fn } 이면 버튼 하나 (되돌리기 등) */
 export const toast = signal(null);
 let toastSeq = 0;
-export function showToast(text, action) { toast.value = { id: ++toastSeq, text, action: action || null }; }
+export function showToast(text, action) {
+  toast.value = { id: ++toastSeq, text, action: action || null };
+  if (action) lastUndo.value = { id: toastSeq, text, action, at: Date.now() };
+}
+/**
+ * 마지막으로 되돌릴 수 있는 기록 { id, text, action, at }. 토스트가 사라져도 기록 탭에서 10분 동안 되돌릴 수 있게
+ *  되돌리면(토스트·기록 탭 어디서든) 비움
+ */
+export const lastUndo = signal(null);
+export const UNDO_KEEP_MS = 10 * 60 * 1000;
+export function runToastAction(action) {
+  if (lastUndo.value && lastUndo.value.action === action) lastUndo.value = null;
+  action.fn();
+}
 
 /** 설정 시트가 열려 있는지 (머리줄 내 동그라미, 연결 줄의 "보기"가 엶) */
 export const settingsOpen = signal(false);

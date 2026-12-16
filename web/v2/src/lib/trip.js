@@ -467,7 +467,7 @@ export function lastTrain(s, nt = tokyoNow()) {
   };
 }
 
-/** 날씨({ code, min, max, pop }) → 우산·복장 한 줄 팁 배열 */
+/** 날씨({ code, min, max, pop }) → 우산·복장 한 줄 팁 배열. 비 확률 숫자는 옆 날씨 배지가 보여주므로 팁에는 안 넣음 */
 export function weatherTips(w) {
   if (!w || typeof w !== 'object') return [];
   const tips = [];
@@ -477,11 +477,11 @@ export function weatherTips(w) {
   const max = w.max != null && !isNaN(w.max) ? Number(w.max) : null;
 
   if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) {
-    tips.push({ kind: 'snow', icon: 'umbrella', text: '눈 예보 · 우산·방수화' + (pop != null ? ' (' + pop + '%)' : '') });
+    tips.push({ kind: 'snow', icon: 'umbrella', text: '눈 예보 · 우산·방수화' });
   } else if (pop != null && pop >= 70) {
-    tips.push({ kind: 'rain', icon: 'umbrella', text: '우산 챙기기 · 비 ' + pop + '%' });
+    tips.push({ kind: 'rain', icon: 'umbrella', text: '우산 꼭 챙기기' });
   } else if ((pop != null && pop >= 40) || (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
-    tips.push({ kind: 'rain', icon: 'umbrella', text: '접이식 우산' + (pop != null ? ' · 비 ' + pop + '%' : '') });
+    tips.push({ kind: 'rain', icon: 'umbrella', text: '접이식 우산' });
   }
 
   if (min != null && max != null) {

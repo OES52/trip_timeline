@@ -1,7 +1,7 @@
 // 기록: 여권(장소마다 도장)과 돈(여행 전체 지출·하루 영수증)
 //  머리줄 = 여권 / 돈 전환. 여권 칸을 누르면 도장 찍기(빈칸) 또는 도장 시트, 돈은 날짜를 누르면 그날 영수증
 import { useState } from 'preact/hooks';
-import { view, tn, user, go, placeOpen, openDialog, showToast } from '../data/store.js';
+import { view, tn, user, go, placeOpen, openDialog, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { toggleVisit, clearStamps, canRecord } from '../data/records.js';
 import { passport, receipt, moneySummary } from '../lib/passport.js';
@@ -215,6 +215,20 @@ function Money({ v }) {
   );
 }
 
+/** 최근 기록 되돌리기: 토스트를 놓쳐도 10분 동안은 여기서 되돌릴 수 있음 */
+function UndoBar() {
+  const u = lastUndo.value;
+  if (!u || nowMs.value - u.at > UNDO_KEEP_MS) return null;
+  const ago = Math.max(0, Math.round((nowMs.value - u.at) / 60000));
+  return (
+    <div class="undobar" role="group" aria-label="최근 기록 되돌리기">
+      <Icon name="reload" />
+      <span class="undobar-t"><b>{u.text}</b><span>{ago < 1 ? '방금' : ago + '분 전'}</span></span>
+      <button type="button" class="btn btn-plate btn-sm" onClick={() => { haptic('tap'); runToastAction(u.action); }}>{u.action.label}</button>
+    </div>
+  );
+}
+
 export function Records() {
   const v = view.value;
   const [cur, setCur] = useState(local.get(VIEW_KEY) === 'money' ? 'money' : 'pass');
@@ -223,7 +237,7 @@ export function Records() {
     <main class="screen records">
       <TopBar><Switch cur={cur} set={set} /></TopBar>
       <SyncLine />
-      <div class="scroll">{cur === 'money' ? <Money v={v} /> : <Passport v={v} />}</div>
+      <div class="scroll"><UndoBar />{cur === 'money' ? <Money v={v} /> : <Passport v={v} />}</div>
     </main>
   );
 }

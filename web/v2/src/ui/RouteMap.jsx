@@ -6,7 +6,7 @@ import { darkTheme } from '../lib/theme.js';
 import { dayLines, boundsOf } from '../lib/route.js';
 import { layoutPinOffsets } from '../lib/routeView.js';
 import { onColor } from '../lib/colors.js';
-import { OFM, proxied, LOCALE, hasWebGL, BtnControl, applyMapBase, POI, readPoi } from './MapView.jsx';
+import { OFM, proxied, LOCALE, hasWebGL, BtnControl, applyMapBase, POI, readPoi } from './mapBase.js';
 import { Icon } from './Icon.jsx';
 import { ICONS } from './icons.js';
 
@@ -182,11 +182,11 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
     import('./maplibre.js').then(m => {
       if (dead) return;
       const ml = m.default;
-      const dark = isDark;
+      S.dark = darkTheme.peek();
       let ready = false, swapped = false;
       map = new ml.Map({
         container: box.current,
-        style: proxied(OFM + 'styles/' + (dark ? 'dark' : 'liberty')),
+        style: proxied(OFM + 'styles/' + (S.dark ? 'dark' : 'liberty')),
         center: [135.5, 34.69], zoom: 11, maxPitch: 60,
         attributionControl: false,
         locale: LOCALE,
@@ -196,7 +196,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       const giveUp = () => { if (!ready && !dead) setPhase('error'); };
       map.on('error', () => {
         if (ready) return;
-        if (dark && !swapped) { swapped = true; map.setStyle(proxied(OFM + 'styles/liberty')); return; }
+        if (S.dark && !swapped) { swapped = true; S.dark = false; map.setStyle(proxied(OFM + 'styles/liberty')); return; }
         clearTimeout(timer);
         timer = setTimeout(giveUp, 4000);
       });
@@ -205,7 +205,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
         if (dead) return;
         ready = true;
         clearTimeout(timer);
-        addRouteLayers(map, dark && !swapped);
+        addRouteLayers(map, S.dark);
         setPhase('ready');
         setGen(g => g + 1);
       });
@@ -237,7 +237,14 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       S.fitId = '';
       if (map) map.remove();
     };
-  }, [attempt, isDark]);
+  }, [attempt]);
+
+  // 밝게·어둡게가 바뀌면 스타일만 바꿈. style.load 때 선 층을 다시 붙이고 gen이 올라 선·핀을 다시 그림
+  useEffect(() => {
+    if (!S.map || S.dark === isDark) return;
+    S.dark = isDark;
+    S.map.setStyle(proxied(OFM + 'styles/' + (isDark ? 'dark' : 'liberty')));
+  }, [isDark]);
 
   // 배경 하루 선 + 선택한 구간 선·역 핀 갱신
   const legKey = date + '|' + (leg ? leg.id : '') + '|' + (v && v._v ? v._v : '');
@@ -390,7 +397,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
     if (phase !== 'ready' || !S.map) return;
     const on = S.map.getPitch() > 5;
     if (on !== is3d) S.map.easeTo({ pitch: is3d ? 58 : 0, bearing: is3d ? -18 : 0, duration: 900 });
-  }, [is3d, phase]);
+  }, [is3d, phase, gen]);
 
   useEffect(() => {
     local.set(POI_KEY, JSON.stringify(poi));

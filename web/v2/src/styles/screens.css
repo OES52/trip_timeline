@@ -2,25 +2,27 @@
 .today-in, .plan-in { max-width: 720px; margin: 0 auto; padding-bottom: var(--s6); }
 
 /* ── 오늘 ── */
-/* 다음 장소로 가는 행동 한 줄 */
-.nextup { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) var(--s4) 0; padding: var(--s3) var(--s3) var(--s3) var(--s4); background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); }
-.nextup-t { flex: 1; min-width: 0; }
+/* 오늘의 행동 카드: 날씨 한 줄 → 지금 있는 곳 → 다음 장소 → 큰 버튼 하나 → 작은 버튼 줄 */
+.nextup { display: flex; flex-direction: column; align-items: stretch; gap: var(--s3); margin: var(--s4) var(--s4) 0; padding: var(--s3) var(--s4); background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); }
+.nextup-t { min-width: 0; }
+.nextup-k { font-size: var(--fs-meta); font-weight: 700; color: var(--info); }
 .nextup-n { font-size: var(--fs-name); font-weight: 700; line-height: 1.35; }
 .nextup-s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: var(--fs-sub); color: var(--ink-2); }
 .nextup-s .ic { width: 16px; height: 16px; }
-/* 도착 기록 버튼이 같이 있을 땐 글 아래에 버튼 두 개를 나란히 */
-.nextup-act { display: flex; flex: none; gap: var(--s2); }
+.nextup-cur { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding-bottom: var(--s3); border-bottom: 1px dashed var(--hair-2); }
+.nextup-cur .tag { margin-left: 0; vertical-align: 0; }
+.nextup-cur-n { min-width: 0; font-size: var(--fs-body); }
+.nextup-cur-s { font-size: var(--fs-sub); color: var(--ink-2); }
+.nextup-cur .btn { margin-left: auto; }
+/* 큰 버튼은 하나만, 카드 폭 가득 */
+.nextup-act { display: flex; }
+.nextup-act:empty { display: none; }
+.nextup-act .btn { flex: 1; }
 /* 지금 할 일 (탈 곳·내릴 곳): 카드 안에서 한 단계 더 진하게 */
 .nextup-step { margin-top: var(--s1); font-size: var(--fs-body); font-weight: 700; line-height: 1.6; color: var(--ink); }
 .nextup-step .ic { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
 .nextup-step .line { margin: 0 4px; vertical-align: 1px; }
 .nextup-head { font-weight: 400; color: var(--ink-2); }
-.nextup.has-rec { flex-direction: column; align-items: stretch; padding-right: var(--s4); }
-.nextup.has-rec .nextup-act .btn { flex: 1; }
-@media (max-width: 639px) {
-  .nextup { flex-direction: column; align-items: stretch; padding-right: var(--s4); }
-  .nextup-act .btn { flex: 1; }
-}
 
 .block { margin-top: var(--s5); }
 .block-h { padding: 0 var(--s4) var(--s2); font-size: var(--fs-sub); font-weight: 700; color: var(--ink-2); }
@@ -77,14 +79,11 @@
 .sign-w { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--s2); }
 .sign-w .ic { width: 16px; height: 16px; }
 .sign-tips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 var(--s3) var(--s3); }
-.today-w {
-  display: grid; gap: var(--s2); margin: var(--s3) var(--s4) 0; padding: var(--s2) var(--s3);
-  background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair-2);
-}
-.today-w-main { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--ink); }
+.today-w { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: var(--s3); border-bottom: 1px dashed var(--hair-2); }
+.today-w.is-alone { margin: var(--s4) var(--s4) 0; padding: var(--s2) var(--s3); border: 0; background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair-2); }
+.today-w-main { display: inline-flex; align-items: center; gap: 6px; margin-right: var(--s1); font-size: var(--fs-sub); color: var(--ink); }
 .today-w-main .ic { width: 18px; height: 18px; color: var(--ink-2); }
 .today-w-pop { color: var(--info); font-weight: 700; }
-.today-w-tips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wtip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px var(--s2);
   font-size: var(--fs-meta); font-weight: 700; line-height: 18px;

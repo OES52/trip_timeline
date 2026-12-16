@@ -14,6 +14,8 @@ import { Stamp } from './Stamp.jsx';
 
 const SECS = 45;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 도장 팝업이 떠 있는 시간: 1배속 1.45초, 빠르게 돌릴수록 짧게 (4배속에서 다음 팝업과 겹치지 않게)
+const popHoldMs = speed => Math.max(450, Math.round(1450 / (speed || 1)));
 
 function RpPop({ item, out }) {
   if (!item) return null;
@@ -160,7 +162,7 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
         render(null, r.popBox);
         r.popMarker.remove();
       }, 240);
-    }, 1450);
+    }, popHoldMs(ref.current.speed));
   }
 
   // 재생 위치(st.u)에 맞춰 탈것·길·카메라·글자·팝업을 그림

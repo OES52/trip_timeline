@@ -1,5 +1,5 @@
-// Preact UI 훅: AutoAnimate 리스트 모션, 화면 꺼짐 방지(Wake Lock)
-import { useCallback, useEffect, useRef } from 'preact/hooks';
+// Preact UI 훅: AutoAnimate 리스트 모션, 화면 꺼짐 방지(Wake Lock), 넓은 화면 여부
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import autoAnimate from '@formkit/auto-animate';
 import { requestWakeLock } from '../lib/fx.js';
 
@@ -25,4 +25,16 @@ export function useWakeLock(active = true) {
     if (!active) return undefined;
     return requestWakeLock();
   }, [active]);
+}
+
+/** 타임라인·목록과 지도를 나란히 놓을 만큼 넓은 화면인지 (1024px 이상) */
+export function useWide() {
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const q = matchMedia('(min-width: 1024px)');
+    const on = e => setWide(e.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  return wide;
 }

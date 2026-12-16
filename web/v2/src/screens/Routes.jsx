@@ -1,24 +1,21 @@
 // 경로 중심 화면: "어디역에서 어떤 노선을 타고 어디서 내리는지" 이동 구간·환승 중심으로 보는 전용 탭
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
-import { view, tn, day, route, go, routesView, setRoutesView, showToast } from '../data/store.js';
+import { view, tn, day, route, go, routesView, setRoutesView } from '../data/store.js';
 import { dayLabel, fmtDur, fmtHM } from '../lib/time.js';
 import { lastTrain } from '../lib/trip.js';
 import { dayRouteLegs, defaultLegId, buildLegDetail } from '../lib/routeView.js';
 import { passFull, passLabel } from '../lib/steps.js';
 import { YEN } from '../lib/money.js';
-import { fmtDist } from '../lib/geo.js';
-import { onColor } from '../lib/colors.js';
-import { haptic, speakJa } from '../lib/fx.js';
-import { useWakeLock } from '../ui/hooks.js';
+import { haptic } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { DayStrip } from '../ui/DayStrip.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
 import { RouteMap } from '../ui/RouteMap.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
-import { Sheet } from '../ui/Sheet.jsx';
 import { Icon } from '../ui/Icon.jsx';
-import { MODE_ICON, vehicleIcon } from '../ui/icons.js';
+import { useWide } from '../ui/hooks.js';
+import { AskStationSheet, LegStrip, GuideRow } from '../ui/RouteGuide.jsx';
 
 const DOCK_H = 56;
 const SNAP_MODES = ['list', 'half', 'map'];
@@ -28,191 +25,6 @@ function snapYOf(mode, h) {
   return Math.round(h * 0.42);
 }
 
-function useWide() {
-  const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const q = matchMedia('(min-width: 1024px)');
-    const on = e => setWide(e.matches);
-    q.addEventListener('change', on);
-    return () => q.removeEventListener('change', on);
-  }, []);
-  return wide;
-}
-
-function LineBadge({ line, color }) {
-  return <span class="line" style={color ? { '--lc': color, '--lt': onColor(color) } : undefined}>{line}</span>;
-}
-
-/** 역무원·안내소에게 그대로 보여주는 일본어 승차 카드 */
-function AskStationSheet({ ride, onClose }) {
-  const [speaking, setSpeaking] = useState(false);
-  useWakeLock(true);
-  useEffect(() => () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  }, []);
-  if (!ride) return null;
-  const lineJa = ride.jline || ride.line;
-  const fromJa = ride.jfrom || ride.from;
-  const toJa = ride.jto || ride.to;
-  const headJa = ride.jhead || ride.head;
-  const copyTxt = [
-    fromJa ? fromJa + '駅' : '',
-    lineJa,
-    headJa ? headJa + '方面' : '',
-    toJa ? '→ ' + toJa : '',
-  ].filter(Boolean).join(' ');
-
-  const speak = () => {
-    haptic('tap');
-    const txt = 'すみません、' + (fromJa ? fromJa + 'から' : '') + lineJa + (headJa ? '、' + headJa + '方面' : '') + 'の乗り場を教えてください。';
-    const started = speakJa(txt, () => setSpeaking(false));
-    setSpeaking(started);
-    if (!started && typeof window !== 'undefined' && !('speechSynthesis' in window)) showToast('이 브라우저는 음성 읽기를 지원하지 않음');
-  };
-
-  const copy = async () => {
-    haptic('tap');
-    try { await navigator.clipboard.writeText(copyTxt); showToast('일본어 노선 안내 복사함'); }
-    catch (e) { showToast('복사 못 함'); }
-  };
-
-  return (
-    <Sheet title={(ride.from || '승차') + ' 안내 보여주기'} onClose={onClose} full>
-      <div class="show rshow">
-        <p class="show-lead" lang="ja">すみません、乗り場を教えてください</p>
-        <p class="rshow-line">
-          <span class="line rshow-badge" style={ride.color ? { '--lc': ride.color, '--lt': onColor(ride.color) } : undefined}>{lineJa}</span>
-        </p>
-        {headJa && <p class="rshow-head" lang="ja">{headJa} 方面</p>}
-        <p class="show-addr" lang="ja">{fromJa} → {toJa}</p>
-        <p class="show-ko">
-          {ride.dep && <><span class="num">{ride.dep}</span> 출발 · </>}
-          {ride.line}{ride.head ? ' · ' + ride.head + ' 방면' : ''}
-        </p>
-        <div class="stop-btns">
-          <button type="button" class="btn btn-exit btn-sm" aria-pressed={speaking} onClick={speak}>
-            <Icon name="speaker" />{speaking ? '읽기 멈춤' : '일본어 읽기'}
-          </button>
-          <button type="button" class="btn btn-plate btn-sm" onClick={copy}>
-            <Icon name="copy" />안내 복사
-          </button>
-        </div>
-      </div>
-    </Sheet>
-  );
-}
-
-/** 구간 목록 캐러셀 */
-function LegStrip({ legs, curId, onPick }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current && ref.current.querySelector('[aria-pressed="true"]');
-    if (el && el.scrollIntoView) el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }, [curId, legs.length]);
-  return (
-    <div class="rlegs" role="group" aria-label="이날 이동 구간" ref={ref}>
-      {legs.map(l => {
-        const on = l.id === curId;
-        return (
-          <button type="button" key={l.id} class={'rleg is-' + l.status} aria-pressed={on} onClick={() => onPick(l.id)}>
-            <span class="rleg-top">
-              <span class="rleg-ord num">{l.fromOrder}→{l.tail ? '익일' : l.toOrder}</span>
-              {l.status === 'now' && <em class="tag tag-now">이동 중</em>}
-              {l.status === 'next' && <em class="tag tag-next">다음</em>}
-              <span class="rleg-dur num">{fmtDur(l.seg.minutes)}</span>
-            </span>
-            <span class="rleg-name">{l.fromName} → {l.toName}</span>
-            <span class="rleg-sub">
-              {l.rides.length > 0
-                ? l.rides.slice(0, 2).map((r, i) => <LineBadge key={i} line={r.line} color={r.color} />)
-                : <span class="rleg-mode"><Icon name={MODE_ICON[l.modeKey]} />{l.modeLabel}</span>}
-              {l.rides.length > 2 && <span class="rleg-more">+{l.rides.length - 2}</span>}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** 역·노선·도보 안내 한 줄 */
-function GuideRow({ r, focused, onTap, onAsk }) {
-  if (r.type === 'station') {
-    const kindCls = r.kind === '승차' || r.kind === '출발' ? 'is-board'
-      : r.kind === '하차' || r.kind === '도착' ? 'is-alight' : 'is-xfer';
-    return (
-      <li class="rstep rstep-st" data-focus-id={r.focusId} style={{ '--c1': r.c1, '--c2': r.c2 }}>
-        <button type="button" class={'rstep-btn' + (focused ? ' is-focused' : '')} aria-pressed={focused} onClick={() => onTap(r.focusId)}>
-          <span class="rstep-time num">
-            {r.nd && <span class="nd">익일</span>}
-            {r.time}
-            {r.time2 && <small>{r.nd2 && !r.nd ? '익일 ' : ''}{r.time2} 출발</small>}
-          </span>
-          <span class="rstep-rail" aria-hidden="true"><i /></span>
-          <span class="rstep-b">
-            <span class="rstep-st-h">
-              <em class={'rbadge ' + kindCls}>{r.kind === '하차 후 환승' ? '환승하차' : r.kind}</em>
-              <b>{r.name}</b>
-              {r.ja && <span class="ja">{r.ja}</span>}
-            </span>
-            {r.focusLL && <span class="rstep-zoom">지도 확대</span>}
-          </span>
-        </button>
-      </li>
-    );
-  }
-  if (r.type === 'walk' || r.type === 'move') {
-    const isMove = r.type === 'move';
-    return (
-      <li class="rstep rstep-walk" data-focus-id={r.focusId} style={{ '--c': r.c }}>
-        <button type="button" class={'rstep-btn' + (focused ? ' is-focused' : '')} aria-pressed={focused} onClick={() => onTap(r.focusId)}>
-          <span class="rstep-time" />
-          <span class="rstep-rail" aria-hidden="true" />
-          <span class="rstep-b">
-            <span class="rstep-h">
-              <Icon name={isMove ? MODE_ICON[r.modeKey] : 'walk'} />
-              <b>{r.label} {fmtDur(r.min)}</b>
-              {!isMove && r.m > 0 && <span class="num rstep-m">{fmtDist(r.m)}</span>}
-            </span>
-            {!isMove && (
-              <span class="rstep-s">
-                {r.from} → {r.to}{r.note ? ' (' + r.note + ')' : ''}{r.wait ? ' · 대기 약 ' + r.wait + '분' : ''}
-              </span>
-            )}
-            {isMove && r.summary && <span class="rstep-s">{r.summary}</span>}
-          </span>
-        </button>
-      </li>
-    );
-  }
-  return (
-    <li class="rstep rstep-ride" data-focus-id={r.focusId} style={{ '--c': r.c }}>
-      <div class={'rstep-card' + (focused ? ' is-focused' : '')}>
-        <button type="button" class="rstep-btn" aria-pressed={focused} onClick={() => onTap(r.focusId)}>
-          <span class="rstep-time" />
-          <span class="rstep-rail" aria-hidden="true" />
-          <span class="rstep-b">
-            <span class="rstep-h">
-              <Icon name={vehicleIcon(r.vehicle, r.line)} label={r.vehicle} />
-              <LineBadge line={r.line} color={r.color} />
-              <b>{r.min}분</b>
-              {r.stops > 0 && <span class="rstep-m">{r.stops}정거장</span>}
-            </span>
-            <span class="rstep-s">
-              {r.head && <span class="rstep-head">{r.head}{r.jhead && <span class="ja">{r.jhead}</span>} 방면</span>}
-              {r.jline && <span class="ja">{r.jline}</span>}
-              {r.pass === 'pass' && <span class="step-pay">{r.passName || '패스'}</span>}
-              {r.pass === 'card' && <span class="step-pay">IC카드·현금</span>}
-            </span>
-          </span>
-        </button>
-        <button type="button" class="btn btn-plate btn-sm rstep-ask" onClick={() => onAsk(r)}>
-          <Icon name="taxi" />역무원 카드
-        </button>
-      </div>
-    </li>
-  );
-}
 
 export function Routes() {
   const v = view.value;

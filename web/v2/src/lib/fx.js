@@ -8,15 +8,17 @@ const HAPTIC_KEY = 'trip2-haptic';
 const CHIME_KEY = 'trip2-chime';
 
 export const CHIME_THEMES = [
+  { id: 'simple', label: '짧은 기본음' },
   { id: 'jr', label: 'JR 발차 벨' },
   { id: 'express', label: '특급 차내 차임' },
-  { id: 'simple', label: '짧은 기본음' },
 ];
+// 기본은 짧은 기본음: 전철 안·식당처럼 조용해야 하는 곳에서 긴 벨이 울리지 않게 (긴 벨은 설정에서 고름)
+const CHIME_DEFAULT = 'simple';
 
 export const soundOn = signal(local.get(SOUND_KEY) !== '0');
 export const hapticOn = signal(local.get(HAPTIC_KEY) !== '0');
 const savedChime = local.get(CHIME_KEY);
-export const chimeTheme = signal(CHIME_THEMES.some(x => x.id === savedChime) ? savedChime : 'jr');
+export const chimeTheme = signal(CHIME_THEMES.some(x => x.id === savedChime) ? savedChime : CHIME_DEFAULT);
 
 export function setSoundOn(on) {
   soundOn.value = !!on;
@@ -29,7 +31,7 @@ export function setHapticOn(on) {
 }
 
 export function setChimeTheme(id) {
-  const next = CHIME_THEMES.some(x => x.id === id) ? id : 'jr';
+  const next = CHIME_THEMES.some(x => x.id === id) ? id : CHIME_DEFAULT;
   chimeTheme.value = next;
   local.set(CHIME_KEY, next);
 }

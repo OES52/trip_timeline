@@ -15,6 +15,7 @@ import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
 import { weatherInfo } from '../ui/icons.js';
+import { useWide } from '../ui/hooks.js';
 
 /** 날짜 표지판: 역명판처럼 가운데 큰 날짜, 아래 도시색 띠, 양옆에 앞뒤 날짜 */
 function DaySign({ v, date }) {
@@ -30,7 +31,7 @@ function DaySign({ v, date }) {
       <h1 class="sign-d">{dayLabel(date)}</h1>
       <p class="sign-r">
         {route.map((c, k) => <span key={k}>{k > 0 && <i aria-hidden="true">›</i>}{c.name}</span>)}
-        {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + w.pop + '%' : ''}</span></span>}
+        {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span></span>}
       </p>
       {tips.length > 0 && (
         <div class="sign-tips">
@@ -86,18 +87,6 @@ function DayTicket({ v, date }) {
       {notes.length > 0 && <ul class="ticket-notes">{notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
     </section>
   );
-}
-
-/** 타임라인과 지도를 나란히 놓을 만큼 넓은 화면인지 */
-function useWide() {
-  const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const q = matchMedia('(min-width: 1024px)');
-    const on = e => setWide(e.matches);
-    q.addEventListener('change', on);
-    return () => q.removeEventListener('change', on);
-  }, []);
-  return wide;
 }
 
 const DOCK_H = 56;
