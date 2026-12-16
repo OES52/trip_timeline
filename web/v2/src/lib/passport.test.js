@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView } from './trip.js';
-import { passport, receipt, moneySummary, hashNum, stampCount, wrapStampName } from './passport.js';
+import { passport, receipt, moneySummary, spendByCategory, passportMrz, hashNum, stampCount, wrapStampName } from './passport.js';
+import { convertMoney } from './money.js';
+import { cityMeta } from './colors.js';
 
 const raw = () => ({
   dates: ['2026-12-25', '2026-12-26'], walk: { '2026-12-25': { m: 4200, min: 60 } },
@@ -84,4 +86,27 @@ test('wrapStampName: 한글 전각과 영문 반각 폭을 구분해 자연스�
   assert.deepEqual(wrapStampName('기요미즈데라'), ['기요미즈데라']);
   assert.deepEqual(wrapStampName('Kakinohazushi Hiraso'), ['Kakinohazushi', 'Hiraso']);
   assert.deepEqual(wrapStampName('Blue Bottle Coffee'), ['Blue Bottle', 'Coffee']);
+});
+
+test('spendByCategory·passportMrz·cityMeta·convertMoney: 지출 분류, MRZ, 도시 코드, 면세 환산', () => {
+  const v = buildView(raw(), raw().users[0]);
+  const cat = spendByCategory(v);
+  assert.equal(cat.total, 980 + 600 + 240);
+  assert.deepEqual(cat.items.map(x => [x.label, x.amount]), [['식비', 980], ['관광', 600], ['교통', 240]]);
+
+  const [m1, m2] = passportMrz('OES', ['2026-12-25', '2026-12-31'], 5, 18);
+  assert.equal(m1.length, 34);
+  assert.equal(m2.length, 34);
+  assert.match(m1, /^P<JPNOES<<TRIP26/);
+  assert.match(m2, /05OF18/);
+
+  assert.equal(cityMeta('교토').motif, 'torii');
+  assert.equal(cityMeta('오사카').code, 'OSK');
+
+  const conv = convertMoney(11000, 9.2, { dir: 'jpy2krw', taxFree: true, split: 2 });
+  assert.equal(conv.jpy, 10000);
+  assert.equal(conv.krw, 92000);
+  assert.equal(conv.perJpy, 5000);
+  assert.equal(conv.perKrw, 46000);
+  assert.equal(conv.saved, 1000);
 });

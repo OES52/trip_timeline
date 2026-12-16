@@ -14,6 +14,99 @@ function LineBadge({ line, color }) {
   return <span class="line" style={color ? { '--lc': color, '--lt': onColor(color) } : undefined}>{line}</span>;
 }
 
+const normName = s => String(s || '').replace(/\s+/g, '').replace(/역$/, '').toLowerCase();
+
+/** 일본 전철 문 위 LCD 안내판(トレインビジョン) 스타일 가로 미니 노선도: 탭하면 해당 역·구간 확대 */
+export function RouteDiagram({ rows, focusId, onTap }) {
+  if (!rows || rows.length < 3 || !rows.some(r => r.type === 'ride')) return null;
+  const items = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.type === 'station') {
+      const next = rows[i + 1];
+      if (r.kind === '하차 후 환승' && next && next.type === 'station' && next.kind === '환승' && normName(r.name) === normName(next.name)) {
+        items.push({
+          type: 'st',
+          focusId: next.focusId,
+          focusIds: [r.focusId, next.focusId],
+          name: next.name,
+          xfer: true,
+          color: next.c2 || r.c1,
+        });
+        i++;
+        continue;
+      }
+      items.push({
+        type: 'st',
+        focusId: r.focusId,
+        focusIds: [r.focusId],
+        name: r.name,
+        xfer: r.kind === '환승' || r.kind === '하차 후 환승',
+        end: r.kind === '출발' || r.kind === '도착',
+        color: r.c2 || r.c1,
+      });
+    } else if (r.type === 'ride') {
+      items.push({
+        type: 'seg',
+        focusId: r.focusId,
+        walk: false,
+        label: r.line,
+        min: r.min,
+        color: r.color || r.c,
+      });
+    } else if (r.type === 'walk') {
+      items.push({
+        type: 'seg',
+        focusId: r.focusId,
+        walk: true,
+        label: '도보',
+        min: r.min,
+        color: r.c,
+      });
+    }
+  }
+  return (
+    <div class="rdiag" role="group" aria-label="한눈에 보는 환승 노선도">
+      <div class="rdiag-track">
+        {items.map((it, idx) => {
+          if (it.type === 'st') {
+            const on = !!focusId && it.focusIds.includes(focusId);
+            return (
+              <button type="button" key={it.focusId + idx}
+                class={'rd-st' + (it.xfer ? ' is-xfer' : '') + (it.end ? ' is-end' : '')}
+                style={{ '--sc': it.color || 'var(--ink)' }}
+                aria-pressed={on}
+                onClick={() => onTap(it.focusId)}
+                title={it.name}>
+                <i class="rd-dot" aria-hidden="true" />
+                <span class="rd-name">{it.name}</span>
+              </button>
+            );
+          }
+          const on = focusId === it.focusId;
+          return (
+            <button type="button" key={it.focusId + idx}
+              class={'rd-seg' + (it.walk ? ' is-walk' : '')}
+              style={{ '--sc': it.color || 'var(--mode-transit)', '--st': onColor(it.color || '') }}
+              aria-pressed={on}
+              onClick={() => onTap(it.focusId)}>
+              <span class="rd-pill">
+                <b class="rd-line">{it.label}</b>
+                {it.min > 0 && <span class="num">{it.min}분</span>}
+              </span>
+              <span class="rd-rail" aria-hidden="true">
+                {!it.walk && (
+                  <svg viewBox="0 0 12 12"><path d="M3 2 L9 6 L3 10 Z" fill="currentColor" /></svg>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** 역무원·안내소에게 그대로 보여주는 일본어 승차 카드 */
 export function AskStationSheet({ ride, onClose }) {
   const [speaking, setSpeaking] = useState(false);

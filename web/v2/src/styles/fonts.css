@@ -1,7 +1,8 @@
 /* 글꼴은 전부 npm 패키지에서 가져와 같이 배포함 (CDN 없음 → 오프라인에서도 같은 모양)
  *  - LINE Seed KR: 본문 한글·영문. 두 굵기만 (400, 700)
  *  - Pretendard JP: 한자·가나용 뒷받침 (쓰는 글자 조각만 받음)
- *  - Barlow Semi Condensed: 시각·금액·번호 (main.jsx에서 가져옴)
+ *  - Barlow Semi Condensed: 시각·금액·번호 (500, 600, 700, main.jsx에서 가져옴)
+ *  - IBM Plex Mono: 여권 MRZ·승차권 일련번호·역 번호 코드 (500, 700, main.jsx에서 가져옴)
  *  - Galmuri11: 전광판 도트 글꼴
  *  LINE Seed KR·Galmuri11은 자주 쓰는 글자(core)와 나머지(ext)로 나눈 파일을 씀: fonts-subset.css (scripts/subset-fonts.py가 만듦) */
 @import './fonts-subset.css';

@@ -27,7 +27,9 @@ img, svg { display: block; max-width: 100%; }
 :focus:not(:focus-visible) { outline: none; }
 
 /* 숫자 글꼴: 시각·금액·번호 */
-.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; letter-spacing: .01em; }
+/* 고정폭 영문·코드 글꼴: 여권 MRZ, 승차권 번호, 역 코드 */
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 /* 일본어 병기: 역 안내판·표 살 때 대조용 */
 .ja { font-size: var(--fs-meta); color: var(--ink-2); font-weight: 400; margin-left: var(--s1); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

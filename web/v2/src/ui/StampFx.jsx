@@ -54,7 +54,7 @@ export function StampFx() {
   if (!s) return null;
   return (
     <div class="stampfx" key={k} aria-hidden="true" onClick={() => { stampFx.value = null; }}>
-      <div class="stampfx-in"><Stamp name={s.name} type={s.type} sub={p.date.slice(5).replace('-', '.')} seed={s.key} rare={s.rare} /></div>
+      <div class="stampfx-in"><Stamp name={s.name} type={s.type} sub={p.date.slice(5).replace('-', '.')} seed={s.key} rare={s.rare} city={s.city} /></div>
       {dayDone && <p class="stampfx-ban">★ {dayNo}일차 도장 완주!</p>}
     </div>
   );

@@ -1,7 +1,8 @@
 // 장소: 일정에 있는 곳 + 추천 장소를 한 목록으로 (v1의 추천 가이드와 도감을 합침)
 //  머리줄 = 도시 띠 / 본문 = 찾기·거르기 + 도시 → 구역별 목록. 누르면 장소 시트
 import { useEffect, useRef } from 'preact/hooks';
-import { view, tn, go, pick, placeFilter, setPlaceFilter, placeOpen } from '../data/store.js';
+import { view, tn, go, pick, placeFilter, setPlaceFilter, placeOpen, showToast } from '../data/store.js';
+import { haptic } from '../lib/fx.js';
 import { dayLabel, fmtDur } from '../lib/time.js';
 import { vk, isVisited } from '../lib/trip.js';
 import { hoursFor, closedOn } from '../lib/hours.js';
@@ -139,6 +140,14 @@ function PlaceSheet({ v, pl, onClose }) {
           {pl.link && <a class="btn btn-plate btn-sm" href={pl.link} target="_blank" rel="noopener"><Icon name="map" />지도에서 보기</a>}
           {pl.web && <a class="btn btn-plate btn-sm" href={pl.web} target="_blank" rel="noopener"><Icon name="out" />웹사이트</a>}
           <ShowButton pl={pl} />
+          {(pl.addr || pl.ja) && (
+            <button type="button" class="btn btn-plate btn-sm" onClick={async () => {
+              haptic('tap');
+              const txt = [pl.ja, pl.addr].filter(Boolean).join(' ');
+              try { await navigator.clipboard.writeText(txt); showToast('일본어 이름·주소 복사함'); }
+              catch (e) { showToast('복사 못 함'); }
+            }}><Icon name="copy" />일본어 복사</button>
+          )}
         </div>
         {(pl.ja || pl.addr) && <p class="psheet-ja" lang="ja">{pl.ja}{pl.ja && pl.addr ? ' · ' : ''}{pl.addr}</p>}
       </div>

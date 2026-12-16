@@ -85,7 +85,7 @@ export function passSlots(v) {
     const k = slotKey(p);
     if (!seen.has(k)) {
       const pl = placeOf(v, p);
-      const s = { key: k, date: p.date, point: p, place: pl, name: pname(v, p), type: (pl && pl.type) || '기타', points: [], visits: [] };
+      const s = { key: k, date: p.date, point: p, place: pl, city: (pl && pl.city) || '', name: pname(v, p), type: (pl && pl.type) || '기타', points: [], visits: [] };
       seen.set(k, s);
       out.push(s);
     }
@@ -157,4 +157,53 @@ export function moneySummary(v) {
   });
   const sum = k => days.reduce((a, d) => a + d[k], 0);
   return { days, spent: sum('spent'), fare: sum('fare'), plan: sum('plan'), n: sum('n') };
+}
+
+const CAT_META = {
+  '교통': { label: '교통', color: '#2B62D9' },
+  '식당': { label: '식비', color: '#E2731B' },
+  '카페': { label: '카페', color: '#8C6244' },
+  '쇼핑': { label: '쇼핑', color: '#C93072' },
+  '관광지': { label: '관광', color: '#13945F' },
+  '숙소': { label: '숙소', color: '#6E4AC8' },
+  '기타': { label: '기타', color: '#687487' },
+};
+
+/**
+ * 실제 지출 + 교통비를 종류별로 묶어 비율 계산
+ * @returns {{ total: number, items: { key: string, label: string, color: string, amount: number, pct: number }[] }}
+ */
+export function spendByCategory(v) {
+  const sums = {};
+  const add = (k, amt) => {
+    const n = Number(amt) || 0;
+    if (n <= 0) return;
+    const key = CAT_META[k] ? k : '기타';
+    sums[key] = (sums[key] || 0) + n;
+  };
+  v.dates.forEach(d => {
+    add('교통', dayFare(v, d).sum);
+    dayPoints(v, d).forEach(p => {
+      const sp = v.spend[vk(p)];
+      if (!sp || !(Number(sp.amount) > 0)) return;
+      const pl = placeOf(v, p);
+      add((pl && pl.type) || '기타', sp.amount);
+    });
+  });
+  const total = Object.values(sums).reduce((a, b) => a + b, 0);
+  const items = Object.keys(sums)
+    .map(key => Object.assign({ key, amount: sums[key], pct: total ? Math.round((sums[key] / total) * 100) : 0 }, CAT_META[key]))
+    .sort((a, b) => b.amount - a.amount);
+  return { total, items };
+}
+
+/** 여권 표지 하단 MRZ(Machine Readable Zone) 두 줄 생성 (각 34자) */
+export function passportMrz(userId, dates, got, total) {
+  const clean = s => String(s || 'TRAVELER').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14) || 'TRAVELER';
+  const pad = (s, n) => (s + '<'.repeat(n)).slice(0, n);
+  const d0 = (dates && dates[0] ? dates[0].replace(/-/g, '').slice(2) : '261225');
+  const d1 = (dates && dates[dates.length - 1] ? dates[dates.length - 1].replace(/-/g, '').slice(2) : d0);
+  const l1 = pad('P<JPN' + clean(userId) + '<<TRIP' + d0.slice(0, 2), 34);
+  const l2 = pad('JP' + d0 + '<' + d1 + '<<<' + String(got || 0).padStart(2, '0') + 'OF' + String(total || 0).padStart(2, '0'), 34);
+  return [l1, l2];
 }

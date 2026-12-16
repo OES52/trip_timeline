@@ -15,7 +15,7 @@ import { RouteMap } from '../ui/RouteMap.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { useWide } from '../ui/hooks.js';
-import { AskStationSheet, LegStrip, GuideRow } from '../ui/RouteGuide.jsx';
+import { AskStationSheet, LegStrip, GuideRow, RouteDiagram } from '../ui/RouteGuide.jsx';
 
 const DOCK_H = 56;
 const SNAP_MODES = ['list', 'half', 'map'];
@@ -162,7 +162,7 @@ export function Routes() {
     let st = null;
     const onStart = e => {
       if (e.touches.length !== 1 || wideRef.current || modeRef.current === 'map') return;
-      if (e.target.closest('.rlegs, input, select, textarea')) return;
+      if (e.target.closest('.rlegs, .rdiag, input, select, textarea')) return;
       const t = e.touches[0];
       st = { x: t.clientX, y: t.clientY, originY: t.clientY, t0: performance.now(), startScroll: lEl.scrollTop, dir: null, pullY: 0 };
     };
@@ -223,8 +223,8 @@ export function Routes() {
   useEffect(() => {
     const el = headRef.current;
     if (!el) return undefined;
-    const g = new DragGesture(el, ({ active, movement: [mx, my], velocity: [vx], tap }) => {
-      if (tap || active) return;
+    const g = new DragGesture(el, ({ active, movement: [mx, my], velocity: [vx], tap, event }) => {
+      if (tap || active || (event && event.target && event.target.closest('.rdiag'))) return;
       if (Math.abs(mx) >= 56 && Math.abs(mx) > Math.abs(my) * 1.6 && vx >= 0.2) {
         const list = legsRef.current;
         const idx = legIdxRef.current;
@@ -345,6 +345,7 @@ export function Routes() {
                             {lt && <p class={lt.level !== 'info' ? 'note-late' : ''}><Icon name="moon" /><span>{lt.text}</span></p>}
                           </div>
                         )}
+                        <RouteDiagram rows={detail.rows} focusId={focus.id} onTap={id => toggleFocus(id, 'list')} />
                       </section>
 
                       <p class="rhint">역이나 노선을 누르면 지도가 그 역·구간으로 확대됨</p>
