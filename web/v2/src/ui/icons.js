@@ -65,12 +65,17 @@ import dock from '@phosphor-icons/core/assets/fill/squares-four-fill.svg?raw';
 import sparkle from '@phosphor-icons/core/assets/fill/sparkle-fill.svg?raw';
 import calc from '@phosphor-icons/core/assets/fill/calculator-fill.svg?raw';
 import cinema from '@phosphor-icons/core/assets/fill/film-strip-fill.svg?raw';
+import compass from '@phosphor-icons/core/assets/fill/compass-fill.svg?raw';
+import scan from '@phosphor-icons/core/assets/fill/scan-fill.svg?raw';
+import chart from '@phosphor-icons/core/assets/fill/chart-line-up-fill.svg?raw';
+import sliders from '@phosphor-icons/core/assets/fill/sliders-horizontal-fill.svg?raw';
+import gyro from '@phosphor-icons/core/assets/fill/device-rotate-fill.svg?raw';
 
 export const ICONS = {
   clock, path, pin, stamp, nav, walk, train, subway, tram, bus, taxi, plane, boat, car, cable, shinkansen,
   bed, food, coffee, camera, bag, warn, moon, sunset, wallet, map, user, lock, ticket, offline, hourglass,
   sun, cloudSun, cloud, fog, rain, snow, storm, umbrella, cold, coat, list, fit,
-  cube, play, pause, store, toilet, exit, globe, layers, dock, sparkle, calc, cinema,
+  cube, play, pause, store, toilet, exit, globe, layers, dock, sparkle, calc, cinema, compass, scan, chart, sliders, gyro,
   down, left, right, check, close, reload, out, phone, speaker, qr, copy,
 };
 

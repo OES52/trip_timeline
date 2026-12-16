@@ -14,6 +14,13 @@
   border-radius: var(--r-plate); overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .34), 0 8px 22px -12px rgba(13, 18, 26, .45);
 }
+.pcover.has-gyro::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    radial-gradient(circle 160px at var(--sx, 50%) var(--sy, 50%), rgba(255, 240, 182, .22), transparent 70%),
+    linear-gradient(var(--ga, 125deg), transparent 30%, rgba(255, 224, 130, .14) 48%, rgba(168, 232, 255, .1) 54%, transparent 70%);
+  mix-blend-mode: screen;
+}
 .pcover-art { position: absolute; right: -44px; top: -38px; width: 204px; height: 204px; color: var(--pass-gold); opacity: .45; pointer-events: none; }
 .pcover-top { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 .pcover-acts { display: inline-flex; align-items: center; gap: 6px; }
@@ -73,9 +80,17 @@
 .slot-n.is-long { font-size: 12px; line-height: 1.22; -webkit-line-clamp: 3; }
 .slot.is-on > button { padding: 6%; border-radius: var(--r-plate); }
 .stamp { display: block; width: 100%; height: 100%; overflow: visible; }
-.slot.is-rare > button { background: radial-gradient(closest-side, rgba(227, 181, 74, .24), transparent); }
+.slot.is-rare > button {
+  position: relative; overflow: hidden;
+  background: radial-gradient(closest-side, rgba(227, 181, 74, .24), transparent);
+}
+.slot.is-rare > button::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(var(--ga, 125deg), transparent 28%, rgba(255, 245, 200, .42) 48%, rgba(255, 210, 110, .18) 54%, transparent 72%);
+  opacity: .55; mix-blend-mode: soft-light;
+}
 
-/* 도장 시트 (3D 틸트 + 금박 홀로그램 반사광) */
+/* 도장 시트 (3D 자이로·포인터 틸트 + 2중 홀로그램 금박 반사광) */
 .ssheet-st {
   position: relative; width: 196px; height: 196px; margin: 0 auto var(--s2); padding: var(--s2);
   background: var(--pass); border-radius: var(--r-plate); overflow: hidden;
@@ -84,13 +99,28 @@
   transition: transform var(--t-fast) var(--ease);
   touch-action: none;
 }
+.ssheet-st.has-gyro { transition: transform 80ms linear; }
 .ssheet-st.is-foil { box-shadow: inset 0 0 0 1.5px var(--pass-gold), 0 10px 24px -10px rgba(138, 98, 18, .4); }
+.ssheet-st.is-foil::before {
+  content: ""; position: absolute; inset: -16%; pointer-events: none; z-index: 2;
+  background: linear-gradient(var(--ga, 125deg),
+    transparent 26%,
+    rgba(255, 232, 148, .32) 42%,
+    rgba(190, 242, 255, .24) 48%,
+    rgba(255, 202, 224, .22) 53%,
+    rgba(255, 232, 148, .3) 59%,
+    transparent 74%);
+  mix-blend-mode: color-dodge;
+}
 .ssheet-st.is-foil::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle 110px at var(--sx, 50%) var(--sy, 50%), rgba(255, 245, 200, .48), rgba(227, 181, 74, .12) 48%, transparent 72%);
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(circle 115px at var(--sx, 50%) var(--sy, 50%), rgba(255, 250, 220, .62), rgba(227, 181, 74, .18) 46%, transparent 74%);
   mix-blend-mode: soft-light;
 }
-.ssheet-rare { text-align: center; font-size: var(--fs-sub); font-weight: 700; color: var(--gold-ink); margin-bottom: var(--s2); }
+.ssheet-rare-row { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: var(--s2); }
+.ssheet-rare { text-align: center; font-size: var(--fs-sub); font-weight: 700; color: var(--gold-ink); }
+.ssheet-gyro { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-meta); color: var(--ink-2); }
+.ssheet-gyro .ic { width: 14px; height: 14px; }
 .ssheet-v { display: grid; gap: var(--s1); margin: var(--s2) 0 var(--s4); font-size: var(--fs-sub); color: var(--ink-2); }
 .ssheet-v b { color: var(--ink); }
 
@@ -141,6 +171,13 @@
   width: 100%; min-height: 44px; padding: 0 var(--s3); font-family: var(--font-num); font-size: var(--fs-name); font-weight: 700;
   background: var(--plate-2); border: 1.5px solid var(--hair-2); border-radius: var(--r-plate);
 }
+.ycalc-scan {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  color: var(--info); background: color-mix(in srgb, var(--info) 12%, var(--plate-2));
+  border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent);
+}
+.ycalc-scan:hover { background: color-mix(in srgb, var(--info) 20%, var(--plate-2)); }
+.ycalc-scan .ic { width: 20px; height: 20px; }
 .ycalc-clr { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); border-radius: var(--r-round); }
 .ycalc-chips, .ycalc-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ycalc-chips .chip, .ycalc-opts .chip { min-height: 40px; padding: 0 var(--s3); font-size: var(--fs-meta); }
@@ -152,6 +189,44 @@
 .ycalc-res b { font-size: var(--fs-time); font-weight: 700; }
 .ycalc-res span { font-size: var(--fs-sub); color: var(--paper-ink-2); }
 .ycalc-save { margin-top: 2px; font-size: var(--fs-meta); font-weight: 700; color: var(--ok); }
+
+/* 롤링 숫자(number-flow) 정렬 보정 */
+number-flow.rnum {
+  display: inline-block;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  --number-flow-char-height: 1.05em;
+}
+
+/* 소비 분석 차트 (Chart.js) */
+.mchart {
+  margin-top: var(--s3); padding: var(--s3) var(--s3) var(--s2);
+  background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1.5px var(--hair-2);
+}
+.mchart-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.mchart-head h2 {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-sub); font-weight: 700; color: var(--ink);
+}
+.mchart-head h2 .ic { width: 18px; height: 18px; color: var(--info); }
+.mchart-tabs {
+  display: inline-flex; padding: 2px; background: var(--plate-2);
+  border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair);
+}
+.mchart-tabs button {
+  min-height: 36px; padding: 0 var(--s3); font-size: var(--fs-meta); font-weight: 700;
+  color: var(--ink-2); border-radius: 4px;
+}
+.mchart-tabs button[aria-pressed="true"] { color: var(--plate); background: var(--ink); }
+.mchart-box { position: relative; height: 224px; width: 100%; }
+@media (pointer: coarse), (max-width: 639px) {
+  .mchart-tabs button { min-height: 44px; }
+}
 
 .records .block { margin-top: var(--s5); }
 .records .block-h { padding-left: 0; }

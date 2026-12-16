@@ -55,6 +55,10 @@ export const settingsOpen = signal(false);
 export const dockOpen = signal(false);
 /** JAPAN 2026 Wrapped 여행 결산 스토리 열림 여부 */
 export const wrappedOpen = signal(false);
+/** 포켓 나침반 HUD 타겟: null(닫힘) | 'auto'(다음 장소) | "날짜#순서" */
+export const compassOpen = signal(null);
+/** 가격표 OCR 스캐너 시트: null(닫힘) | { onPick?: fn, targetKey?: string } */
+export const ocrOpen = signal(null);
 
 const MINI_BOARD_KEY = 'trip2-mini-board';
 /** 여행 중 다른 탭 하단 미니 전광판을 숨길지 ('0' = 숨김, 기본 표시) */

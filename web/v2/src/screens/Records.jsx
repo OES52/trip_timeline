@@ -1,6 +1,6 @@
 // 기록: 여권(장소마다 에키 스탬프·PNG 저장)과 돈(여행 전체 지출·카테고리 바·즉석 환율 계산기·하루 영수증)
 //  머리줄 = 여권 / 돈 전환. 여권 칸을 누르면 도장 찍기(빈칸) 또는 도장 시트, 돈은 날짜를 누르면 그날 영수증
-import { useState, useRef } from 'preact/hooks';
+import { useState, useRef, useEffect } from 'preact/hooks';
 import { view, tn, user, go, placeOpen, openDialog, askConfirm, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS, wrappedOpen } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { toggleVisit, clearStamps, canRecord } from '../data/records.js';
@@ -13,10 +13,13 @@ import { Sheet } from '../ui/Sheet.jsx';
 import { Stamp } from '../ui/Stamp.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { YenCalc } from '../ui/YenCalc.jsx';
+import { SpendCharts } from '../ui/SpendCharts.jsx';
+import { RollingNum } from '../ui/RollingNum.jsx';
 import { saveReceiptImage, SHOP, SHOP_EN } from '../ui/receiptImage.js';
 import { savePassportImage } from '../ui/passportImage.js';
 import { Hm } from '../ui/Hm.jsx';
 import { withViewTransition, haptic } from '../lib/fx.js';
+import { tilt, sensorNeedsPrompt, enableSensors, acquireSensors } from '../lib/sensors.js';
 
 const VIEW_KEY = 'trip2-records-view';
 const when = p => p.date.slice(5).replace('-', '.');
@@ -58,6 +61,8 @@ function Cover({ v, ps }) {
   const pct = ps.slots.length ? Math.round((ps.got / ps.slots.length) * 100) : 0;
   const [m1, m2] = passportMrz(u ? u.id : '', v.dates, ps.got, ps.slots.length);
   const [busy, setBusy] = useState(false);
+  const g = tilt.value;
+  const foilStyle = g.active ? { '--sx': g.sx + '%', '--sy': g.sy + '%', '--ga': g.angle + 'deg' } : undefined;
   const saveCard = async () => {
     haptic('tap');
     setBusy(true);
@@ -66,7 +71,7 @@ function Cover({ v, ps }) {
     setBusy(false);
   };
   return (
-    <section class="pcover" aria-label="여권 표지">
+    <section class={'pcover' + (g.active ? ' has-gyro' : '')} style={foilStyle} aria-label="여권 표지">
       <GuillocheArt />
       <div class="pcover-top">
         <p class="pcover-t">TRAVEL PASSPORT · 여행 여권</p>
@@ -114,10 +119,27 @@ function Slot({ s, city, onOpen }) {
 function StampSheet({ v, s, onClose }) {
   const can = canRecord();
   const cardRef = useRef(null);
+  const draggingRef = useRef(false);
   const city = s.city || dayCity(v, s.date).name;
+  const g = tilt.value;
+  const needPerm = sensorNeedsPrompt();
+
+  useEffect(() => acquireSensors(), []);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || draggingRef.current || !g.active) return;
+    el.style.setProperty('--rx', g.rx + 'deg');
+    el.style.setProperty('--ry', g.ry + 'deg');
+    el.style.setProperty('--sx', g.sx + '%');
+    el.style.setProperty('--sy', g.sy + '%');
+    el.style.setProperty('--ga', g.angle + 'deg');
+  }, [g.rx, g.ry, g.sx, g.sy, g.angle, g.active]);
+
   const onMove = e => {
     const el = cardRef.current;
     if (!el) return;
+    draggingRef.current = true;
     const r = el.getBoundingClientRect();
     const px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
@@ -125,23 +147,36 @@ function StampSheet({ v, s, onClose }) {
     el.style.setProperty('--ry', ((px - 0.5) * 16).toFixed(1) + 'deg');
     el.style.setProperty('--sx', Math.round(px * 100) + '%');
     el.style.setProperty('--sy', Math.round(py * 100) + '%');
+    el.style.setProperty('--ga', Math.round(125 + (px - 0.5) * 110 - (py - 0.5) * 70) + 'deg');
   };
   const onReset = () => {
+    draggingRef.current = false;
     const el = cardRef.current;
-    if (!el) return;
+    if (!el || tilt.value.active) return;
     el.style.setProperty('--rx', '0deg');
     el.style.setProperty('--ry', '0deg');
     el.style.setProperty('--sx', '50%');
     el.style.setProperty('--sy', '50%');
+    el.style.setProperty('--ga', '125deg');
   };
   return (
     <Sheet title={s.name} onClose={onClose}>
       <div class="ssheet">
-        <div class={'ssheet-st' + (s.rare ? ' is-foil' : '')} ref={cardRef}
+        <div class={'ssheet-st' + (s.rare ? ' is-foil' : '') + (g.active ? ' has-gyro' : '')} ref={cardRef}
           onPointerMove={onMove} onPointerLeave={onReset} onPointerCancel={onReset}>
           <Stamp name={s.name} type={s.type} sub={when(s.visits[0])} seed={s.key} rare={s.rare} city={city} />
         </div>
-        {s.rare && <p class="ssheet-rare">★ 금박 도장 · {s.rare}</p>}
+        {s.rare && (
+          <div class="ssheet-rare-row">
+            <p class="ssheet-rare">★ 금박 도장 · {s.rare}</p>
+            {needPerm && (
+              <button type="button" class="btn btn-plate btn-sm" onClick={async () => { haptic('tap'); const ok = await enableSensors(); showToast(ok ? '기울기 금박 반사 켬' : '센서 권한이 거부됨'); }}>
+                <Icon name="gyro" />기울기 반사 켜기
+              </button>
+            )}
+            {g.active && <span class="ssheet-gyro"><Icon name="gyro" />기울여 반짝임 보기</span>}
+          </div>
+        )}
         <ul class="ssheet-v">
           {s.visits.map(p => {
             const a = arrivedAt(v, p), d = departedAt(v, p);
@@ -162,6 +197,8 @@ function Passport({ v }) {
   const ps = passport(v);
   const [open, setOpen] = useState(null);
   const [savingDay, setSavingDay] = useState('');
+  const g = tilt.value;
+  useEffect(() => acquireSensors(), []);
   const s = open ? ps.slots.find(x => x.key === open && x.visits.length) : null;
   const saveDay = async date => {
     haptic('tap');
@@ -171,7 +208,7 @@ function Passport({ v }) {
     setSavingDay('');
   };
   return (
-    <div class="rec-in">
+    <div class="rec-in" style={g.active ? { '--sx': g.sx + '%', '--sy': g.sy + '%', '--ga': g.angle + 'deg' } : undefined}>
       <Cover v={v} ps={ps} />
       {canRecord()
         ? <p class="rec-note">빈칸을 누르면 그 자리에 도장이 찍힘</p>
@@ -268,7 +305,10 @@ function Money({ v }) {
     <div class="rec-in">
       <section class="msum" aria-label="여행 전체 돈">
         <p class="msum-h">여행 전체 · 1인</p>
-        <p class="msum-total"><b class="num">{YEN(total)}</b><span>합계{v.rate && total > 0 ? ' · ' + WON(Math.round(total * v.rate)) : ''}</span></p>
+        <p class="msum-total">
+          <b class="num"><RollingNum value={total} prefix="¥" /></b>
+          <span>합계{v.rate && total > 0 ? <> · <RollingNum value={Math.round(total * v.rate)} prefix="₩" /></> : ''}</span>
+        </p>
         <dl class="msum-l">
           <div><dt>쓴 돈 (기록 {m.n}건)</dt><dd class="num">{YEN(m.spent)}</dd></div>
           <div><dt>교통비</dt><dd class="num">{YEN(m.fare)}</dd></div>
@@ -292,6 +332,7 @@ function Money({ v }) {
         )}
       </section>
       <YenCalc rate={v.rate} />
+      <SpendCharts v={v} />
       <section class="block" aria-labelledby="mday-h">
         <h2 class="block-h" id="mday-h">날짜별</h2>
         <p class="rec-note">막대 = 합계, 눈금 = 예산. 누르면 그날 영수증</p>

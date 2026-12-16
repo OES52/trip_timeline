@@ -1,6 +1,6 @@
 // 오늘: 여행 단계에 따라 바뀌는 첫 화면
 //  전: 전광판 카운트다운 + 날짜별 여정 / 중: 지금·다음 + 길찾기 + 오늘 남은 일정 / 후: 여정 돌아보기
-import { view, tn, nowMs, go, user } from '../data/store.js';
+import { view, tn, nowMs, go, user, compassOpen } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow } from '../data/records.js';
 import { dayLabel, md, fmtDur, fmtMin } from '../lib/time.js';
 import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, MODE_KEY } from '../lib/trip.js';
@@ -87,7 +87,7 @@ function NextUp({ v, now, weather }) {
     <a class={'btn btn-exit' + (sm ? ' btn-sm' : '')} href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener"
       aria-label={pname(v, next) + ' 길찾기'}><Icon name="nav" />길찾기</a>
   );
-  const more = (showRec || (hasNext && !navPrimary) || seg || books.length > 0 || showable);
+  const more = (showRec || hasNext || seg || books.length > 0 || showable);
   return (
     <section class="nextup" aria-label="지금 할 일">
       {weather}
@@ -145,6 +145,11 @@ function NextUp({ v, now, weather }) {
             </button>
           )}
           {hasNext && !navPrimary && nav(true)}
+          {hasNext && (
+            <button type="button" class="btn btn-plate btn-sm" onClick={() => { compassOpen.value = vk(next); }}>
+              <Icon name="compass" />나침반
+            </button>
+          )}
           {seg && (
             <button type="button" class="btn btn-plate btn-sm" onClick={() => go('routes', seg.date, String(seg.fromOrder))}>
               <Icon name="train" />경로·환승 지도

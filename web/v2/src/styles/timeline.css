@@ -190,3 +190,68 @@
 .adj .btn-sm { padding: 0 var(--s1); font-size: var(--fs-meta); min-height: 44px; }
 .adj-busy { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--ink-2); }
 .adj-busy .ic { width: 16px; height: 16px; animation: blink 1.2s steps(2) infinite; }
+
+/* ── "+N분 밀리면?" 지연 시뮬레이터 ── */
+.sim-toggle {
+  display: flex; align-items: center; gap: var(--s2);
+  width: 100%; min-height: 44px; margin: 0 0 var(--s3); padding: 0 var(--s3);
+  font-size: var(--fs-sub); color: var(--ink);
+  background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1px var(--hair-2);
+}
+.sim-toggle:hover { background: var(--plate-2); }
+.sim-toggle > .ic:first-child { width: 18px; height: 18px; color: var(--info); }
+.sim-toggle > span { flex: 1; text-align: left; }
+.sim-caret { width: 16px; height: 16px; color: var(--ink-3); }
+
+.sim {
+  display: grid; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s3);
+  background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1.5px var(--hair-2);
+}
+.sim.is-safe { box-shadow: inset 4px 0 0 var(--ok), 0 0 0 1px color-mix(in srgb, var(--ok) 45%, var(--hair)); }
+.sim.is-risk { box-shadow: inset 4px 0 0 var(--late), 0 0 0 1px color-mix(in srgb, var(--late) 55%, var(--hair)); }
+.sim-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.sim-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-body); color: var(--ink); }
+.sim-title .ic { width: 18px; height: 18px; color: var(--info); }
+.sim.is-risk .sim-title .ic { color: var(--late); }
+.sim.is-safe .sim-title .ic { color: var(--ok); }
+.sim-acts { display: inline-flex; align-items: center; gap: 2px; }
+.sim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sim-chips .chip { min-height: 36px; padding: 0 10px; font-size: var(--fs-meta); }
+@media (pointer: coarse), (max-width: 639px) { .sim-chips .chip { min-height: 44px; } }
+.sim-slider { display: grid; gap: 2px; }
+.sim-slider input[type="range"] { width: 100%; height: 32px; accent-color: var(--info); }
+.sim.is-risk .sim-slider input[type="range"] { accent-color: var(--late); }
+.sim-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+.sim-res { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-plate); font-size: var(--fs-sub); }
+.sim-res.is-safe { color: var(--ok); background: var(--ok-bg); }
+.sim-res.is-risk { color: var(--late); background: var(--late-bg); }
+.sim-ok, .sim-warn-h { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.sim-ok .ic, .sim-warn-h .ic { flex: none; width: 16px; height: 16px; }
+.sim-risks { display: grid; gap: 6px; }
+.sim-risk {
+  display: grid; gap: 1px; width: 100%; min-height: 44px; padding: var(--s2) var(--s3); text-align: left;
+  color: var(--ink); background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 3px 0 0 var(--late);
+}
+.sim-risk.is-warn { box-shadow: inset 3px 0 0 var(--mode-car); }
+.sim-risk b { font-size: var(--fs-sub); }
+.sim-risk span { font-size: var(--fs-meta); color: var(--late); }
+.sim-risk.is-warn span { color: var(--ink-2); }
+
+/* 타임라인 안 지연 시뮬레이션 표시 */
+.stop.is-sim-risk { background: color-mix(in srgb, var(--late) 7%, var(--plate)); box-shadow: inset 4px 0 0 var(--late); }
+.stop-sim-t {
+  display: inline-block; margin-top: 2px; padding: 1px 5px;
+  font-size: 12px; font-weight: 700; color: var(--info);
+  background: color-mix(in srgb, var(--info) 12%, var(--plate-2)); border-radius: 4px;
+}
+.stop-sim-t.is-risk { color: #fff; background: var(--late); }
+.stop-sim-w {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 2px 7px;
+  font-size: var(--fs-meta); font-weight: 700; color: #fff; background: var(--late); border-radius: 4px;
+}
+.stop-sim-w .ic { flex: none; width: 14px; height: 14px; }
+.move-sim-a { font-weight: 700; color: var(--late); }
+.move-sim-a.is-tight { color: var(--mode-car); }
