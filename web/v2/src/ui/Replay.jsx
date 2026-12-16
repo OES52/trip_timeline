@@ -161,7 +161,7 @@ export function ReplayPanel({ map, ml, v, date, onClose }) {
         st.curPop = null;
         render(null, r.popBox);
         r.popMarker.remove();
-      }, 240);
+      }, 200);
     }, popHoldMs(ref.current.speed));
   }
 

@@ -1,6 +1,6 @@
 // 설정 시트 (머리줄 오른쪽 내 동그라미): 보는 사람, 출발 알림, 위치·도착 제안, 인터넷 없이 보기, 연결 상태
 import { useState, useEffect } from 'preact/hooks';
-import { sync, refresh, user, view, showToast } from '../data/store.js';
+import { sync, refresh, user, view, showToast, askConfirm } from '../data/store.js';
 import { failed, retryFailed, clearFailed } from '../data/records.js';
 import { vk, pname } from '../lib/trip.js';
 import { YEN } from '../lib/money.js';
@@ -42,7 +42,7 @@ function ThemeSet() {
   return (
     <section class="set" aria-labelledby="set-theme">
       <h3 id="set-theme" class="set-h">화면 테마</h3>
-      <p class="set-note">해 지면 어둡게: 그날 일정 위치의 일출·일몰에 맞춰 저절로 바뀜. 밝게·어둡게는 고정</p>
+      <p class="set-note">자동 전환은 그날 일정 위치의 일출·일몰 기준. 야외·야간은 고정</p>
       <div class="chips" role="group" aria-label="화면 테마">
         {THEME_MODES.map(m => (
           <button type="button" key={m.id} class="chip" aria-pressed={theme.value === m.id}
@@ -111,7 +111,7 @@ function FailedSet() {
       </ul>
       <div class="set-btns">
         <button type="button" class="btn btn-plate btn-sm" onClick={retryFailed}><Icon name="reload" />다시 보내기</button>
-        <button type="button" class="btn btn-quiet btn-sm btn-danger" onClick={clearFailed}>지우기</button>
+        <button type="button" class="btn btn-quiet btn-sm btn-danger" onClick={() => askConfirm({ title: '못 보낸 기록 ' + failed.value.length + '건 지우기', body: '서버가 받지 않은 기록을 이 폰에서 지움. 지운 직후에는 되돌리기 가능', ok: '기록 지우기', onOk: clearFailed })}>지우기</button>
       </div>
     </section>
   );
@@ -132,14 +132,14 @@ function PushSet() {
   };
   const why = st === 'none' ? '이 브라우저는 알림을 못 받음'
     : st === 'install' ? '아이폰은 공유 → 홈 화면에 추가 → 그 아이콘으로 열어야 알림 켤 수 있음 (iOS 16.4 이상)'
-    : st === 'denied' ? '알림 권한이 막혀 있음. 폰 설정에서 이 사이트(또는 앱) 알림을 허용한 뒤 다시 열기'
+    : st === 'denied' ? '권한이 막혀 있음. 폰에서 이 사이트(또는 앱)의 알림을 허용한 뒤 다시 열기'
     : st === 'nokey' ? '서버에 알림 설정이 없어서 못 켬' : '';
   const other = info && u && info.user !== u.id;
   const changed = info && (info.lead !== lead || other);
   return (
     <section class="set" aria-labelledby="set-push">
       <h3 id="set-push" class="set-h">출발 알림 {st === 'on' && <em class="tag tag-ok">켜짐</em>}</h3>
-      <p class="set-note">다음 장소로 출발할 시각 몇 분 전에 알림. 앱을 닫아도 옴. 도착 기록으로 늦어진 만큼 알림도 밀림</p>
+      <p class="set-note">다음 장소로 떠날 시각 몇 분 전에 옴. 앱을 닫아도 오고, 도착 기록으로 늦어진 만큼 뒤로 밀림</p>
       {why ? <p class="set-warn">{why}</p> : (
         <>
           <div class="chips" role="group" aria-label="출발 몇 분 전">
@@ -167,7 +167,7 @@ function GeoSet() {
       <h3 id="set-geo" class="set-h">위치 {g === 'on' && <em class="tag tag-ok">보는 중</em>}</h3>
       <p class="set-note">오늘 화면에 다음 장소까지 걸어서 몇 분인지 보여주고, 장소 근처에 1분 넘게 있으면 도착을 찍을지 물어봄. 앱이 열려 있을 때만 씀</p>
       {g === 'none' && <p class="set-warn">이 브라우저는 위치를 못 씀</p>}
-      {g === 'denied' && <p class="set-warn">위치 권한이 막혀 있음. 폰 설정에서 이 사이트(또는 앱) 위치를 허용한 뒤 다시 열기</p>}
+      {g === 'denied' && <p class="set-warn">권한이 막혀 있음. 폰에서 이 사이트(또는 앱)의 위치를 허용한 뒤 다시 열기</p>}
       {g !== 'none' && g !== 'denied' && (
         <div class="set-btns">
           <label class="switch">
@@ -211,7 +211,7 @@ function OfflineSet() {
         </div>
       ) : (
         <>
-          <p class="set-note">일정 주변 지도와 장소 사진을 미리 받아 둠. 와이파이에서 받기</p>
+          <p class="set-note">일정 주변 지도와 장소 사진을 이 폰에 저장. 와이파이에서 권장</p>
           <div class="set-btns">
             <button type="button" class={'btn btn-sm ' + (all ? 'btn-plate' : 'btn-exit')} disabled={!('caches' in window)} onClick={start}>
               <Icon name="down" />{all ? '다시 확인하기' : '지도·사진 미리 받기'}

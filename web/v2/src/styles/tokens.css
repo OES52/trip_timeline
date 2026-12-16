@@ -91,8 +91,10 @@
   --wide: 1120px;
 
   /* ── 움직임 ── */
-  --ease: cubic-bezier(.2, .7, .2, 1);
-  --t-fast: 120ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);      /* 들어올 때 (ease-out) */
+  --ease-in: cubic-bezier(.4, 0, 1, 1);     /* 나갈 때 (ease-in) */
+  /* 움직임 시간은 100 / 150 / 200 / 300ms 네 가지만 */
+  --t-fast: 150ms;
   --t-base: 200ms;
 
   /* ── 쌓임 순서 ── */

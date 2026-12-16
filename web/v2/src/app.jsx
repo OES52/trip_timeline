@@ -1,4 +1,6 @@
-import { view, user, sync, route, tn, effect } from './data/store.js';
+import { view, user, userId, sync, route, tn, effect, ops } from './data/store.js';
+import { failed } from './data/records.js';
+import { myTodos, badgeCount } from './lib/extras.js';
 import { dayPoints } from './lib/trip.js';
 import { setSunPlace } from './lib/theme.js';
 import { TabBar, FirstWho, Booting, LoadError, Locked } from './ui/Shell.jsx';
@@ -20,6 +22,22 @@ effect(() => {
   const d = v.dates.includes(tn.value.date) ? tn.value.date : v.dates[0];
   const p = dayPoints(v, d).find(x => x.lat != null && x.lng != null);
   if (p) setSunPlace(p.lat, p.lng);
+});
+
+// 홈 화면 아이콘 배지 (설치한 앱에서만 보임): 안 보낸 기록 + 못 보낸 기록 + 오늘까지 할 일
+const canBadge = typeof navigator !== 'undefined' && 'setAppBadge' in navigator;
+let lastBadge = -1;
+effect(() => {
+  const v = view.value;
+  const n = badgeCount({
+    pending: ops.value.length,
+    failed: failed.value.length,
+    todos: v ? myTodos(v, userId.value || '') : [],
+    today: tn.value.date,
+  });
+  if (!canBadge || n === lastBadge) return;
+  lastBadge = n;
+  (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { /* 지원 안 하거나 권한 없음 */ });
 });
 
 const SCREENS = { today: Today, plan: Plan, routes: Routes, places: Places, records: Records };

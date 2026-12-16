@@ -36,7 +36,7 @@ export function NextTrains({ date, order, useGps }) {
       <div class="nt">
         <button type="button" class="btn btn-plate btn-sm" disabled={st.busy} onClick={() => load(false)}>
           <Icon name={st.busy ? 'hourglass' : 'train'} />
-          {st.busy ? '다음 차량 찾는 중…' : '다음 차량 보기'}
+          {st.busy ? '차량 시각 찾는 중…' : '차량 시각 보기'}
         </button>
       </div>
     );

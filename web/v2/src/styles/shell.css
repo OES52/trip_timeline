@@ -46,7 +46,7 @@
 }
 
 /* ── 시트 ── */
-.sheet-wrap { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: flex-end; justify-content: center; background: rgba(13, 18, 26, .5); animation: fade var(--t-base) var(--ease); transition: opacity 180ms var(--ease); }
+.sheet-wrap { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: flex-end; justify-content: center; background: rgba(13, 18, 26, .5); animation: fade var(--t-base) var(--ease); transition: opacity var(--t-base) var(--ease-in); }
 .sheet-wrap.is-closing { opacity: 0; pointer-events: none; }
 .sheet { display: flex; flex-direction: column; width: 100%; max-width: 520px; max-height: 88dvh; padding-bottom: var(--safe-b); background: var(--plate); border-radius: var(--r-sheet) var(--r-sheet) 0 0; animation: rise var(--t-base) var(--ease); transition: transform var(--t-base) var(--ease); }
 /* 머리 부분: 아래로 끌면 닫힘 (끄는 동안 화면이 같이 스크롤되지 않게) */
@@ -61,7 +61,7 @@
 @media (min-width: 640px) {
   .sheet-wrap { align-items: center; }
   .sheet { border-radius: var(--r-sheet); }
-  .sheet-wrap.is-closing .sheet { transform: translateY(16px) scale(.98) !important; opacity: 0; transition: transform 180ms var(--ease), opacity 180ms var(--ease) !important; }
+  .sheet-wrap.is-closing .sheet { transform: translateY(16px) scale(.98) !important; opacity: 0; transition: transform var(--t-base) var(--ease-in), opacity var(--t-base) var(--ease-in) !important; }
   .sheet-grab { display: none; }
 }
 
@@ -134,6 +134,10 @@
 .field-hint { margin-top: calc(var(--s2) * -1); font-size: var(--fs-sub); color: var(--ink-2); }
 .btn-danger { color: var(--late); }
 .btn-danger:hover { color: var(--late); background: var(--late-bg); }
+/* 지우기 확인의 실행 버튼: 위험 색으로 꽉 채움 */
+.btn-destroy { color: #fff; background: var(--late); }
+.btn-destroy:hover { filter: brightness(.95); }
+.confirm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .who-pin { display: grid; gap: var(--s3); }
 .who-pin-h { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-name); }
 

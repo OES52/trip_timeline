@@ -6,14 +6,18 @@ import { tokyoNow, tokyoClock, toMin, hhmm, dayLabel, splitSec, hmParts, fmtHM, 
 import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, vk, dayPoints, isVisited, segModeName, segRides, weatherTips } from '../lib/trip.js';
 import { weatherInfo } from './icons.js';
 import { Icon } from './Icon.jsx';
-import { playSound, haptic } from '../lib/fx.js';
+import { playSound, haptic, withMorph } from '../lib/fx.js';
 
-function jumpToStop(p) {
+/** 전광판 줄을 누르면 일정 탭의 그 장소 줄로: 누른 줄이 그 줄로 날아가듯 이어짐 */
+function jumpToStop(p, e) {
   if (!p) return;
   haptic('tap');
-  if (planView.value === 'map') setPlanView('half');
-  pick(vk(p), 'board');
-  go('plan', p.date);
+  const key = vk(p);
+  withMorph(e && e.currentTarget, () => document.querySelector('.stop[data-key="' + key + '"]'), () => {
+    if (planView.value === 'map') setPlanView('half');
+    pick(key, 'board');
+    go('plan', p.date);
+  });
 }
 
 const WIDE = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
@@ -109,7 +113,7 @@ function BoardDay({ v, date, title, fromOrder, max }) {
         const name = pname(v, p);
         return (
           <button type="button" class={'drow' + (done ? ' done' : '')} key={p.order}
-            onClick={() => jumpToStop(p)} aria-label={(tp.t ? tp.t + ' ' : '') + name + ', 일정 탭에서 보기'}>
+            onClick={e => jumpToStop(p, e)} aria-label={(tp.t ? tp.t + ' ' : '') + name + ', 일정 탭에서 보기'}>
             <span class="t">{tp.t}{tp.nd && <i class="nd">익일</i>}</span>
             <Dest text={name} stagger={first ? 160 + i * 80 : 0} />
             <span class="ty" style={{ color: done ? 'var(--led-dim)' : LED_TYPE[ty] || '#C9C9C9' }}>{done ? '済' : ty}</span>
@@ -202,7 +206,7 @@ export function Board() {
       <div class="b-main">
         {head}
         {cur && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(cur)} aria-label={'지금 ' + pname(v, cur) + ', ' + (left > 0 ? (ride ? '도착까지 ' : '출발까지 ') + fmtDur(left) : ride ? '도착' : '출발') + ', 일정 탭에서 보기'}>
+          <button type="button" class="brow glow" onClick={e => jumpToStop(cur, e)} aria-label={'지금 ' + pname(v, cur) + ', ' + (left > 0 ? (ride ? '도착까지 ' : '출발까지 ') + fmtDur(left) : ride ? '도착' : '출발') + ', 일정 탭에서 보기'}>
             <span class="kind now">今</span>
             <span class="t"><Flap text={'~' + cp.t} />{cp.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, cur)} />
@@ -211,7 +215,7 @@ export function Board() {
           </button>
         )}
         {next && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(next)} aria-label={'다음 ' + (np.t ? np.t + ' ' : '') + pname(v, next) + (nrem ? ', ' + nrem : '') + ', 일정 탭에서 보기'}>
+          <button type="button" class="brow glow" onClick={e => jumpToStop(next, e)} aria-label={'다음 ' + (np.t ? np.t + ' ' : '') + pname(v, next) + (nrem ? ', ' + nrem : '') + ', 일정 탭에서 보기'}>
             <span class="kind next">次</span>
             <span class="t"><Flap text={np.t} />{np.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, next)} />
@@ -226,7 +230,7 @@ export function Board() {
           </p>
         )}
         {after && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(after)} aria-label={'그다음 ' + (ap.t ? ap.t + ' ' : '') + pname(v, after) + ', 일정 탭에서 보기'}>
+          <button type="button" class="brow glow" onClick={e => jumpToStop(after, e)} aria-label={'그다음 ' + (ap.t ? ap.t + ' ' : '') + pname(v, after) + ', 일정 탭에서 보기'}>
             <span class="kind after">その次</span>
             <span class="t"><Flap text={ap.t} />{ap.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, after)} />

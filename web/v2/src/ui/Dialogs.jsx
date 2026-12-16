@@ -273,9 +273,23 @@ function ArriveSheet({ v, p }) {
 }
 
 /** 지금 열려 있는 입력 창 (앱 맨 바깥에 하나) */
+/** 되돌리기 어려운 동작 확인. 기본 초점은 취소, Esc·바깥 누르면 아무 일 없이 닫힘 */
+function ConfirmSheet({ d }) {
+  return (
+    <Sheet title={d.title} onClose={closeDialog}>
+      {d.body && <p class="sheet-lead">{d.body}</p>}
+      <div class="confirm-btns">
+        <button type="button" class="btn btn-plate" data-autofocus onClick={closeDialog}>취소</button>
+        <button type="button" class="btn btn-destroy" onClick={() => { closeDialog(); haptic('tap'); d.onOk(); }}>{d.ok}</button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function Dialogs() {
   const d = dialog.value, v = view.value;
   if (!d || !v) return null;
+  if (d.kind === 'confirm') return <ConfirmSheet d={d} />;
   if (d.kind === 'pin') {
     return (
       <Sheet title={d.id + ' PIN 입력'} onClose={closeDialog}>

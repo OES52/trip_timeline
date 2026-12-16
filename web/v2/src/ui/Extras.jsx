@@ -330,7 +330,7 @@ export function EmergencySet() {
           <li key={i}>{x.tel ? <a href={'tel:' + x.tel}><Icon name="phone" />{x.text}</a> : <span>{x.text}</span>}</li>
         ))}
       </ul>
-      {extra.length === 0 && <p class="set-note">여행자 보험 번호 등은 시트 "설정"의 비상 연락처 칸에 넣으면 여기 나옴</p>}
+      {extra.length === 0 && <p class="set-note">여행자 보험 번호 등은 구글 시트의 비상 연락처 칸에 넣으면 여기 나옴</p>}
       {homes.length > 0 && (
         <div class="set-btns">
           {homes.map(pl => <ShowButton key={pl.key} pl={pl} label={placeName(pl) + ' 주소 보여주기'} onPick={() => { settingsOpen.value = false; }} />)}

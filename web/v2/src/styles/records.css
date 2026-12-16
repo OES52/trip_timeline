@@ -33,8 +33,7 @@
 .slot:not(.is-on) > button, .slot-in { border: 1.5px dashed var(--pass-line); }
 .slot:not(.is-on) > button:hover { background: rgba(42, 38, 32, .05); }
 .slot-n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-inline: 2px; font-size: var(--fs-meta); font-weight: 700; line-height: 1.3; color: var(--pass-ink-2); word-break: keep-all; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
-.slot-n.is-long { font-size: 11px; line-height: 1.22; -webkit-line-clamp: 3; }
-.slot-h { font-size: 11px; color: var(--pass-ink-2); opacity: .8; }
+.slot-n.is-long { font-size: 12px; line-height: 1.22; -webkit-line-clamp: 3; }
 .slot.is-on > button { padding: 8%; border-radius: var(--r-plate); }
 .stamp { display: block; width: 100%; height: 100%; overflow: visible; }
 .slot.is-rare > button { background: radial-gradient(closest-side, rgba(227, 181, 74, .22), transparent); }
@@ -46,6 +45,7 @@
 .ssheet-v b { color: var(--ink); }
 
 /* 도장 찍는 장면 */
+/* 도장 찍는 장면은 장식이 아닌 축하 연출이라 움직임 시간 토큰(100~300ms)의 예외: 들어옴 .42s(살짝 튐), 전체 1.3s 뒤 사라짐. 움직임 줄이기면 base.css가 즉시로 바꿈 */
 .stampfx { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); pointer-events: auto; background: rgba(13, 18, 26, .18); animation: stampfx-out 1.3s var(--ease) forwards; }
 .stampfx-in { width: min(56vw, 240px); aspect-ratio: 1; padding: var(--s3); background: var(--pass); border-radius: 50%; box-shadow: 0 12px 40px rgba(13, 18, 26, .3); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
 .stampfx-ban { padding: var(--s2) var(--s4); font-size: var(--fs-body); font-weight: 700; color: var(--pass-cover); background: var(--pass-gold); border-radius: var(--r-round); box-shadow: 0 6px 20px rgba(13, 18, 26, .25); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -102,7 +102,7 @@
 .rc-n i { font-style: normal; color: var(--paper-ink-2); }
 .rc-t { font-family: var(--font-led); font-size: var(--fs-meta); }
 .rc-thanks { margin-top: var(--s3); text-align: center; font-size: var(--fs-meta); color: var(--paper-ink-2); padding-bottom: var(--s2); }
-.rc-t .nd { display: block; margin: 0; padding: 0; font-size: 10px; line-height: 1.1; color: inherit; box-shadow: none; }
+.rc-t .nd { display: block; margin: 0; padding: 0; font-size: 12px; line-height: 1.1; color: inherit; box-shadow: none; }
 .rc-foot { position: sticky; bottom: calc(var(--s4) * -1); z-index: 1; margin: 0 calc(var(--s4) * -1) calc(var(--s4) * -1); padding: var(--s3) var(--s4) var(--s4); background: var(--plate); border-top: 1px solid var(--hair); }
 
 /* 최근 기록 되돌리기 (토스트를 놓쳤을 때) */

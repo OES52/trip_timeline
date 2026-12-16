@@ -14,7 +14,7 @@
     position: absolute; inset: 0; z-index: 3;
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     box-shadow: 0 -6px 24px rgba(13, 18, 26, .18), 0 0 0 1px var(--hair);
-    transition: transform 240ms var(--ease);
+    transition: transform var(--t-base) var(--ease);
     will-change: transform;
   }
   .plan.is-list .plan-sheet, .routes.is-list .plan-sheet { border-radius: 0; box-shadow: none; }
@@ -43,8 +43,8 @@
 @media (prefers-reduced-motion: reduce) { .plan-sheet { transition: none; } }
 
 /* 좌우 스와이프 날짜 전환 모션 */
-.plan-in.is-swipe-next { animation: swipe-next 180ms var(--ease); }
-.plan-in.is-swipe-prev { animation: swipe-prev 180ms var(--ease); }
+.plan-in.is-swipe-next { animation: swipe-next var(--t-base) var(--ease); }
+.plan-in.is-swipe-prev { animation: swipe-prev var(--t-base) var(--ease); }
 @keyframes swipe-next { from { transform: translateX(28px); opacity: .55; } }
 @keyframes swipe-prev { from { transform: translateX(-28px); opacity: .55; } }
 
@@ -68,7 +68,7 @@
 /* MapLibre 기본 CSS(.maplibregl-ctrl-group button { display: block })보다 앞서도록 같은 깊이로 지정 → 아이콘·글자 가운데 */
 .mapctl, .map .maplibregl-ctrl-group button.mapctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; color: #333; }
 .mapctl svg { width: 18px; height: 18px; }
-.mapctl-l { font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.mapctl-l { font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .map .maplibregl-ctrl-group button.mapctl[aria-pressed="true"] { color: var(--panel-ink); background: var(--panel); }
 @media (pointer: coarse) {
   .map .maplibregl-ctrl-group button { width: var(--tap); height: var(--tap); }
@@ -137,7 +137,7 @@
 .mapmenu-h span { font-weight: 400; color: var(--ink-2); }
 .mapmenu .switch { min-height: 44px; }
 .mapmenu .switch span { display: inline-flex; align-items: center; gap: var(--s2); }
-.mapmenu-ic { display: grid; place-items: center; width: 22px; height: 22px; font-size: 11px; font-style: normal; font-weight: 700; color: #fff; border-radius: 5px; }
+.mapmenu-ic { display: grid; place-items: center; width: 22px; height: 22px; font-size: 12px; font-style: normal; font-weight: 700; color: #fff; border-radius: 5px; }
 .mapmenu .btn { justify-self: end; }
 
 /* ── 리플레이 ── */
@@ -156,7 +156,7 @@
   color: var(--pass-ink); background: var(--pass); border-radius: var(--r-plate);
   box-shadow: inset 0 0 0 1px var(--pass-line), 0 8px 20px rgba(13, 18, 26, .28);
   animation: rp-pop 200ms var(--ease);
-  transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+  transition: opacity var(--t-base) var(--ease-in), transform var(--t-base) var(--ease-in);
 }
 .rp-pop.is-gold { box-shadow: inset 0 0 0 1.5px var(--pass-gold), 0 8px 22px rgba(13, 18, 26, .32); }
 .rp-pop.is-out { opacity: 0; transform: translateY(-6px) scale(.94); }
@@ -173,7 +173,7 @@
 .rp-pop-badge .ic { width: 14px; height: 14px; }
 .rp-pop-t { display: grid; gap: 1px; min-width: 0; }
 .rp-pop-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.25; }
-.rp-pop-t span { font-size: 11px; color: var(--pass-ink-2); white-space: nowrap; }
+.rp-pop-t span { font-size: 12px; color: var(--pass-ink-2); white-space: nowrap; }
 .rp-pop.is-gold .rp-pop-t span { font-weight: 700; color: var(--gold-ink); }
 @keyframes rp-pop { from { opacity: 0; transform: translateY(8px) scale(.86); } }
 

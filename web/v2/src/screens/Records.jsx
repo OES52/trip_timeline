@@ -1,7 +1,7 @@
 // 기록: 여권(장소마다 도장)과 돈(여행 전체 지출·하루 영수증)
 //  머리줄 = 여권 / 돈 전환. 여권 칸을 누르면 도장 찍기(빈칸) 또는 도장 시트, 돈은 날짜를 누르면 그날 영수증
 import { useState } from 'preact/hooks';
-import { view, tn, user, go, placeOpen, openDialog, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS } from '../data/store.js';
+import { view, tn, user, go, placeOpen, openDialog, askConfirm, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { toggleVisit, clearStamps, canRecord } from '../data/records.js';
 import { passport, receipt, moneySummary } from '../lib/passport.js';
@@ -62,7 +62,7 @@ function Slot({ s, onOpen }) {
   return (
     <li class="slot">
       {can
-        ? <button type="button" onClick={() => toggleVisit(s.point)}><span class={'slot-n' + (isLong ? ' is-long' : '')}>{s.name}</span><span class="slot-h">눌러서 도장</span></button>
+        ? <button type="button" onClick={() => toggleVisit(s.point)} aria-label={s.name + ', 도장 찍기'}><span class={'slot-n' + (isLong ? ' is-long' : '')}>{s.name}</span></button>
         : <span class="slot-in"><span class={'slot-n' + (isLong ? ' is-long' : '')}>{s.name}</span></span>}
     </li>
   );
@@ -84,7 +84,7 @@ function StampSheet({ v, s, onClose }) {
         <div class="stop-btns">
           {s.place && <button type="button" class="btn btn-plate btn-sm" onClick={() => { onClose(); placeOpen.value = s.place.key; go('places'); }}><Icon name="pin" />장소 보기</button>}
           <button type="button" class="btn btn-plate btn-sm" onClick={() => { onClose(); go('plan', s.visits[0].date); }}><Icon name="path" />그날 일정</button>
-          {can && <button type="button" class="btn btn-quiet btn-sm" onClick={() => { onClose(); clearStamps(s.points, s.name); }}>도장 지우기</button>}
+          {can && <button type="button" class="btn btn-quiet btn-sm" onClick={() => { onClose(); askConfirm({ title: '도장 지우기: ' + s.name, body: s.name + '에 찍은 도장을 지움. 방문 시각 기록은 그대로 남음', ok: '도장 지우기', onOk: () => clearStamps(s.points, s.name) }); }}>도장 지우기</button>}
         </div>
       </div>
     </Sheet>
@@ -98,7 +98,9 @@ function Passport({ v }) {
   return (
     <div class="rec-in">
       <Cover v={v} ps={ps} />
-      {!canRecord() && <p class="rec-note">보기 전용 사용자라 도장을 찍을 수 없음. 도장은 사용자를 바꿔서 찍기</p>}
+      {canRecord()
+        ? <p class="rec-note">빈칸을 누르면 그 자리에 도장이 찍힘</p>
+        : <p class="rec-note">보기 전용 사용자라 도장을 찍을 수 없음. 도장은 사용자를 바꿔서 찍기</p>}
       {ps.days.map(d => {
         const c = dayCity(v, d.date);
         const got = d.slots.filter(x => x.visits.length).length;
@@ -180,7 +182,7 @@ function Money({ v }) {
     <div class="rec-in">
       <section class="msum" aria-label="여행 전체 돈">
         <p class="msum-h">여행 전체 · 1인</p>
-        <p class="msum-total"><b class="num">{YEN(total)}</b><span>쓴 돈 + 교통비</span></p>
+        <p class="msum-total"><b class="num">{YEN(total)}</b><span>합계</span></p>
         <dl class="msum-l">
           <div><dt>쓴 돈 (기록 {m.n}건)</dt><dd class="num">{YEN(m.spent)}</dd></div>
           <div><dt>교통비</dt><dd class="num">{YEN(m.fare)}</dd></div>
@@ -189,7 +191,7 @@ function Money({ v }) {
       </section>
       <section class="block" aria-labelledby="mday-h">
         <h2 class="block-h" id="mday-h">날짜별</h2>
-        <p class="rec-note">막대 = 쓴 돈 + 교통비, 눈금 = 예산. 누르면 그날 영수증</p>
+        <p class="rec-note">막대 = 합계, 눈금 = 예산. 누르면 그날 영수증</p>
         <ol class="mdays">
           {m.days.map((d, i) => {
             const c = dayCity(v, d.date);
