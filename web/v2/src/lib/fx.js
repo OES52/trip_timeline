@@ -186,8 +186,12 @@ export function playSound(kind) {
   } catch (e) { /* 오디오 정책 차단 등은 조용히 무시 */ }
 }
 
-/** 브라우저 View Transitions API 래퍼 (지원 안 하거나 모션 줄이기면 즉시 실행) */
-export function withViewTransition(fn) {
+/**
+ * 브라우저 View Transitions API 래퍼 (지원 안 하거나 모션 줄이기면 즉시 실행)
+ * @param fn 상태 변경 콜백
+ * @param opts { kind?: 'ripple'|'tab-next'|'tab-prev', event?: Event, x?: number, y?: number }
+ */
+export function withViewTransition(fn, opts) {
   if (
     typeof document === 'undefined' ||
     typeof document.startViewTransition !== 'function' ||
@@ -196,10 +200,35 @@ export function withViewTransition(fn) {
     fn();
     return;
   }
+  const root = document.documentElement;
+  const kind = opts && opts.kind ? String(opts.kind) : '';
+  if (kind === 'ripple') {
+    let x = typeof opts.x === 'number' ? opts.x : window.innerWidth / 2;
+    let y = typeof opts.y === 'number' ? opts.y : window.innerHeight / 2;
+    const ev = opts.event;
+    if (ev && typeof ev.clientX === 'number' && (ev.clientX || ev.clientY)) {
+      x = ev.clientX;
+      y = ev.clientY;
+    } else if (ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect) {
+      const r = ev.currentTarget.getBoundingClientRect();
+      x = r.left + r.width / 2;
+      y = r.top + r.height / 2;
+    }
+    const maxR = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+    root.style.setProperty('--vt-x', Math.round(x) + 'px');
+    root.style.setProperty('--vt-y', Math.round(y) + 'px');
+    root.style.setProperty('--vt-r', maxR + 'px');
+  }
+  if (kind) root.dataset.vt = kind;
+  const clean = () => {
+    if (kind && root.dataset.vt === kind) delete root.dataset.vt;
+  };
   try {
     const vt = document.startViewTransition(() => { fn(); });
-    if (vt && vt.finished) vt.finished.catch(() => {});
+    if (vt && vt.finished) vt.finished.then(clean, clean);
+    else clean();
   } catch (e) {
+    clean();
     fn();
   }
 }

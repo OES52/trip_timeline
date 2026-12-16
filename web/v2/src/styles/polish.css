@@ -59,6 +59,10 @@
   --canvas: color-mix(in srgb, var(--city-accent) 9%, #0D121A);
   --plate-2: color-mix(in srgb, var(--city-accent) 8%, #202A38);
 }
+:root[data-theme="oled"][data-city-sync="on"] {
+  --canvas: #000000;
+  --plate-2: color-mix(in srgb, var(--city-accent) 7%, #141923);
+}
 
 :root[data-city-sync="on"] .top::after {
   content: "";
@@ -227,4 +231,227 @@
 @media (prefers-reduced-motion: reduce) {
   .img-skel, .tab[aria-current="page"] .ic { animation: none; }
   .img-fade { opacity: 1; filter: none; transform: none; transition: none; }
+}
+
+/* ── D1: 아코디언·시트 실크 개폐 (interpolate-size + @starting-style) ── */
+:root { interpolate-size: allow-keywords; }
+
+details::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+  transition: block-size 240ms var(--ease), opacity 200ms var(--ease), content-visibility 240ms allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+.stop-more, .move-more, .ycalc-body, .sim, .mapmenu {
+  transition: opacity 220ms var(--ease), transform 240ms var(--ease);
+}
+@starting-style {
+  .stop-more, .move-more, .ycalc-body, .sim, .mapmenu {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ── D2: 테마 전환 원형 파동 리플 + 탭 방향 슬라이드 (View Transitions) ── */
+html[data-vt="ripple"]::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+html[data-vt="ripple"]::view-transition-new(root) {
+  animation: vt-ripple 440ms cubic-bezier(.22, 1, .36, 1) both;
+  z-index: 2;
+}
+@keyframes vt-ripple {
+  from { clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%)); }
+}
+
+html[data-vt^="tab-"] .tabs { view-transition-name: trip-tabs; }
+html[data-vt^="tab-"] .top { view-transition-name: trip-top; }
+html[data-vt^="tab-"]::view-transition-old(trip-tabs),
+html[data-vt^="tab-"]::view-transition-new(trip-tabs),
+html[data-vt^="tab-"]::view-transition-old(trip-top),
+html[data-vt^="tab-"]::view-transition-new(trip-top) {
+  animation: none;
+}
+html[data-vt="tab-next"]::view-transition-old(root) { animation: vt-out-l 200ms var(--ease) both; }
+html[data-vt="tab-next"]::view-transition-new(root) { animation: vt-in-r 220ms var(--ease) both; }
+html[data-vt="tab-prev"]::view-transition-old(root) { animation: vt-out-r 200ms var(--ease) both; }
+html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l 220ms var(--ease) both; }
+@keyframes vt-out-l { to { opacity: 0; transform: translateX(-18px); } }
+@keyframes vt-in-r { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-out-r { to { opacity: 0; transform: translateX(18px); } }
+@keyframes vt-in-l { from { opacity: 0; transform: translateX(-24px); } }
+
+/* ── D3: 회전 광택 보더 (진행 중·다음 행동·여권 표지·결산 타일 전용) ── */
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes glow-spin { to { --glow-angle: 360deg; } }
+
+.nextup, .pcover, .dock-tile.is-wrap, .stop.is-now { position: relative; }
+.nextup::before, .pcover::before, .dock-tile.is-wrap::before, .stop.is-now::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(
+    from var(--glow-angle),
+    transparent 0deg,
+    transparent 210deg,
+    var(--glow-c1, var(--exit)) 268deg,
+    var(--glow-c2, var(--city-accent, var(--info))) 318deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  animation: glow-spin 7.5s linear infinite;
+  opacity: .82;
+}
+.pcover::before, .dock-tile.is-wrap::before {
+  --glow-c1: #F7E49E;
+  --glow-c2: #E3B54A;
+  animation-duration: 9s;
+}
+.stop.is-now::before {
+  --glow-c1: var(--exit);
+  --glow-c2: var(--ok);
+  animation-duration: 6s;
+}
+.nextup::before {
+  --glow-c1: var(--city-accent, var(--info));
+  --glow-c2: var(--exit);
+}
+
+/* ── D5: Liquid Glass 플로팅 탭바 (모바일 유리 알약 독 + 데스크톱 캡슐 레일) ── */
+@media (max-width: 1023px) {
+  .app, .app:has(.minib) { grid-template-rows: minmax(0, 1fr); }
+
+  .tabs {
+    position: fixed;
+    z-index: 25;
+    left: var(--s3);
+    right: var(--s3);
+    bottom: calc(var(--safe-b) + 10px);
+    max-width: 440px;
+    margin-inline: auto;
+    padding: 5px 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--panel) 76%, transparent);
+    backdrop-filter: blur(22px) saturate(195%);
+    -webkit-backdrop-filter: blur(22px) saturate(195%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .36),
+      inset 0 -1px 0 rgba(255, 255, 255, .08),
+      0 14px 36px -8px rgba(8, 12, 20, .50),
+      0 0 0 1px rgba(255, 255, 255, .16);
+  }
+  .tabs::before {
+    content: "";
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 0;
+    height: 46%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent);
+    pointer-events: none;
+  }
+  .tab {
+    min-height: 52px;
+    border-radius: 999px;
+    z-index: 1;
+  }
+  .tab[aria-current="page"] {
+    background: rgba(255, 255, 255, .15);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+  }
+  .tab[aria-current="page"]::before {
+    top: auto;
+    bottom: 4px;
+    width: 18px;
+    height: 3px;
+    margin-left: -9px;
+    border-radius: 999px;
+  }
+
+  /* 플로팅 유리 알약 독 뒤로 자연스럽게 스크롤되도록 하단 여백 확보 */
+  .today-in, .places-in, .rec-in {
+    padding-bottom: calc(var(--s6) + 84px + var(--safe-b));
+  }
+  .app[data-tab="plan"] .plan-split,
+  .app[data-tab="routes"] .plan-split {
+    margin-bottom: calc(74px + var(--safe-b));
+  }
+
+  /* 여행 중 미니 전광판도 유리 알약 독 바로 위에 매칭 플로팅 */
+  .minib {
+    position: fixed;
+    z-index: 24;
+    left: var(--s3);
+    right: var(--s3);
+    bottom: calc(var(--safe-b) + 78px);
+    max-width: 440px;
+    margin-inline: auto;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow: 0 10px 26px -8px rgba(8, 12, 20, .48);
+  }
+  .app:has(.minib) .today-in,
+  .app:has(.minib) .places-in,
+  .app:has(.minib) .rec-in {
+    padding-bottom: calc(var(--s6) + 132px + var(--safe-b));
+  }
+  .app:has(.minib)[data-tab="plan"] .plan-split,
+  .app:has(.minib)[data-tab="routes"] .plan-split {
+    margin-bottom: calc(126px + var(--safe-b));
+  }
+  .toast-wrap, .ask-wrap { bottom: calc(var(--safe-b) + 82px); }
+  .ask-wrap + .toast-wrap { bottom: calc(var(--safe-b) + 162px); }
+  .app:has(.minib) .toast-wrap, .app:has(.minib) .ask-wrap { bottom: calc(var(--safe-b) + 132px); }
+  .app:has(.minib) .ask-wrap + .toast-wrap { bottom: calc(var(--safe-b) + 212px); }
+}
+
+@media (min-width: 1024px) {
+  .tab { margin: 2px 8px; border-radius: 16px; }
+  .tab[aria-current="page"] {
+    background: rgba(255, 255, 255, .12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
+  }
+}
+
+/* ── D7: 컨테이너 쿼리 자가 반응형 카드 (박스 폭 기준 레이아웃 최적화) ── */
+.ticket, .msum, .pcover, .ppage, .nextup, .sheet-body {
+  container-type: inline-size;
+}
+@container (max-width: 340px) {
+  .ticket-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pcover-who { flex-direction: column; gap: 2px; }
+  .dock-tile { min-height: 84px; padding: var(--s2) var(--s3); }
+}
+@container (min-width: 460px) {
+  .msum-l { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s5); }
+  .dock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 620px) {
+  .ticket-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nextup::before, .pcover::before, .dock-tile.is-wrap::before, .stop.is-now::before { animation: none; }
 }

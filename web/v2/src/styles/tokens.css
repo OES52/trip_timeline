@@ -165,6 +165,62 @@
   color-scheme: dark;
 }
 
+/* ── D8: OLED 트루블랙 다크 모드 ── */
+:root[data-theme="oled"] {
+  --canvas: #000000;
+  --plate: #0B0E14;
+  --plate-2: #141923;
+  --ink: #F5F7FA;
+  --ink-2: #A9B4C6;
+  --ink-3: #6C788B;
+  --hair: rgba(255, 255, 255, .13);
+  --hair-2: rgba(255, 255, 255, .24);
+  --panel: #06080D;
+  --exit-press: #FFE04D;
+  --late: #FF7568;
+  --late-bg: #2E1311;
+  --ok: #4DE6A4;
+  --ok-bg: #0B2618;
+  --info: #8DBAFF;
+  --seal: #FF5B4D;
+  --mode-transit: #74A2FF;
+  --mode-walk: #4DE6A4;
+  --mode-car: #FFA257;
+  --paper: #1B1813;
+  --paper-ink: #F3EAD6;
+  --paper-ink-2: #B9AE98;
+  --paper-line: rgba(243, 234, 214, .24);
+  --gold-ink: #ECC258;
+  color-scheme: dark;
+}
+
+/* ── D8: Display-P3 광색역(최신 OLED·Retina 디스플레이)에서 철도 사인·도장·LED 채도 강화 ── */
+@media (color-gamut: p3) {
+  :root {
+    --exit: oklch(88% 0.20 96);
+    --seal: oklch(57% 0.22 25);
+    --ok: oklch(54% 0.16 156);
+    --info: oklch(55% 0.21 262);
+    --led: oklch(80% 0.20 72);
+    --led-g: oklch(88% 0.26 146);
+    --mode-transit: oklch(56% 0.22 263);
+    --mode-walk: oklch(59% 0.18 158);
+    --mode-car: oklch(67% 0.20 50);
+  }
+  :root[data-theme="dark"], :root[data-theme="oled"] {
+    --ok: oklch(79% 0.18 158);
+    --info: oklch(76% 0.15 256);
+    --seal: oklch(66% 0.22 25);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ok: oklch(79% 0.18 158);
+      --info: oklch(76% 0.15 256);
+      --seal: oklch(66% 0.22 25);
+    }
+  }
+}
+
 /* ── C8: 글자 크기 3단 프리셋 (기본 / 크게 / 왕크게) ── */
 :root[data-scale="lg"] {
   --fs-meta: 13px;
