@@ -119,34 +119,55 @@ export function chooseUser(id) {
   local.set(USER_KEY, id);
 }
 
-/* ── 지금 보는 곳 (탭·날짜). 주소 #탭/날짜 와 맞춤 → 새로고침·뒤로 가기에 그대로
+/* ── 지금 보는 곳 (탭·날짜·경로 구간). 주소 #탭/날짜[/구간] 와 맞춤 → 새로고침·뒤로 가기에 그대로
  *  주소에 없으면(홈 화면 아이콘으로 열 때 등) 마지막에 보던 탭·날짜로 ── */
-const TABS = ['today', 'plan', 'places', 'records'];
+const TABS = ['today', 'plan', 'routes', 'places', 'records'];
 const ROUTE_KEY = 'trip2-route';
 function parse(text) {
-  const [t, d] = String(text || '').replace(/^#\/?/, '').split('/');
-  return TABS.includes(t) ? { tab: t, day: /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : null } : null;
+  const [t, d, s] = String(text || '').replace(/^#\/?/, '').split('/');
+  if (!TABS.includes(t)) return null;
+  return {
+    tab: t,
+    day: /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : null,
+    seg: t === 'routes' && /^(\d+|over)$/.test(s || '') ? s : null,
+  };
 }
-const hashOf = r => '#' + r.tab + (r.day ? '/' + r.day : '');
-function parseHash() { return parse(location.hash) || { tab: 'today', day: null }; }
-const first = parse(location.hash) || parse(local.get(ROUTE_KEY)) || { tab: 'today', day: null };
+const hashOf = r => '#' + r.tab + (r.day ? '/' + r.day + (r.tab === 'routes' && r.seg ? '/' + r.seg : '') : '');
+function parseHash() { return parse(location.hash) || { tab: 'today', day: null, seg: null }; }
+const first = parse(location.hash) || parse(local.get(ROUTE_KEY)) || { tab: 'today', day: null, seg: null };
 if (!parse(location.hash) && first.tab !== 'today') history.replaceState(null, '', hashOf(first));
 export const route = signal(first);
 addEventListener('hashchange', () => { route.value = parseHash(); });
 effect(() => { local.set(ROUTE_KEY, hashOf(route.value)); });
-export function go(tab, day) {
-  const next = { tab, day: day === undefined ? route.value.day : day };
+export function go(tab, day, seg) {
+  const nextDay = day === undefined ? route.value.day : day;
+  const keepSeg = tab === 'routes' && seg === undefined && route.value.tab === 'routes' && nextDay === route.value.day;
+  const next = { tab, day: nextDay, seg: tab === 'routes' ? (keepSeg ? route.value.seg : (seg || null)) : null };
   const hash = hashOf(next);
-  // 같은 탭 안에서 날짜만 바꾸는 건 기록에 안 쌓음 (뒤로 가기가 날짜를 하나씩 되짚지 않게)
+  // 같은 탭 안에서 날짜·구간만 바꾸는 건 기록에 안 쌓음 (뒤로 가기가 하나씩 되짚지 않게)
   if (next.tab === route.value.tab) { history.replaceState(null, '', hash); route.value = next; }
   else location.hash = hash;
 }
 
-/* ── 일정 탭: 타임라인/지도 전환, 고른 장소 ── */
+/* ── 일정·경로 탭: 타임라인/지도 3단 배치('map'|'half'|'list'), 고른 장소 ── */
 const PLAN_VIEW_KEY = 'trip2-plan-view';
-/** 좁은 화면에서 일정을 어떻게 볼지: 'list'(타임라인) | 'map'. 넓은 화면은 둘을 나란히 보여줘서 안 씀 */
-export const planView = signal(local.get(PLAN_VIEW_KEY) === 'map' ? 'map' : 'list');
-export function setPlanView(v) { planView.value = v; local.set(PLAN_VIEW_KEY, v); }
+const ROUTES_VIEW_KEY = 'trip2-routes-view';
+const PLAN_MODES = ['map', 'half', 'list'];
+const savedPlanView = local.get(PLAN_VIEW_KEY);
+const savedRoutesView = local.get(ROUTES_VIEW_KEY);
+/** 좁은 화면에서 일정을 어떻게 볼지: 'map'(지도 크게) | 'half'(반반 40/60) | 'list'(목록 전체). 넓은 화면은 둘을 나란히 보여줘서 안 씀 */
+export const planView = signal(PLAN_MODES.includes(savedPlanView) ? savedPlanView : 'half');
+export function setPlanView(v) {
+  if (!PLAN_MODES.includes(v)) return;
+  planView.value = v;
+  local.set(PLAN_VIEW_KEY, v);
+}
+export const routesView = signal(PLAN_MODES.includes(savedRoutesView) ? savedRoutesView : 'half');
+export function setRoutesView(v) {
+  if (!PLAN_MODES.includes(v)) return;
+  routesView.value = v;
+  local.set(ROUTES_VIEW_KEY, v);
+}
 /**
  * 고른 장소 { key: "날짜#순서", from }. from = 어디서 골랐는지
  *  'map' 지도 핀·카드 → 타임라인이 그 줄로 감 / 'list' 타임라인 → 지도가 그 핀으로 감 / 'card' 지도 카드의 앞·다음 → 지도만 움직임

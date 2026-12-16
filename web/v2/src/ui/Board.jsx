@@ -6,6 +6,7 @@ import { tokyoNow, tokyoClock, toMin, hhmm, dayLabel, splitSec, hmParts, fmtHM, 
 import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, dayPoints, isVisited, segModeName, segRides } from '../lib/trip.js';
 import { weatherInfo } from './icons.js';
 import { Icon } from './Icon.jsx';
+import { playSound } from '../lib/fx.js';
 
 const WIDE = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
 
@@ -73,7 +74,10 @@ function BoardDay({ v, date, title, fromOrder, max }) {
   const visited = all.filter(p => isVisited(v, p)).length;
   const w = v.weather && v.weather[date];
   const [first] = useState(() => !arrived);
-  useEffect(() => { arrived = true; }, []);
+  useEffect(() => {
+    if (!arrived) playSound('flap');
+    arrived = true;
+  }, []);
   return (
     <div class="b-day">
       <div class="dhead">

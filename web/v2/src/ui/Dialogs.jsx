@@ -1,44 +1,125 @@
-// 입력 창: PIN, 실제 지출, 도착 시각. 지우는 것도 확인 없이 바로 하고 알림의 "되돌리기"로 복구
+// 입력 창: PIN(4칸 숫자), 실제 지출(3초 입력 + 원화 환산 + 더치페이), 도착 시각
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, dialog, closeDialog } from '../data/store.js';
 import { verifyPin, flush, saveSpend, saveArrival } from '../data/records.js';
 import { vk, pname, arrivedAt, departedAt, planPerYen } from '../lib/trip.js';
 import { parseAmount } from '../lib/ops.js';
-import { YEN } from '../lib/money.js';
+import { YEN, WON } from '../lib/money.js';
 import { fmtHM } from '../lib/time.js';
+import { haptic } from '../lib/fx.js';
 import { Sheet } from './Sheet.jsx';
+
+/** 4칸 숫자 입력 (PIN · 접속 코드 공용). 4자리 채우면 즉시 onComplete, 일반 코드 전환 가능 */
+export function PinSlots({ label, value, onChange, onComplete, disabled, invalid, errId, inputRef }) {
+  const localRef = useRef(null);
+  const ref = inputRef || localRef;
+  const [freeMode, setFreeMode] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [peek, setPeek] = useState(-1);
+  const peekTimer = useRef(0);
+
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
+
+  const focusInput = () => { if (ref.current && !disabled) ref.current.focus(); };
+
+  const handleDigitInput = e => {
+    const prev = value || '';
+    const next = String(e.currentTarget.value || '').replace(/\D/g, '').slice(0, 4);
+    clearTimeout(peekTimer.current);
+    if (next.length > prev.length) {
+      setPeek(next.length - 1);
+      peekTimer.current = setTimeout(() => setPeek(-1), 350);
+    } else {
+      setPeek(-1);
+    }
+    onChange(next);
+    if (next.length === 4 && prev.length < 4 && onComplete) {
+      haptic('tap');
+      onComplete(next);
+    }
+  };
+
+  if (freeMode) {
+    return (
+      <div class="pinslots-wrap">
+        <label class="field">
+          <span>{label}</span>
+          <input ref={ref} data-autofocus type="password" autocomplete="off" value={value} disabled={disabled}
+            aria-invalid={invalid ? 'true' : undefined} aria-describedby={errId}
+            onInput={e => onChange(e.currentTarget.value)} />
+        </label>
+        <button type="button" class="btn btn-quiet btn-sm pinslots-alt" onClick={() => { setFreeMode(false); onChange(''); setTimeout(focusInput, 0); }}>
+          4자리 숫자 칸으로 입력
+        </button>
+      </div>
+    );
+  }
+
+  const val = String(value || '');
+  const activeIdx = Math.min(3, val.length);
+
+  return (
+    <div class="pinslots-wrap">
+      <div class="field">
+        <span>{label}</span>
+        <div class={'pinslots' + (focused ? ' is-focus' : '') + (invalid ? ' is-err' : '')} onClick={focusInput}>
+          {[0, 1, 2, 3].map(i => {
+            const ch = val[i];
+            const isCur = focused && i === activeIdx;
+            return (
+              <span key={i} class={'pinslot' + (ch ? ' is-filled' : '') + (isCur ? ' is-cur' : '')} aria-hidden="true">
+                {ch ? (peek === i ? ch : '●') : ''}
+              </span>
+            );
+          })}
+          <input ref={ref} data-autofocus class="pinslots-in" type="tel" inputmode="numeric" pattern="[0-9]*"
+            autocomplete="one-time-code" maxlength="4" value={val} disabled={disabled}
+            aria-label={label + ' (숫자 4자리)'} aria-invalid={invalid ? 'true' : undefined} aria-describedby={errId}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onInput={handleDigitInput} />
+        </div>
+      </div>
+      <button type="button" class="btn btn-quiet btn-sm pinslots-alt" onClick={() => { setFreeMode(true); onChange(''); setTimeout(focusInput, 0); }}>
+        4자리 숫자가 아닌 코드 입력
+      </button>
+    </div>
+  );
+}
 
 /** PIN 입력. 맞으면 폰에 저장하고 onDone */
 export function PinForm({ id, error, okLabel, onDone, onCancel, cancelLabel }) {
   const [pin, setPin] = useState('');
   const [err, setErr] = useState(error || '');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const input = useRef(null);
   useEffect(() => { if (input.current) input.current.focus(); }, []);
-  const submit = async e => {
-    e.preventDefault();
-    if (!pin.trim()) { setErr('PIN을 입력해야 넘어감'); input.current.focus(); return; }
+
+  const check = async raw => {
+    if (busyRef.current) return;
+    const val = String(raw != null ? raw : pin).trim();
+    if (!val) { setErr('PIN을 입력해야 넘어감'); if (input.current) input.current.focus(); return; }
+    busyRef.current = true;
     setBusy(true);
     try {
-      await verifyPin(id, pin.trim());
+      await verifyPin(id, val);
       onDone();
     } catch (ex) {
+      haptic('error');
       setErr(ex.status === 403 ? 'PIN이 맞지 않음. 다시 입력'
         : ex.status === 429 ? ex.message
         : ex.status === 0 ? '서버에 연결 안 됨. 인터넷을 확인한 뒤 다시 시도'
         : '확인 못 함 (' + ex.message + '). 다시 시도');
+      setPin('');
+      busyRef.current = false;
       setBusy(false);
-      input.current.focus();
+      if (input.current) input.current.focus();
     }
   };
+
   return (
-    <form class="form" onSubmit={submit} novalidate>
-      <label class="field">
-        <span>PIN</span>
-        <input ref={input} type="password" inputmode="numeric" autocomplete="off" value={pin}
-          aria-invalid={err ? 'true' : undefined} aria-describedby="pin-err"
-          onInput={e => { setPin(e.currentTarget.value); setErr(''); }} />
-      </label>
+    <form class="form" onSubmit={e => { e.preventDefault(); check(); }} novalidate>
+      <PinSlots label="PIN" value={pin} onChange={v => { setPin(v); setErr(''); }} onComplete={check}
+        disabled={busy} invalid={!!err} errId="pin-err" inputRef={input} />
       <p class="field-err" id="pin-err" role="alert">{err}</p>
       <button type="submit" class="btn btn-exit btn-block" disabled={busy}>{busy ? '확인 중' : okLabel || 'PIN 확인'}</button>
       {onCancel && <button type="button" class="btn btn-quiet btn-block" onClick={onCancel}>{cancelLabel || '취소'}</button>}
@@ -46,19 +127,54 @@ export function PinForm({ id, error, okLabel, onDone, onCancel, cancelLabel }) {
   );
 }
 
+const QUICK_DELTAS = [100, 500, 1000, 5000];
+const SPLITS = [1, 2, 3, 4, 5];
+
 function SpendSheet({ v, p }) {
   const cur = v.spend[vk(p)] || null;
   const [amt, setAmt] = useState(cur ? String(cur.amount) : '');
   const [memo, setMemo] = useState(cur ? cur.memo || '' : '');
+  const [split, setSplit] = useState(1);
   const [err, setErr] = useState('');
   const input = useRef(null);
+
+  const parsed = amt.trim() ? parseAmount(amt) : null;
+  const rawYen = parsed && !parsed.error ? parsed.amount : 0;
+  const finalYen = split > 1 ? Math.round(rawYen / split) : rawYen;
+  const py = planPerYen(p, v.rate);
+  const planYen = py != null ? Math.round(py) : null;
+  const wonEst = v.rate && finalYen > 0 ? WON(Math.round(finalYen * v.rate)) : '';
+
+  const addDelta = d => {
+    haptic('tap');
+    setErr('');
+    setAmt(String(rawYen + d));
+  };
+
+  const applyPlan = () => {
+    if (!planYen) return;
+    haptic('tap');
+    setErr('');
+    setSplit(1);
+    setAmt(String(planYen));
+  };
+
   const submit = e => {
     e.preventDefault();
     const r = parseAmount(amt);
-    if (r.error) { setErr(r.error); input.current.focus(); return; }
-    saveSpend(p, r.amount, memo.trim());
+    if (r.error) { haptic('error'); setErr(r.error); input.current.focus(); return; }
+    const saveAmt = split > 1 ? Math.round(r.amount / split) : r.amount;
+    let finalMemo = memo.trim();
+    if (split > 1 && !/÷/.test(finalMemo)) {
+      const note = '총 ' + YEN(r.amount) + ' ÷ ' + split + '명';
+      finalMemo = finalMemo ? (finalMemo + ' (' + note + ')').slice(0, 60) : note;
+    }
+    saveSpend(p, saveAmt, finalMemo);
     closeDialog();
   };
+
+  const diffPlan = planYen != null && finalYen > 0 ? finalYen - planYen : null;
+
   return (
     <Sheet title={pname(v, p) + ' 지출'} onClose={closeDialog}>
       <form class="form" onSubmit={submit} novalidate>
@@ -69,18 +185,50 @@ function SpendSheet({ v, p }) {
             onInput={e => { setAmt(e.currentTarget.value); setErr(''); }}
             onBlur={() => { if (amt.trim()) setErr(parseAmount(amt).error || ''); }} />
         </label>
+        <div class="spend-quick" role="group" aria-label="금액 빠르게 넣기">
+          {planYen > 0 && (
+            <button type="button" class="chip" onClick={applyPlan}>계획 <span class="num">{YEN(planYen)}</span></button>
+          )}
+          {QUICK_DELTAS.map(d => (
+            <button type="button" key={d} class="chip num" onClick={() => addDelta(d)}>+{d.toLocaleString('en-US')}</button>
+          ))}
+          {rawYen > 0 && (
+            <button type="button" class="chip" onClick={() => { haptic('tap'); setAmt(''); setSplit(1); setErr(''); }}>지우기</button>
+          )}
+        </div>
+        <div class="spend-split" role="group" aria-label="더치페이 나누기">
+          <span class="spend-split-l">인원</span>
+          {SPLITS.map(n => (
+            <button type="button" key={n} class="chip" aria-pressed={split === n} onClick={() => { haptic('tap'); setSplit(n); }}>
+              {n === 1 ? '그대로' : '÷' + n}
+            </button>
+          ))}
+        </div>
+        {rawYen > 0 && (
+          <div class="spend-live" role="status">
+            <p class="spend-live-main">
+              <b>{YEN(finalYen)}</b>
+              {wonEst && <span class="num">≈ {wonEst}</span>}
+              {split > 1 && <em class="spend-tag">총 {YEN(rawYen)} ÷ {split}명</em>}
+            </p>
+            {diffPlan != null && (
+              <p class={'spend-live-sub ' + (diffPlan > 0 ? 'note-late' : 'note-ok')}>
+                계획 {YEN(planYen)} 대비 {diffPlan === 0 ? '딱 맞음' : diffPlan > 0 ? YEN(diffPlan) + ' 초과' : YEN(-diffPlan) + ' 여유'}
+              </p>
+            )}
+          </div>
+        )}
         <p class="field-err" id="amt-err" role="alert">{err}</p>
-        {(() => {
-          const py = planPerYen(p, v.rate);
-          if (py == null) return null;
-          const diff = p.yen != null && !isNaN(p.yen) && Math.round(py) !== Math.round(p.yen);
-          return <p class="field-hint">계획한 금액{diff ? ' (1인)' : ''} <span class="num">{YEN(py)}</span>{diff ? <> · 전체 <span class="num">{YEN(p.yen)}</span></> : null}</p>;
-        })()}
+        {!rawYen && planYen != null && (
+          <p class="field-hint">계획한 금액 <span class="num">{YEN(planYen)}</span>{v.rate ? <> (≈ <span class="num">{WON(Math.round(planYen * v.rate))}</span>)</> : null}</p>
+        )}
         <label class="field">
           <span>메모 (선택)</span>
           <input type="text" maxlength="60" autocomplete="off" value={memo} onInput={e => setMemo(e.currentTarget.value)} />
         </label>
-        <button type="submit" class="btn btn-exit btn-block">지출 저장</button>
+        <button type="submit" class="btn btn-exit btn-block">
+          {rawYen > 0 ? <><span class="num">{YEN(finalYen)}</span> 저장</> : '지출 저장'}
+        </button>
         {cur && <button type="button" class="btn btn-quiet btn-block btn-danger" onClick={() => { saveSpend(p, null); closeDialog(); }}>지출 기록 지우기</button>}
       </form>
     </Sheet>

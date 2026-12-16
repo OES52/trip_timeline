@@ -1,4 +1,5 @@
 // 장소 화면 로직: 일정의 장소 + 추천 장소를 한 목록으로. 거르기·묶기·방문 정보
+import { getChoseong } from 'es-hangul';
 import { vk, isVisited } from './trip.js';
 import { cityColor } from './colors.js';
 
@@ -13,13 +14,53 @@ export function visitsOf(v, key) {
 /** 화면에 쓰는 이름: 별칭 있으면 별칭 */
 export const placeName = pl => pl.alias || pl.name;
 
+const CHOSEONG_RE = /[ㄱ-ㅎ]/;
+const HANGUL_SYL_RE = /[가-힣]/;
+
+/**
+ * 검색어 일치 여부 (일반 부분 일치 + 띄어쓰기 무시 + 초성·혼합 초성 검색 지원)
+ */
+export function matchesQuery(hayRaw, queryRaw) {
+  const q = String(queryRaw || '').trim().toLowerCase();
+  if (!q) return true;
+  const hay = String(hayRaw || '').toLowerCase();
+  if (hay.includes(q)) return true;
+  const qc = q.replace(/\s+/g, '');
+  if (!qc) return true;
+  const hc = hay.replace(/\s+/g, '');
+  if (hc.includes(qc)) return true;
+  if (!CHOSEONG_RE.test(qc)) return false;
+
+  if (/^[ㄱ-ㅎ]+$/.test(qc)) {
+    const hayCho = Array.from(hc, ch => (HANGUL_SYL_RE.test(ch) ? getChoseong(ch) : ch)).join('');
+    if (hayCho.includes(qc)) return true;
+  }
+
+  const qChars = Array.from(qc);
+  const hChars = Array.from(hc);
+  if (qChars.length > hChars.length) return false;
+  for (let i = 0; i <= hChars.length - qChars.length; i++) {
+    let ok = true;
+    for (let j = 0; j < qChars.length; j++) {
+      const qch = qChars[j], hch = hChars[i + j];
+      if (CHOSEONG_RE.test(qch)) {
+        if (getChoseong(hch) !== qch) { ok = false; break; }
+      } else if (hch !== qch) {
+        ok = false; break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
 /**
  * 목록에 보일 장소
  * @param o { city:''|도시, type:''|종류, scope:'all'|'plan'|'extra', q:검색어 }
  *   scope: plan = 일정에 있는 곳만, extra = 일정에 없는 추천만
  */
 export function filterPlaces(v, o) {
-  const q = String(o.q || '').trim().toLowerCase();
+  const q = String(o.q || '').trim();
   return v.allPlaces.filter(pl => {
     if (o.city && pl.city !== o.city) return false;
     if (o.type && (pl.type || '기타') !== o.type) return false;
@@ -27,8 +68,8 @@ export function filterPlaces(v, o) {
     if (o.scope === 'plan' && !n) return false;
     if (o.scope === 'extra' && n) return false;
     if (q) {
-      const hay = [pl.name, pl.alias, pl.area, pl.city, pl.type, pl.intro, pl.memo].concat(pl.menu || []).join(' ').toLowerCase();
-      if (hay.indexOf(q) === -1) return false;
+      const hay = [pl.name, pl.alias, pl.ja, pl.addr, pl.area, pl.city, pl.type, pl.intro, pl.memo].concat(pl.menu || []).filter(Boolean).join(' ');
+      if (!matchesQuery(hay, q)) return false;
     }
     return true;
   });

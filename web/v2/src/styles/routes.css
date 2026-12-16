@@ -1,0 +1,138 @@
+/* ── 경로 전용 화면 (#routes) ── */
+.routes-in { max-width: 720px; margin: 0 auto; padding: var(--s3) 0 var(--s6); }
+@media (max-width: 1023px) { .routes .routes-in { padding-bottom: calc(var(--snap-y, 0px) + var(--s6)); } }
+
+/* 상단 구간 선택 띠 */
+.rbar { display: grid; gap: var(--s2); padding: 0 var(--s4) var(--s3); }
+.rbar-filter { display: flex; gap: var(--s2); }
+.rbar-filter .chip { min-height: 36px; padding: 0 var(--s3); font-size: var(--fs-meta); }
+.rlegs {
+  display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(var(--s4) * -1); padding: 2px var(--s6) 2px var(--s4);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.rlegs::-webkit-scrollbar { display: none; }
+.rleg {
+  flex: none; display: grid; gap: 3px; min-width: 158px; max-width: 224px; padding: var(--s2) var(--s3);
+  text-align: left; background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 0 0 0 1.5px var(--hair-2);
+}
+.rleg:hover { background: var(--plate-2); }
+.rleg.is-past:not([aria-pressed="true"]) { opacity: .68; }
+.rleg[aria-pressed="true"] {
+  color: var(--panel-ink); background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--exit);
+}
+.rleg-top { display: flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--ink-2); }
+.rleg[aria-pressed="true"] .rleg-top { color: var(--panel-ink-2); }
+.rleg-top .tag { margin-left: 0; }
+.rleg-ord { font-weight: 700; }
+.rleg-dur { margin-left: auto; font-weight: 700; color: var(--ink); }
+.rleg[aria-pressed="true"] .rleg-dur { color: var(--exit); }
+.rleg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); font-weight: 700; line-height: 1.3; }
+.rleg-sub { display: flex; align-items: center; gap: 4px; overflow: hidden; min-height: 20px; }
+.rleg-mode { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-meta); color: var(--ink-2); }
+.rleg[aria-pressed="true"] .rleg-mode { color: var(--panel-ink-2); }
+.rleg-mode .ic { width: 14px; height: 14px; }
+.rleg-more { font-size: var(--fs-meta); color: var(--ink-2); }
+
+/* 선택한 구간 표지판 카드 */
+.rhead {
+  display: grid; gap: var(--s2); margin: 0 var(--s4); padding: var(--s3) var(--s4);
+  background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2);
+}
+.rhead-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.rhead-nav .btn-sm { min-height: 36px; padding: 0 var(--s2); font-size: var(--fs-meta); }
+.rhead-pos { font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); }
+.rhead-title { font-size: var(--fs-name); font-weight: 700; line-height: 1.35; }
+.rhead-title i { font-style: normal; color: var(--ink-3); margin: 0 2px; }
+.rhead-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sub); color: var(--ink-2); }
+.rhead-meta b { color: var(--ink); }
+.rhead-pass { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; font-size: var(--fs-meta); font-weight: 700; color: var(--ok); background: var(--ok-bg); border-radius: 4px; }
+.rhead-pass .ic { width: 14px; height: 14px; }
+.rhead-warn { display: grid; gap: 4px; padding-top: var(--s1); border-top: 1px dashed var(--hair); font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); }
+.rhead-warn p { display: flex; align-items: flex-start; gap: 6px; }
+.rhead-warn .ic { width: 15px; height: 15px; margin-top: 2px; }
+
+.rhint { padding: var(--s3) var(--s4) var(--s2); font-size: var(--fs-meta); color: var(--ink-2); }
+
+/* 승차·환승·하차·노선 단계 목록 */
+.rsteps { background: var(--plate); border-block: 1px solid var(--hair); }
+@media (min-width: 640px) {
+  .rsteps { margin: 0 var(--s4); border: 0; border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); overflow: hidden; }
+}
+.rstep { position: relative; }
+.rstep-btn {
+  display: grid; grid-template-columns: 54px 24px minmax(0, 1fr); column-gap: var(--s2); align-items: stretch;
+  width: 100%; padding: 0 var(--s3) 0 var(--s2); text-align: left;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.rstep-btn:hover { background: var(--plate-2); }
+.rstep-btn.is-focused, .rstep-card.is-focused { background: color-mix(in srgb, var(--info) 10%, var(--plate)); box-shadow: inset 4px 0 0 var(--info); }
+.rstep-card { position: relative; }
+.rstep-card .rstep-btn { padding-right: 96px; }
+.rstep-ask { position: absolute; right: var(--s3); top: 50%; transform: translateY(-50%); min-height: 36px !important; padding: 0 var(--s2) !important; font-size: var(--fs-meta) !important; }
+
+.rstep-time { grid-column: 1; padding: var(--s2) 0; font-size: var(--fs-sub); font-weight: 700; line-height: 1.25; text-align: right; color: var(--ink); }
+.rstep-time small { display: block; font-size: var(--fs-meta); font-weight: 500; color: var(--ink-2); }
+.rstep-time > .nd { display: table; margin: 0 0 2px auto; }
+
+.rstep-rail { grid-column: 2; position: relative; min-height: 100%; }
+.rstep-st .rstep-rail::before { content: ""; position: absolute; left: 50%; top: 0; height: 18px; width: 6px; margin-left: -3px; background: var(--c1); }
+.rstep-st .rstep-rail::after { content: ""; position: absolute; left: 50%; top: 18px; bottom: 0; width: 6px; margin-left: -3px; background: var(--c2); }
+.rstep-st:first-child .rstep-rail::before, .rstep-st:last-child .rstep-rail::after { display: none; }
+.rstep-st .rstep-rail i { position: absolute; left: 50%; top: 11px; z-index: 1; width: 14px; height: 14px; margin-left: -7px; background: var(--plate); border: 3px solid var(--ink); border-radius: var(--r-round); }
+
+.rstep-ride .rstep-rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: var(--c); }
+.rstep-walk .rstep-rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: repeating-linear-gradient(180deg, var(--c) 0 6px, transparent 6px 11px); }
+
+.rstep-b { grid-column: 3; min-width: 0; display: grid; gap: 3px; padding: var(--s2) 0; }
+.rstep-st .rstep-b { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 48px; }
+.rstep-st-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); min-width: 0; }
+.rstep-st-h b { font-size: var(--fs-body); line-height: 1.3; }
+.rstep-zoom { flex: none; font-size: var(--fs-meta); font-weight: 700; color: var(--info); }
+
+.rbadge { display: inline-block; padding: 0 6px; font-size: var(--fs-meta); font-style: normal; font-weight: 700; line-height: 20px; border-radius: 4px; }
+.rbadge.is-board { color: var(--plate); background: var(--info); }
+.rbadge.is-xfer { color: var(--exit-ink); background: var(--exit); }
+.rbadge.is-alight { color: var(--ok); background: var(--ok-bg); box-shadow: inset 0 0 0 1px var(--ok); }
+
+.rstep-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-sub); color: var(--ink); }
+.rstep-h .ic { width: 17px; height: 17px; color: var(--ink-2); }
+.rstep-m { font-size: var(--fs-meta); color: var(--ink-2); }
+.rstep-s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); font-size: var(--fs-sub); color: var(--ink-2); }
+.rstep-head { font-weight: 700; color: var(--ink); }
+
+.racts { display: grid; gap: var(--s3); padding: var(--s4); }
+.racts-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.racts-row .btn { flex: 1 1 160px; }
+
+/* 지도 위 역 이름표 콜아웃 핀 */
+.stpin {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 210px; padding: 3px 7px 3px 4px;
+  font-family: var(--font-ui); font-size: var(--fs-meta); font-weight: 700; line-height: 1.2; white-space: nowrap;
+  color: var(--ink); background: var(--plate); border: 2px solid var(--ink); border-radius: var(--r-plate);
+  box-shadow: 0 3px 10px rgba(13, 18, 26, .28); cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.stpin-b { padding: 1px 5px; font-size: 11px; color: var(--mt, #fff); background: var(--mc, var(--ink)); border-radius: 3px; flex: none; }
+.stpin-n { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.stpin-l { padding: 1px 4px; font-size: 10px; color: var(--mt, #fff); background: var(--mc, var(--ink)); border-radius: 3px; opacity: .92; flex: none; }
+.stpin.is-transfer { border-color: var(--exit-ink); box-shadow: 0 0 0 2px var(--exit), 0 4px 12px rgba(13, 18, 26, .32); z-index: 2; }
+.stpin.is-board { z-index: 2; }
+.stpin.is-focused { transform: scale(1.12); box-shadow: 0 0 0 3px var(--info), 0 6px 16px rgba(13, 18, 26, .38); z-index: 4; }
+
+.rmap-reset {
+  position: absolute; z-index: 3; left: var(--s3); bottom: calc(var(--s3) + 0px);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
+  font-size: var(--fs-sub); font-weight: 700; color: var(--panel-ink); background: var(--panel);
+  border-radius: var(--r-round); box-shadow: 0 4px 12px rgba(13, 18, 26, .28);
+}
+.routes.is-half .rmap-reset { top: 44px; bottom: auto; }
+.routes.is-map .rmap-reset { bottom: calc(56px + var(--s3)); }
+
+/* 역무원 안내 카드 */
+.rshow-line { display: flex; justify-content: center; }
+.rshow-badge { min-height: 36px; padding: 0 var(--s4); font-size: var(--fs-name); border-radius: var(--r-plate); }
+.rshow-head { font-size: clamp(24px, 7vw, 40px); font-weight: 700; line-height: 1.25; }

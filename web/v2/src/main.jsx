@@ -11,6 +11,7 @@ import './styles/board.css';
 import './styles/timeline.css';
 import './styles/screens.css';
 import './styles/map.css';
+import './styles/routes.css';
 import './styles/places.css';
 import './styles/records.css';
 import './styles/extras.css';

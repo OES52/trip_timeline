@@ -1,37 +1,20 @@
 // 일정: 날짜를 고르고 그날 타임라인과 지도를 봄
-//  머리줄 = 날짜 띠(도시색 밑줄) / 본문 = 날짜 표지판(역명판) + 하루 승차권(돈·걷기) + 타임라인
-//  지도: 넓은 화면은 타임라인 옆에 나란히, 좁은 화면은 떠 있는 버튼으로 타임라인과 바꿔 봄
+//  머리줄 = 날짜 띠(도시색 밑줄, 활성 날짜 중앙 자동 스크롤)
+//  본문 = 넓은 화면(좌 타임라인 · 우 지도), 좁은 화면(상단 지도 + 하단 3단 스냅 드로어: 지도/반반/목록 + 좌우 스와이프 날짜 이동)
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, planView, setPlanView } from '../data/store.js';
-import { WEEK, dow, md, dayLabel } from '../lib/time.js';
+import { dayLabel } from '../lib/time.js';
 import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited } from '../lib/trip.js';
 import { money, YEN, WON } from '../lib/money.js';
+import { haptic } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
+import { DayStrip } from '../ui/DayStrip.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
 import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
 import { weatherInfo } from '../ui/icons.js';
-
-/** 머리줄 날짜 띠 */
-function DayStrip({ v, cur, today }) {
-  return (
-    <div class="strip" role="group" aria-label="날짜">
-      {v.dates.map(d => {
-        const c = dayCity(v, d);
-        const w = dow(d);
-        return (
-          <button type="button" key={d} class={'strip-d' + (d === today ? ' is-today' : '')} aria-pressed={d === cur}
-            aria-label={dayLabel(d) + (c.name ? ' ' + c.name : '') + (d === today ? ', 오늘' : '')}
-            style={{ '--c': c.color || 'var(--ink-3)' }} onClick={() => go('plan', d)}>
-            <span class={'strip-w' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '')}>{WEEK[w]}</span>
-            <b class="num">{Number(d.slice(8))}</b>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** 날짜 표지판: 역명판처럼 가운데 큰 날짜, 아래 도시색 띠, 양옆에 앞뒤 날짜 */
 function DaySign({ v, date }) {
@@ -111,50 +94,233 @@ function useWide() {
   return wide;
 }
 
+const DOCK_H = 56;
+const SNAP_MODES = ['list', 'half', 'map'];
+function snapYOf(mode, h) {
+  if (mode === 'list') return 0;
+  if (mode === 'map') return Math.max(0, h - DOCK_H);
+  return Math.round(h * 0.40);
+}
+
 export function Plan() {
   const v = view.value;
   const d = day.value;
   const now = tn.value;
   const wide = useWide();
   const mode = planView.value;
-  const showMap = wide || mode === 'map';
-  // 지도는 처음 볼 때 만들고, 그 뒤로는 타임라인으로 바꿔도 숨겨만 둠 (다시 열 때 바로 뜨게)
+  const showMap = wide || mode !== 'list';
   const [mapEver, setMapEver] = useState(showMap);
   useEffect(() => { if (showMap) setMapEver(true); }, [showMap]);
-  // 타임라인을 아래로 내리는 동안만 치워 둠 (날짜·보기 바꾸면 바로 다시 보이게)
-  const [fabHide, setFabHide] = useState(false);
-  const lastY = useRef(0);
-  useEffect(() => { setFabHide(false); lastY.current = 0; }, [d, mode]);
-  const onListScroll = e => {
-    const y = e.currentTarget.scrollTop, dy = y - lastY.current;
-    if (y <= 100) { lastY.current = y; setFabHide(false); return; }
-    if (Math.abs(dy) < 12) return;
-    lastY.current = y;
-    setFabHide(dy > 16);
-  };
+
+  const splitRef = useRef(null);
+  const sheetRef = useRef(null);
+  const handleRef = useRef(null);
+  const listRef = useRef(null);
+  const [splitH, setSplitH] = useState(640);
+  const [swipeAnim, setSwipeAnim] = useState('');
+
+  const wideRef = useRef(wide); wideRef.current = wide;
+  const modeRef = useRef(mode); modeRef.current = mode;
+  const hRef = useRef(splitH); hRef.current = splitH;
+  const dayRef = useRef(d); dayRef.current = d;
+  const datesRef = useRef(v ? v.dates : []); datesRef.current = v ? v.dates : [];
+
+  const snapY = wide ? 0 : snapYOf(mode, splitH);
+  const snapYRef = useRef(snapY); snapYRef.current = snapY;
+  const occludedBottom = wide ? 0 : mode === 'half' ? Math.max(0, splitH - snapY) : mode === 'map' ? DOCK_H : 0;
+
+  // .plan-split 높이 변화 추적 (화면 회전·패스 바 유무 대응)
+  useEffect(() => {
+    const el = splitRef.current;
+    if (!el) return undefined;
+    const measure = () => { if (el.clientHeight > 0) setSplitH(el.clientHeight); };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [d]);
+
+  // 드래그 핸들 (@use-gesture/vanilla DragGesture)
+  useEffect(() => {
+    const hEl = handleRef.current;
+    const sEl = sheetRef.current;
+    if (!hEl || !sEl || wide) return undefined;
+    const g = new DragGesture(hEl, ({ first, active, movement: [, my], velocity: [, vy], direction: [, dy], tap, event, memo }) => {
+      if (event && event.target && event.target.closest('.plan-modes')) return memo;
+      const H = hRef.current;
+      const startY = first ? snapYRef.current : (memo != null ? memo : snapYRef.current);
+      if (tap) {
+        if (modeRef.current === 'map') { haptic('snap'); setPlanView('half'); }
+        return startY;
+      }
+      if (active) {
+        const raw = startY + my;
+        const y = raw < 0 ? raw * 0.14 : Math.min(H - 44, raw);
+        sEl.style.transition = 'none';
+        sEl.style.transform = 'translateY(' + Math.max(0, y) + 'px)';
+        return startY;
+      }
+      const projected = startY + my + vy * dy * 140;
+      let next = 'half', best = Infinity;
+      for (const m of SNAP_MODES) {
+        const dist = Math.abs(snapYOf(m, H) - projected);
+        if (dist < best) { best = dist; next = m; }
+      }
+      sEl.style.transition = '';
+      sEl.style.transform = 'translateY(' + snapYOf(next, H) + 'px)';
+      if (next !== modeRef.current) { haptic('snap'); setPlanView(next); }
+      return startY;
+    }, { axis: 'y', filterTaps: true, pointer: { touch: true } });
+    return () => g.destroy();
+  }, [wide, d]);
+
+  // 목록 맨 위 아래로 끌기 -> 시트 접기 / 목록 좌우 스와이프 -> 앞·뒤 날짜 이동
+  useEffect(() => {
+    const lEl = listRef.current;
+    const sEl = sheetRef.current;
+    if (!lEl) return undefined;
+    let st = null;
+    const onStart = e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      st = {
+        x: t.clientX,
+        y: t.clientY,
+        originY: t.clientY,
+        t0: performance.now(),
+        startScroll: lEl.scrollTop,
+        dir: null,
+        pullY: 0,
+        noSwipe: !!e.target.closest('.strip, .chips, .daypass, .map, .psheet-ph, button, a, input'),
+        noPull: !!e.target.closest('input, select, textarea'),
+      };
+    };
+    const onMove = e => {
+      if (!st || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - st.x;
+      const dy = t.clientY - st.y;
+      if (!st.dir && Math.hypot(dx, dy) > 10) {
+        if (!st.noSwipe && Math.abs(dx) > Math.abs(dy) * 1.6) {
+          st.dir = 'h';
+        } else if (!st.noPull && !wideRef.current && modeRef.current !== 'map' && dy > 0 && lEl.scrollTop <= 0 && st.startScroll <= 2) {
+          st.dir = 'pull';
+          st.originY = t.clientY;
+          st.t0 = performance.now();
+          if (sEl) sEl.style.transition = 'none';
+        } else {
+          st.dir = 'scroll';
+        }
+      }
+      if (st.dir === 'pull') {
+        const pull = Math.max(0, t.clientY - st.originY);
+        st.pullY = pull;
+        if (e.cancelable) e.preventDefault();
+        if (sEl) sEl.style.transform = 'translateY(' + (snapYRef.current + pull) + 'px)';
+      }
+    };
+    const onEnd = e => {
+      if (!st) return;
+      const cur = st;
+      st = null;
+      if (cur.dir === 'pull') {
+        const H = hRef.current;
+        const dt = Math.max(1, performance.now() - cur.t0);
+        const vy = cur.pullY / dt;
+        const projected = snapYRef.current + cur.pullY + vy * 140;
+        const cands = SNAP_MODES.filter(m => snapYOf(m, H) >= snapYRef.current);
+        let next = modeRef.current, best = Infinity;
+        for (const m of cands) {
+          const dist = Math.abs(snapYOf(m, H) - projected);
+          if (dist < best) { best = dist; next = m; }
+        }
+        if (sEl) {
+          sEl.style.transition = '';
+          sEl.style.transform = 'translateY(' + snapYOf(next, H) + 'px)';
+        }
+        if (next !== modeRef.current) { haptic('snap'); setPlanView(next); }
+        return;
+      }
+      if (cur.dir === 'h' && e.changedTouches && e.changedTouches[0]) {
+        const t = e.changedTouches[0];
+        const dx = t.clientX - cur.x;
+        const dy = t.clientY - cur.y;
+        const dt = Math.max(1, performance.now() - cur.t0);
+        const vx = Math.abs(dx) / dt;
+        if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.8 && vx >= 0.25) {
+          const dates = datesRef.current;
+          const idx = dates.indexOf(dayRef.current);
+          const target = dx < 0 ? dates[idx + 1] : dates[idx - 1];
+          if (target) {
+            haptic('snap');
+            setSwipeAnim(dx < 0 ? 'is-swipe-next' : 'is-swipe-prev');
+            go('plan', target);
+          }
+        }
+      }
+    };
+    lEl.addEventListener('touchstart', onStart, { passive: true });
+    lEl.addEventListener('touchmove', onMove, { passive: false });
+    lEl.addEventListener('touchend', onEnd, { passive: true });
+    lEl.addEventListener('touchcancel', onEnd, { passive: true });
+    return () => {
+      lEl.removeEventListener('touchstart', onStart);
+      lEl.removeEventListener('touchmove', onMove);
+      lEl.removeEventListener('touchend', onEnd);
+      lEl.removeEventListener('touchcancel', onEnd);
+    };
+  }, [d]);
+
+  useEffect(() => {
+    if (!swipeAnim) return undefined;
+    const t = setTimeout(() => setSwipeAnim(''), 200);
+    return () => clearTimeout(t);
+  }, [swipeAnim, d]);
+
   if (!d) return (
     <main class="screen plan">
       <TopBar><div class="ctx"><b>일정</b></div></TopBar>
       <div class="state"><h2>표시할 일정이 없음</h2><p>시트의 "일정"에 장소를 넣고 경로 계산을 실행하면 여기에 나옴</p></div>
     </main>
   );
+
+  const dayNo = v.dates.indexOf(d) + 1;
+
   return (
     <main class={'screen plan is-' + mode}>
       <TopBar><DayStrip v={v} cur={d} today={now.date} /></TopBar>
       <SyncLine />
       <DayPassBar v={v} date={d} />
-      <div class="plan-split">
-        <div class="scroll plan-list" key={d} onScroll={onListScroll}>
-          <div class="plan-in">
-            <DaySign v={v} date={d} />
-            <DayTicket v={v} date={d} />
-            <Timeline date={d} focus={d === now.date} />
-          </div>
+      <div class="plan-split" ref={splitRef}>
+        <div class="plan-map">
+          {(mapEver || showMap) && (
+            <MapView date={d} active={showMap} snap={wide ? 'wide' : mode} occludedBottom={occludedBottom} />
+          )}
         </div>
-        <div class="plan-map">{(mapEver || showMap) && <MapView date={d} active={showMap} />}</div>
-        <button type="button" class={'viewfab' + (fabHide && mode !== 'map' ? ' is-away' : '')} onClick={() => { setFabHide(false); setPlanView(mode === 'map' ? 'list' : 'map'); }}>
-          <Icon name={mode === 'map' ? 'list' : 'map'} />{mode === 'map' ? '타임라인 보기' : '지도 보기'}
-        </button>
+        <section class="plan-sheet" ref={sheetRef} aria-label="타임라인"
+          style={wide ? undefined : { '--snap-y': snapY + 'px', transform: 'translateY(' + snapY + 'px)' }}>
+          <div class="plan-handle" ref={handleRef}>
+            <i class="sheet-grab" aria-hidden="true" />
+            <span class="plan-handle-t">
+              {mode === 'map' ? dayLabel(d) + ' · 끌어 올려 일정 보기' : dayNo + '일차 · ' + dayLabel(d)}
+            </span>
+            <div class="plan-modes" role="group" aria-label="화면 배치">
+              {[['map', '지도'], ['half', '반반'], ['list', '목록']].map(([k, lbl]) => (
+                <button type="button" key={k} aria-pressed={mode === k} onClick={() => { haptic('snap'); setPlanView(k); }}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div class="scroll plan-list" key={d} ref={listRef}>
+            <div class={'plan-in ' + swipeAnim}>
+              <DaySign v={v} date={d} />
+              <DayTicket v={v} date={d} />
+              <Timeline date={d} focus={d === now.date} />
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );

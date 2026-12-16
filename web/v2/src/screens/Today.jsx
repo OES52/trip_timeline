@@ -97,8 +97,13 @@ function NextUp({ v, now }) {
           <NextTrains date={next.date} order={next.order} useGps={isToday} />
         </div>
       )}
-      {(books.length > 0 || showable) && (
+      {(seg || books.length > 0 || showable) && (
         <div class="nextup-more">
+          {seg && (
+            <button type="button" class="btn btn-plate btn-sm" onClick={() => go('routes', seg.date, String(seg.fromOrder))}>
+              <Icon name="train" />경로·환승 지도
+            </button>
+          )}
           <BookingButtons list={books} />
           <ShowButton pl={pl} />
         </div>

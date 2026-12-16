@@ -83,8 +83,9 @@
 .psheet { display: grid; gap: var(--s4); }
 .psheet-ph { display: flex; gap: var(--s2); overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(var(--s4) * -1); padding: 0 var(--s4); scrollbar-width: none; }
 .psheet-ph::-webkit-scrollbar { display: none; }
-.psheet-ph img { flex: none; width: 86%; aspect-ratio: 4 / 3; object-fit: cover; scroll-snap-align: center; background: var(--plate-2); border-radius: var(--r-plate); }
-.psheet-ph img:only-child { width: 100%; }
+.psheet-ph-btn { flex: none; width: 86%; aspect-ratio: 4 / 3; overflow: hidden; scroll-snap-align: center; background: var(--plate-2); border-radius: var(--r-plate); }
+.psheet-ph-btn:only-child { width: 100%; }
+.psheet-ph-btn img { width: 100%; height: 100%; object-fit: cover; }
 .psheet-m { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--ink-2); }
 .psheet-m .ic { width: 16px; height: 16px; }
 .psheet-h { margin-bottom: var(--s2); font-size: var(--fs-sub); font-weight: 700; color: var(--ink-2); }
