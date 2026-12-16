@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView } from './trip.js';
-import { myTodos, ddayText, bookingDates, bookingDateText, bookingPoint, bookingsFor, dayBookings, myBookings, phoneOf, lodgings, canShow } from './extras.js';
+import { myTodos, ddayText, bookingDates, bookingDateText, bookingPoint, bookingsFor, dayBookings, myBookings, phoneOf, lodgings, canShow, badgeCount } from './extras.js';
 
 const raw = () => ({
   dates: ['2026-12-25', '2026-12-26'],
@@ -98,4 +98,16 @@ test('여러 날 패스·종일 티켓: 기간 내 매일 상단 고정, 마지�
   // 사용자 범위 밖 날짜에는 상단 고정 안 뜸 (Keiz: 12/28~)
   const vk = buildView(data, { id: 'Keiz', from: '2026-12-28', to: '2027-01-03' });
   assert.deepEqual(dayBookings(vk, '2026-12-26', 'Keiz'), []);
+});
+
+test('badgeCount: 안 보낸 기록 + 못 보낸 기록 + 오늘까지인 안 끝낸 할 일', () => {
+  const todos = [
+    { date: '2026-12-24', done: false },   // 지난 것: 셈
+    { date: '2026-12-25', done: false },   // 오늘: 셈
+    { date: '2026-12-25', done: true },    // 끝냄: 뺌
+    { date: '2026-12-26', done: false },   // 내일: 뺌
+    { date: '', done: false },             // 날짜 없음: 뺌
+  ];
+  assert.equal(badgeCount({ pending: 2, failed: 1, todos, today: '2026-12-25' }), 5);
+  assert.equal(badgeCount({ todos: [], today: '2026-12-25' }), 0);
 });

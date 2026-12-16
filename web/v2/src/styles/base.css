@@ -53,7 +53,7 @@ img, svg { display: block; max-width: 100%; }
 .btn-quiet { color: var(--ink-2); padding: 0 var(--s2); font-weight: 400; }
 .btn-quiet:hover { color: var(--ink); }
 .btn-block { display: flex; width: 100%; }
-.btn-sm { min-height: 40px; padding: 0 var(--s3); font-size: var(--fs-sub); }
+.btn-sm { min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-sub); }
 @media (pointer: coarse), (max-width: 639px) { .btn-sm { min-height: var(--tap); } }
 a.btn { text-decoration: none; }
 
@@ -86,6 +86,10 @@ a.btn { text-decoration: none; }
 }
 
 ::view-transition-old(root), ::view-transition-new(root) {
-  animation-duration: 160ms;
+  animation-duration: 150ms;
   animation-timing-function: var(--ease);
 }
+
+/* 전광판 줄 → 일정 줄로 이어지는 전환 (lib/fx.js withMorph). 움직임 줄이기면 위 규칙으로 즉시 */
+::view-transition-group(trip-morph) { animation-duration: 300ms; animation-timing-function: var(--ease); }
+::view-transition-old(trip-morph), ::view-transition-new(trip-morph) { animation-duration: 300ms; }

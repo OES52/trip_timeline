@@ -85,7 +85,7 @@ export function Toast() {
       if (horizDismiss || (my > 20 && vy > 0.45 && downDismiss)) {
         haptic('tap');
         pauseTimer();
-        el.style.transition = 'transform 150ms var(--ease), opacity 150ms var(--ease)';
+        el.style.transition = 'transform 150ms var(--ease-in), opacity 150ms var(--ease-in)';
         el.style.transform = horizDismiss
           ? `translate3d(${mx >= 0 ? '120%' : '-120%'}, 0, 0)`
           : 'translate3d(0, 120%, 0)';
@@ -93,7 +93,7 @@ export function Toast() {
         st.hideT = setTimeout(() => { if (toast.value === t) toast.value = null; }, 150);
         return;
       }
-      el.style.transition = 'transform 180ms var(--ease), opacity 180ms var(--ease)';
+      el.style.transition = 'transform 200ms var(--ease), opacity 200ms var(--ease)';
       el.style.transform = '';
       el.style.opacity = '';
       hold('drag', false);

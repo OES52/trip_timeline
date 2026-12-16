@@ -56,6 +56,11 @@ export const settingsOpen = signal(false);
 export const dialog = signal(null);
 export function openDialog(d) { dialog.value = d; }
 export function closeDialog() { dialog.value = null; }
+/**
+ * 지우기·건너뛰기 같은 되돌리기 어려운 동작 전 확인 창. 무엇을 하는지 이름을 넣어 묻고, 기본 초점은 취소
+ *  { title: '도장 지우기: 오사카 성', body, ok: '도장 지우기', onOk }
+ */
+export function askConfirm(o) { dialog.value = Object.assign({ kind: 'confirm' }, o); }
 
 /** 도장 찍히는 장면: 방금 도장 찍은 일정 점 키 ("날짜#순서") 또는 null */
 export const stampFx = signal(null);

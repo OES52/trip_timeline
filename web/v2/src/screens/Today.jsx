@@ -127,7 +127,7 @@ function NextUp({ v, now, weather }) {
         {staying
           ? (
             <button type="button" class="btn btn-ok" onClick={() => recordDepartNow(cur)} aria-label={pname(v, cur) + ' 일정 종료'}>
-              <Icon name="check" />일정 종료{hasNext ? ' · 다음으로' : ''}
+              <Icon name="check" />일정 종료
             </button>
           )
           : navPrimary && nav(false)}
@@ -141,7 +141,7 @@ function NextUp({ v, now, weather }) {
         <div class="nextup-more">
           {showRec && (
             <button type="button" class="btn btn-plate btn-sm" onClick={() => recordArrivalNow(next)} aria-label={pname(v, next) + ' 도착 기록'}>
-              <Icon name="clock" />다음 장소 도착
+              <Icon name="clock" />도착 기록
             </button>
           )}
           {hasNext && !navPrimary && nav(true)}

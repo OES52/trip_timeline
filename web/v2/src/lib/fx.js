@@ -182,6 +182,36 @@ export function withViewTransition(fn) {
   }
 }
 
+/**
+ * 누른 요소가 다음 화면의 같은 대상으로 날아가듯 이어지는 전환 (View Transitions의 이름 붙인 요소)
+ *  from: 누른 요소, findTo: 화면이 바뀐 뒤 대상 요소를 찾는 함수, fn: 화면을 바꾸는 일
+ *  지원 안 하거나 움직임 줄이기면 그냥 바로 바꿈. 대상이 안 나타나면 화면 전체 교차 페이드로 끝남
+ */
+export function withMorph(from, findTo, fn) {
+  const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function' || reduced || !from) { fn(); return; }
+  const NAME = 'trip-morph';
+  let to = null;
+  from.style.viewTransitionName = NAME;
+  try {
+    const vt = document.startViewTransition(async () => {
+      from.style.viewTransitionName = '';
+      fn();
+      // Preact가 새 화면을 그릴 때까지 잠깐씩 기다리며 대상을 찾음 (렌더링이 멈춘 동안이라 rAF 대신 setTimeout)
+      for (let i = 0; i < 12 && !to; i++) {
+        await new Promise(r => setTimeout(r, i < 4 ? 0 : 16));
+        to = findTo();
+      }
+      if (to) to.style.viewTransitionName = NAME;
+    });
+    const clean = () => { if (to) to.style.viewTransitionName = ''; from.style.viewTransitionName = ''; };
+    if (vt && vt.finished) vt.finished.then(clean, clean);
+  } catch (e) {
+    from.style.viewTransitionName = '';
+    fn();
+  }
+}
+
 /** 화면 꺼짐 방지(Screen Wake Lock). 해제 함수 반환 */
 export function requestWakeLock() {
   if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {

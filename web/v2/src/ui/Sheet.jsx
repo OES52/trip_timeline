@@ -51,7 +51,7 @@ export function Sheet({ title, onClose, children, locked, full }) {
     }
     closeTimer.current = setTimeout(() => {
       closeRef.current();
-    }, 180);
+    }, 200);
   };
 
   useEffect(() => {

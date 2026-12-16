@@ -10,6 +10,15 @@ export function myTodos(v, userId) {
   return (v.todos || []).filter(t => forUser(t.who, userId));
 }
 
+/**
+ * 홈 화면 아이콘 배지 숫자: 아직 서버에 안 간 기록 + 서버가 안 받은 기록 + 오늘까지 해야 하는데 안 끝낸 할 일
+ *  (날짜 없는 할 일은 셈에서 뺌: 언제든 되는 일이라 배지로 재촉하지 않음)
+ */
+export function badgeCount({ pending = 0, failed = 0, todos = [], today = '' }) {
+  const due = todos.filter(t => !t.done && t.date && t.date <= today).length;
+  return Math.max(0, pending) + Math.max(0, failed) + due;
+}
+
 /** 할 일 날짜까지: "D-3" / "오늘" / "2일 지남". 날짜가 없으면 '' */
 export function ddayText(date, today) {
   if (!date) return '';
