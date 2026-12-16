@@ -65,7 +65,8 @@
 .map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .map .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: var(--s3) var(--s3) 0 0; }
 .map .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: var(--s3) 0 0 var(--s3); }
-.mapctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #333; }
+/* MapLibre 기본 CSS(.maplibregl-ctrl-group button { display: block })보다 앞서도록 같은 깊이로 지정 → 아이콘·글자 가운데 */
+.mapctl, .map .maplibregl-ctrl-group button.mapctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; color: #333; }
 .mapctl svg { width: 18px; height: 18px; }
 .mapctl-l { font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .map .maplibregl-ctrl-group button.mapctl[aria-pressed="true"] { color: var(--panel-ink); background: var(--panel); }
