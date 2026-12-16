@@ -94,6 +94,7 @@
   /* ── 움직임 ── */
   --ease: cubic-bezier(.2, .7, .2, 1);      /* 들어올 때 (ease-out) */
   --ease-in: cubic-bezier(.4, 0, 1, 1);     /* 나갈 때 (ease-in) */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* 스프링 탄성 */
   /* 움직임 시간은 100 / 150 / 200 / 300ms 네 가지만 */
   --t-fast: 150ms;
   --t-base: 200ms;
@@ -162,4 +163,26 @@
   --paper-line: rgba(239, 230, 210, .24);
   --gold-ink: #E3B54A;
   color-scheme: dark;
+}
+
+/* ── C8: 글자 크기 3단 프리셋 (기본 / 크게 / 왕크게) ── */
+:root[data-scale="lg"] {
+  --fs-meta: 13px;
+  --fs-sub: 15.5px;
+  --fs-body: 18px;
+  --fs-name: 20px;
+  --fs-time: 26px;
+  --fs-sign: 34px;
+  --col-time: 66px;
+  --tap: 50px;
+}
+:root[data-scale="xl"] {
+  --fs-meta: 14px;
+  --fs-sub: 17px;
+  --fs-body: 20px;
+  --fs-name: 22px;
+  --fs-time: 28px;
+  --fs-sign: 36px;
+  --col-time: 74px;
+  --tap: 52px;
 }

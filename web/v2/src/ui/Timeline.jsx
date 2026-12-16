@@ -23,6 +23,7 @@ import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
 import { useAutoAnimate } from './hooks.js';
 import { openLightbox } from './lightbox.js';
+import { SmoothImg } from './SmoothImg.jsx';
 
 const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 
@@ -170,9 +171,9 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           {infoExists && (
             <div class="stop-card">
               {fullPhotos.length > 0 && (
-                <button type="button" class="stop-photo-btn" aria-label={name + ' 사진 크게 보기'}
+                <button type="button" class="stop-photo-btn img-skel" aria-label={name + ' 사진 크게 보기'}
                   onClick={e => { const img = e.currentTarget.querySelector('img'); openLightbox(fullPhotos, 0, [img]); }}>
-                  <img class="stop-photo" src={fullPhotos[0]} alt="" loading="lazy"
+                  <SmoothImg class="stop-photo" src={fullPhotos[0]}
                     onError={e => { const btn = e.currentTarget.closest('.stop-photo-btn'); if (btn) btn.hidden = true; }} />
                 </button>
               )}

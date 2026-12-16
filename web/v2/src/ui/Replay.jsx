@@ -12,6 +12,7 @@ import { haptic } from '../lib/fx.js';
 import { Icon } from './Icon.jsx';
 import { ICONS } from './icons.js';
 import { Stamp } from './Stamp.jsx';
+import { SmoothImg } from './SmoothImg.jsx';
 
 const SECS = 45;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +24,7 @@ function RpPop({ item, out }) {
   return (
     <div class={'rp-pop' + (out ? ' is-out' : '') + (item.rare ? ' is-gold' : '')}>
       {item.photo && (
-        <img class="rp-pop-photo" src={item.photo} alt="" loading="eager"
+        <SmoothImg class="rp-pop-photo" src={item.photo} loading="eager"
           onError={e => { e.currentTarget.style.display = 'none'; }} />
       )}
       {item.isStamp ? (
