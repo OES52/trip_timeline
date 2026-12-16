@@ -10,7 +10,6 @@ import { navUrl, fmtDist } from '../lib/geo.js';
 import { liveEta } from '../lib/liveEta.js';
 import { pos, geoState, startGeo } from '../data/location.js';
 import { onColor } from '../lib/colors.js';
-import { playSound } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Board } from '../ui/Board.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
@@ -53,59 +52,99 @@ function Title({ v, ph, now }) {
   );
 }
 
-/** 다음 장소로 가는 행동 한 줄 (전광판 바로 아래) */
-function NextUp({ v, now }) {
+/**
+ * 오늘의 행동 카드 (전광판 바로 아래). 전광판은 "보는 곳", 여기는 "누르는 곳"
+ *  큰 버튼은 상황마다 하나만: 머무는 중(도착 기록 있음) → 일정 종료 / 그 밖 → 다음 장소 길찾기
+ *  나머지(도착 기록·경로·예약·보여주기)는 아래 작은 버튼 줄
+ */
+function NextUp({ v, now, weather }) {
   const { cur, next } = nowNext(v, now);
-  if (!next || next.lat == null) return null;
-  const seg = v.segTo.get(vk(next));
+  const canRec = !!(user.value && user.value.canStamp);
+  const curToday = !!cur && cur.date === now.date;
+  const curArr = curToday ? arrivedAt(v, cur) : '';
+  const curDep = curToday ? departedAt(v, cur) : '';
+  // 일정 종료는 실제로 도착을 적은 곳에서만 (시간표상 "지금"이라고 안 간 곳에 도장이 찍히지 않게)
+  const staying = canRec && curToday && !!curArr && !curDep;
+  const curNeedsArrive = canRec && curToday && !curArr && !curDep;
+  const hasNext = !!next && next.lat != null;
+  if (!hasNext && !curToday) return <TodayWeather v={v} date={now.date} alone />;
+
+  const seg = hasNext ? v.segTo.get(vk(next)) : null;
   const k = seg ? (seg.taxi && seg.taxi.on ? 'taxi' : MODE_KEY[seg.mode] || 'manual') : null;
-  const rm = remainMin(v, next, now);
-  const pr = next.date === now.date ? predictedMin(v, next) : null;
-  const arr = arrivedAt(v, next);
-  const pl = placeOf(v, next);
-  const books = bookingsFor(v, next, user.value ? user.value.id : '');
+  const isToday = hasNext && next.date === now.date;
+  const rm = hasNext ? remainMin(v, next, now) : null;
+  const pr = isToday ? predictedMin(v, next) : null;
+  const arr = hasNext ? arrivedAt(v, next) : '';
+  const pl = hasNext ? placeOf(v, next) : null;
+  const books = hasNext ? bookingsFor(v, next, user.value ? user.value.id : '') : [];
   const showable = canShow(pl);
-  const isToday = next.date === now.date;
   const live = isToday && !arr && pos.value ? liveEta(v, next, pos.value, now.min) : null;
   const isTransit = !!(seg && seg.mode === '대중교통' && !(seg.taxi && seg.taxi.on));
   // 계획보다 일찍 닿았을 때도 여기서 바로 도착을 적을 수 있게 (보기 전용 사용자는 버튼 없음)
-  const showRec = !!(user.value && user.value.canStamp) && isToday && !arr;
-  const canDepCur = !!(user.value && user.value.canStamp) && !!cur && cur.date === now.date && !departedAt(v, cur);
+  const showRec = canRec && isToday && !arr;
+  const navPrimary = hasNext && !staying;
+  const nav = sm => (
+    <a class={'btn btn-exit' + (sm ? ' btn-sm' : '')} href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener"
+      aria-label={pname(v, next) + ' 길찾기'}><Icon name="nav" />길찾기</a>
+  );
+  const more = (showRec || (hasNext && !navPrimary) || seg || books.length > 0 || showable);
   return (
-    <section class={'nextup' + (showRec ? ' has-rec' : '')} aria-label="다음 장소로 가기">
-      <div class="nextup-t">
-        <p class="nextup-n">{pname(v, next)}</p>
-        <p class="nextup-s">
-          {isToday
-            ? <><span class="num">{pr != null ? <Hm min={pr} /> : <Hm s={next.arrive} />}</span> 도착{rm != null && rm > 0 ? ', ' + fmtDur(rm) + ' 남음' : ''}</>
-            : <>{dayLabel(next.date)} <span class="num"><Hm s={next.arrive} /></span></>}
-        </p>
-        {seg && (
+    <section class="nextup" aria-label="지금 할 일">
+      {weather}
+      {curToday && !curDep && (
+        <div class="nextup-cur">
+          <span class="tag tag-now">지금</span>
+          <b class="nextup-cur-n">{pname(v, cur)}</b>
+          <span class="nextup-cur-s">{curArr ? <><span class="num">{curArr}</span> 도착</> : cur.depart ? <><span class="num">~<Hm s={cur.depart} /></span> · 도착 기록 전</> : '도착 기록 전'}</span>
+          {curNeedsArrive && (
+            <button type="button" class="btn btn-plate btn-sm" onClick={() => recordArrivalNow(cur)} aria-label={pname(v, cur) + ' 도착 기록'}>
+              <Icon name="clock" />도착 기록
+            </button>
+          )}
+        </div>
+      )}
+      {hasNext && (
+        <div class="nextup-t">
+          <p class="nextup-k">다음</p>
+          <p class="nextup-n">{pname(v, next)}</p>
           <p class="nextup-s">
-            <Icon name={MODE_ICON[k]} />{segModeName(seg)} {fmtDur(seg.minutes)}
-            {segRides(seg).slice(0, 2).map((r, i) => <span class="line" key={i} style={r.color ? { '--lc': r.color, '--lt': onColor(r.color) } : undefined}>{r.line}</span>)}
+            {isToday
+              ? <><span class="num">{pr != null ? <Hm min={pr} /> : <Hm s={next.arrive} />}</span> 도착{rm != null && rm > 0 ? ', ' + fmtDur(rm) + ' 남음' : ''}</>
+              : <>{dayLabel(next.date)} <span class="num"><Hm s={next.arrive} /></span></>}
           </p>
-        )}
-        {seg && isToday && <StepNow seg={seg} now={now} step={live && live.gpsStep} />}
-        {isToday && !arr && <LiveEta live={live} />}
-        {arr && <p class="nextup-s note-ok">실제 <span class="num">{arr}</span> 도착 기록함</p>}
-      </div>
+          {seg && (
+            <p class="nextup-s">
+              <Icon name={MODE_ICON[k]} />{segModeName(seg)} {fmtDur(seg.minutes)}
+              {segRides(seg).slice(0, 2).map((r, i) => <span class="line" key={i} style={r.color ? { '--lc': r.color, '--lt': onColor(r.color) } : undefined}>{r.line}</span>)}
+            </p>
+          )}
+          {seg && isToday && <StepNow seg={seg} now={now} step={live && live.gpsStep} />}
+          {isToday && !arr && <LiveEta live={live} />}
+          {arr && <p class="nextup-s note-ok">실제 <span class="num">{arr}</span> 도착 기록함</p>}
+        </div>
+      )}
       <div class="nextup-act">
-        {showRec && <button type="button" class="btn btn-plate" onClick={() => recordArrivalNow(next)}><Icon name="clock" />도착 기록</button>}
-        <a class="btn btn-exit" href={navUrl(next.lat, next.lng)} target="_blank" rel="noopener" onClick={() => playSound('depart')}><Icon name="nav" />길찾기</a>
+        {staying
+          ? (
+            <button type="button" class="btn btn-ok" onClick={() => recordDepartNow(cur)} aria-label={pname(v, cur) + ' 일정 종료'}>
+              <Icon name="check" />일정 종료{hasNext ? ' · 다음으로' : ''}
+            </button>
+          )
+          : navPrimary && nav(false)}
       </div>
       {isTransit && !arr && (
         <div class="nextup-trains">
           <NextTrains date={next.date} order={next.order} useGps={isToday} />
         </div>
       )}
-      {(canDepCur || seg || books.length > 0 || showable) && (
+      {more && (
         <div class="nextup-more">
-          {canDepCur && (
-            <button type="button" class="btn btn-ok btn-sm" onClick={() => recordDepartNow(cur)}>
-              <Icon name="train" />{pname(v, cur)} 출발·종료
+          {showRec && (
+            <button type="button" class="btn btn-plate btn-sm" onClick={() => recordArrivalNow(next)} aria-label={pname(v, next) + ' 도착 기록'}>
+              <Icon name="clock" />다음 장소 도착
             </button>
           )}
+          {hasNext && !navPrimary && nav(true)}
           {seg && (
             <button type="button" class="btn btn-plate btn-sm" onClick={() => go('routes', seg.date, String(seg.fromOrder))}>
               <Icon name="train" />경로·환승 지도
@@ -277,25 +316,22 @@ function TripDays({ v, now }) {
   );
 }
 
-function TodayWeather({ v, date }) {
+/** 오늘 날씨 한 줄 + 준비물 (행동 카드 맨 위). 비 확률은 여기 한 번만 */
+function TodayWeather({ v, date, alone }) {
   const w = v.weather && v.weather[date];
   if (!w) return null;
   const [ic, label] = weatherInfo(w.code);
   const tips = weatherTips(w);
   return (
-    <section class="today-w" aria-label="오늘 날씨와 준비물">
-      <div class="today-w-main">
+    <div class={'today-w' + (alone ? ' is-alone' : '')} role="group" aria-label="오늘 날씨와 준비물">
+      <span class="today-w-main">
         <Icon name={ic} label={label} />
         <b>{label || '날씨'}</b>
         <span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°</span>
-        {w.pop != null && <span class="today-w-pop">비 {w.pop}%</span>}
-      </div>
-      {tips.length > 0 && (
-        <div class="today-w-tips">
-          {tips.map((t, i) => <span class={'wtip is-' + t.kind} key={i}><Icon name={t.icon} />{t.text}</span>)}
-        </div>
-      )}
-    </section>
+        {w.pop != null && <span class="today-w-pop">비 {Math.round(w.pop)}%</span>}
+      </span>
+      {tips.map((t, i) => <span class={'wtip is-' + t.kind} key={i}><Icon name={t.icon} />{t.text}</span>)}
+    </div>
   );
 }
 
@@ -304,8 +340,11 @@ export function Today() {
   const now = tn.value;   // 자정 넘어 전날 일정이 이어지는 중이면 전날 기준
   const ph = phase(v, new Date(nowMs.value));
   const nn = ph === 'during' ? nowNext(v, now) : null;
-  // 여행 중엔 지금 있는 곳(없으면 다음 갈 곳)부터 보여줌
-  const from = nn ? (nn.cur || (nn.next && nn.next.date === now.date ? nn.next : null)) : null;
+  // 카드가 지금·다음을 맡으니, 아래 목록은 그다음부터 (같은 장소가 세 번 나오지 않게)
+  const shownUpTo = !nn ? null
+    : nn.next && nn.next.date === now.date ? nn.next.order
+      : nn.cur && nn.cur.date === now.date ? nn.cur.order : null;
+  const restCount = shownUpTo == null ? 0 : dayPoints(v, now.date).filter(p => p.order > shownUpTo).length;
   return (
     <main class="screen today">
       <TopBar><Title v={v} ph={ph} now={now} /></TopBar>
@@ -314,15 +353,14 @@ export function Today() {
       <div class="scroll">
         <Board />
         <div class="today-in">
-          {ph === 'during' && <TodayWeather v={v} date={now.date} />}
-          {ph === 'during' && <NextUp v={v} now={now} />}
-          {ph === 'during' && from && (
+          {ph === 'during' && <NextUp v={v} now={now} weather={<TodayWeather v={v} date={now.date} />} />}
+          {ph === 'during' && restCount > 0 && (
             <section class="block" aria-labelledby="left-h">
               <div class="block-row">
-                <h2 class="block-h" id="left-h">오늘 남은 일정</h2>
+                <h2 class="block-h" id="left-h">그다음 일정 <span class="num">{restCount}</span>곳</h2>
                 <button type="button" class="btn btn-quiet btn-sm" onClick={() => go('plan', now.date)}>하루 전체 보기</button>
               </div>
-              <Timeline date={now.date} fromOrder={from.order - 1} compact />
+              <Timeline date={now.date} fromOrder={shownUpTo} compact />
             </section>
           )}
           {(ph === 'before' || ph === 'during') && <TodoBlock v={v} today={now.date} />}

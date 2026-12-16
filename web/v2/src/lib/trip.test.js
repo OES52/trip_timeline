@@ -297,11 +297,12 @@ test('weatherTips: 강수확률·눈·영하·일교차 기준 우산/복장 팁
   assert.deepEqual(weatherTips(null), []);
   const modRain = weatherTips({ code: 3, min: 7, max: 14, pop: 47 });
   assert.equal(modRain[0].icon, 'umbrella');
-  assert.match(modRain[0].text, /접이식 우산 · 비 47%/);
+  assert.equal(modRain[0].text, '접이식 우산');   // 비 확률은 배지에만 (같은 숫자 두 번 안 보이게)
   assert.match(modRain[1].text, /가벼운 코트/);
 
   const heavyCold = weatherTips({ code: 63, min: -1, max: 6, pop: 80 });
-  assert.match(heavyCold[0].text, /우산 챙기기 · 비 80%/);
+  assert.equal(heavyCold[0].text, '우산 꼭 챙기기');
+  assert.ok(heavyCold.every(t => !/%/.test(t.text)));
   assert.equal(heavyCold[1].icon, 'cold');
   assert.match(heavyCold[1].text, /방한 외투/);
 

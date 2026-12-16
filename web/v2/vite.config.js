@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 // 서비스 워커(sw/sw.js)를 빌드 결과 목록으로 채워 dist/sw.js로 내보냄
-//  미리 저장: index.html + 앱 파일 전부. 단 Pretendard JP 글자 조각(100여 개, 6MB)은 쓰는 것만 그때그때 저장
+//  미리 저장: index.html + 앱 파일 전부. 단 Pretendard JP 글자 조각(100여 개, 6MB)과 글꼴 ext 조각은 쓰는 것만 그때그때 저장
 function serviceWorker() {
   return {
     name: 'trip-sw',
     apply: 'build',
     generateBundle(_, bundle) {
-      const files = Object.keys(bundle).filter(f => f !== 'index.html' && !/PretendardJP.*\.woff2$/.test(f) && !/\.woff$/.test(f) && !/\.map$/.test(f));
+      // 글꼴 나머지 조각(-ext-)도 쓸 때만 받음: 자주 쓰는 글자(-core-)만 미리 저장
+      const files = Object.keys(bundle).filter(f => f !== 'index.html' && !/PretendardJP.*\.woff2$/.test(f) && !/-ext-[^/]+\.woff2$/.test(f) && !/\.woff$/.test(f) && !/\.map$/.test(f));
       const list = ['/v2/index.html'].concat(files.map(f => '/v2/' + f));
       const version = createHash('sha1').update(files.sort().join('|')).digest('hex').slice(0, 10);
       const src = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8')

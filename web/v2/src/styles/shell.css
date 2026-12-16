@@ -124,7 +124,7 @@
   pointer-events: none;
 }
 .toast-bar.is-act { background: var(--exit); }
-.toast.is-dragging .toast-bar, .toast:hover .toast-bar { animation-play-state: paused; }
+.toast.is-paused .toast-bar { animation-play-state: paused; }
 @keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .toast-bar { display: none; } }
 @media (min-width: 1024px) { .toast-wrap { left: calc(96px + var(--s3)); bottom: var(--s5); } }

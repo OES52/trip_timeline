@@ -42,11 +42,12 @@ function ThemeSet() {
   return (
     <section class="set" aria-labelledby="set-theme">
       <h3 id="set-theme" class="set-h">화면 테마</h3>
-      <p class="set-note">야외 햇빛 아래에서는 밝게, 야간 이동 중에는 어둡게 고정할 수 있음</p>
+      <p class="set-note">해 지면 어둡게: 그날 일정 위치의 일출·일몰에 맞춰 저절로 바뀜. 밝게·어둡게는 고정</p>
       <div class="chips" role="group" aria-label="화면 테마">
         {THEME_MODES.map(m => (
           <button type="button" key={m.id} class="chip" aria-pressed={theme.value === m.id}
             onClick={() => { haptic('tap'); withViewTransition(() => setTheme(m.id)); }}>
+            {m.id === 'sun' && <Icon name="sunset" />}
             {m.id === 'light' && <Icon name="sun" />}
             {m.id === 'dark' && <Icon name="moon" />}
             {m.label}

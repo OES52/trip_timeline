@@ -93,7 +93,7 @@ function BoardDay({ v, date, title, fromOrder, max }) {
         <span>{title}</span>
         <span class="ds">
           {visited > 0 && <span>방문 {visited} / {all.length}</span>}
-          {w && <span class="dx"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /> {Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + w.pop + '%' : ''}</span>}
+          {w && <span class="dx"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /> {Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span>}
         </span>
       </div>
       {tips.length > 0 && (
@@ -109,10 +109,11 @@ function BoardDay({ v, date, title, fromOrder, max }) {
         const name = pname(v, p);
         return (
           <button type="button" class={'drow' + (done ? ' done' : '')} key={p.order}
-            onClick={() => jumpToStop(p)} aria-label={(tp.t ? tp.t + ' ' : '') + name + ', 일정에서 보기'}>
+            onClick={() => jumpToStop(p)} aria-label={(tp.t ? tp.t + ' ' : '') + name + ', 일정 탭에서 보기'}>
             <span class="t">{tp.t}{tp.nd && <i class="nd">익일</i>}</span>
             <Dest text={name} stagger={first ? 160 + i * 80 : 0} />
             <span class="ty" style={{ color: done ? 'var(--led-dim)' : LED_TYPE[ty] || '#C9C9C9' }}>{done ? '済' : ty}</span>
+            <i class="go" aria-hidden="true">›</i>
           </button>
         );
       })}
@@ -181,7 +182,7 @@ export function Board() {
   // 여행 중: 지금 / 다음 / 그다음. 자정 넘어 전날 일정이 이어지는 중이면 전날 기준 (tripClock)
   const nt = tripClock(v, tokyoNow(now));
   const { cur, next, after } = nowNext(v, nt);
-  const seg = next ? v.segTo.get(next.date + '#' + next.order) : null;
+  const seg = next ? v.segTo.get(vk(next)) : null;
   const npr = next && next.date === nt.date ? predictedMin(v, next) : null;
   const left = cur ? toMin(cur.depart) - nt.min : null;
   const ride = !!cur && nightRide(v, cur);   // 야간버스처럼 밤새 타고 가는 중: 끝나는 시각 = 도착
@@ -201,19 +202,21 @@ export function Board() {
       <div class="b-main">
         {head}
         {cur && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(cur)} aria-label={'지금 ' + pname(v, cur) + ', 일정에서 보기'}>
+          <button type="button" class="brow glow" onClick={() => jumpToStop(cur)} aria-label={'지금 ' + pname(v, cur) + ', ' + (left > 0 ? (ride ? '도착까지 ' : '출발까지 ') + fmtDur(left) : ride ? '도착' : '출발') + ', 일정 탭에서 보기'}>
             <span class="kind now">今</span>
             <span class="t"><Flap text={'~' + cp.t} />{cp.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, cur)} />
             <span class="rem"><Flap text={left > 0 ? (ride ? '도착까지 ' : '출발까지 ') + fmtDur(left) : ride ? '도착' : '출발'} /></span>
+            <i class="go" aria-hidden="true">›</i>
           </button>
         )}
         {next && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(next)} aria-label={'다음 ' + pname(v, next) + ', 일정에서 보기'}>
+          <button type="button" class="brow glow" onClick={() => jumpToStop(next)} aria-label={'다음 ' + (np.t ? np.t + ' ' : '') + pname(v, next) + (nrem ? ', ' + nrem : '') + ', 일정 탭에서 보기'}>
             <span class="kind next">次</span>
             <span class="t"><Flap text={np.t} />{np.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, next)} />
             <span class="rem"><Flap text={nrem} /></span>
+            <i class="go" aria-hidden="true">›</i>
           </button>
         )}
         {seg && (
@@ -223,11 +226,12 @@ export function Board() {
           </p>
         )}
         {after && (
-          <button type="button" class="brow glow" onClick={() => jumpToStop(after)} aria-label={'그다음 ' + pname(v, after) + ', 일정에서 보기'}>
+          <button type="button" class="brow glow" onClick={() => jumpToStop(after)} aria-label={'그다음 ' + (ap.t ? ap.t + ' ' : '') + pname(v, after) + ', 일정 탭에서 보기'}>
             <span class="kind after">その次</span>
             <span class="t"><Flap text={ap.t} />{ap.nd && <i class="nd">익일</i>}</span>
             <Dest text={pname(v, after)} />
             <span class="rem" />
+            <i class="go" aria-hidden="true">›</i>
           </button>
         )}
         {!cur && !next && <p class="count-sub">오늘 일정 끝. 푹 쉬기</p>}

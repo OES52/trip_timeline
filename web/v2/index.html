@@ -32,6 +32,11 @@
     try {
       var t = localStorage.getItem('trip2-theme');
       if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      // 해 지면 어둡게: 앱이 뜨면 정확한 일출·일몰로 다시 맞춤. 그 전 깜빡임만 막는 대략값 (일본 6시~17시 밝게)
+      if (t === 'sun') {
+        var h = (new Date().getUTCHours() + 9) % 24;
+        document.documentElement.setAttribute('data-theme', h >= 6 && h < 17 ? 'light' : 'dark');
+      }
     } catch (e) {}
   </script>
 </head>

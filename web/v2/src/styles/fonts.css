@@ -2,22 +2,6 @@
  *  - LINE Seed KR: 본문 한글·영문. 두 굵기만 (400, 700)
  *  - Pretendard JP: 한자·가나용 뒷받침 (쓰는 글자 조각만 받음)
  *  - Barlow Semi Condensed: 시각·금액·번호 (main.jsx에서 가져옴)
- *  - Galmuri11: 전광판 도트 글꼴 */
-@font-face {
-  font-family: "LINE Seed KR";
-  font-weight: 400;
-  font-display: swap;
-  src: url("../../node_modules/@kfonts/line-seed-sans-kr/LINESeedKR-Rg.woff2") format("woff2");
-}
-@font-face {
-  font-family: "LINE Seed KR";
-  font-weight: 700;
-  font-display: swap;
-  src: url("../../node_modules/@kfonts/line-seed-sans-kr/LINESeedKR-Bd.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Galmuri11";
-  font-weight: 400;
-  font-display: swap;
-  src: url("../../node_modules/galmuri/dist/Galmuri11.woff2") format("woff2");
-}
+ *  - Galmuri11: 전광판 도트 글꼴
+ *  LINE Seed KR·Galmuri11은 자주 쓰는 글자(core)와 나머지(ext)로 나눈 파일을 씀: fonts-subset.css (scripts/subset-fonts.py가 만듦) */
+@import './fonts-subset.css';
