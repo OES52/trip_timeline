@@ -1,6 +1,6 @@
 // 껍데기: 머리줄(흰 판), 탭(남색 안내판), 사용자 고르기, 연결 상태 줄
 import { useRef, useState } from 'preact/hooks';
-import { route, go, user, users, userId, chooseUser, sync, refresh, raw, view, unlock, ops, sendState, openDialog, settingsOpen } from '../data/store.js';
+import { route, go, user, users, userId, chooseUser, sync, refresh, raw, view, unlock, ops, sendState, openDialog, settingsOpen, dockOpen } from '../data/store.js';
 import { stampCount } from '../lib/passport.js';
 import { getPin, flush, failed, sendError } from '../data/records.js';
 import { updateReady } from '../data/offline.js';
@@ -49,6 +49,10 @@ export function TopBar({ children }) {
   return (
     <header class="top">
       <div class="top-main">{children}</div>
+      <button type="button" class="top-dock" onClick={() => { haptic('tap'); dockOpen.value = true; }}
+        aria-label="포켓 역무원 (환율 계산기·빠른 지출·숙소 카드·결산)">
+        <Icon name="dock" />
+      </button>
       <button type="button" class="top-me" onClick={() => { settingsOpen.value = true; }} aria-label={(u ? u.id : '사용자') + ', 설정 (사용자·알림·위치·오프라인)'}>
         <Avatar id={u ? u.id : ''} />
         {(k === 'stale' || k === 'locked' || failed.value.length > 0) && <i class="top-dot" aria-hidden="true" />}

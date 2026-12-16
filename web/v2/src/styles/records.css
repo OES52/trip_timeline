@@ -15,7 +15,10 @@
   box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .34), 0 8px 22px -12px rgba(13, 18, 26, .45);
 }
 .pcover-art { position: absolute; right: -44px; top: -38px; width: 204px; height: 204px; color: var(--pass-gold); opacity: .45; pointer-events: none; }
-.pcover-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.pcover-top { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.pcover-acts { display: inline-flex; align-items: center; gap: 6px; }
+.pcover-save.is-wrap { color: var(--pass-cover); background: linear-gradient(135deg, #F6E299, var(--pass-gold)); box-shadow: none; }
+.pcover-save.is-wrap:hover { filter: brightness(1.06); background: linear-gradient(135deg, #F6E299, var(--pass-gold)); }
 .pcover-t { font-family: var(--font-mono); font-size: var(--fs-meta); font-weight: 700; letter-spacing: .1em; color: var(--pass-gold); }
 .pcover-save {
   display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 var(--s3);

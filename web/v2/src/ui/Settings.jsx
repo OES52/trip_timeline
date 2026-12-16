@@ -7,7 +7,7 @@ import { YEN } from '../lib/money.js';
 import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep, stopPrep } from '../data/offline.js';
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
-import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, haptic, playSound, withViewTransition } from '../lib/fx.js';
+import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, boardSkin, setBoardSkin, BOARD_SKINS, haptic, playSound, withViewTransition } from '../lib/fx.js';
 import { theme, setTheme, THEME_MODES } from '../lib/theme.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
@@ -51,6 +51,15 @@ function ThemeSet() {
             {m.id === 'light' && <Icon name="sun" />}
             {m.id === 'dark' && <Icon name="moon" />}
             {m.label}
+          </button>
+        ))}
+      </div>
+      <p class="set-sub">전광판 스타일</p>
+      <div class="chips" role="group" aria-label="전광판 스타일">
+        {BOARD_SKINS.map(s => (
+          <button type="button" key={s.id} class="chip" aria-pressed={boardSkin.value === s.id}
+            onClick={() => { haptic('tap'); setBoardSkin(s.id); playSound('flap'); }}>
+            {s.label}
           </button>
         ))}
       </div>

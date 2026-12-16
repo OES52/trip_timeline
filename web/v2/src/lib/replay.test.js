@@ -125,3 +125,14 @@ test('frameAt: 구간·단계별 탈것 아이콘(도보·신칸센·전철·비
   const mv2 = R.ev[3];
   assert.equal(frameAt(v, R, mv2.u0 + mv2.len * 0.5).icon, 'plane');
 });
+
+test('frameAt: 3D 추적 카메라용 진행 방향(bearing) 계산 (북향 ~0도, 정지 머묾 null)', () => {
+  const v = buildView(raw(), null);
+  const R = buildReplay(v, '2026-12-25');
+  assert.equal(frameAt(v, R, 0).bearing, null);
+  const mv = R.ev[1];
+  const b = frameAt(v, R, mv.u0 + mv.len * 0.5).bearing;
+  assert.equal(typeof b, 'number');
+  // A(34.60, 135.50) -> B(34.70, 135.50) 곡선 중간은 거의 북향(0/360도 근처)
+  assert.ok(b < 20 || b > 340, 'expected northbound bearing, got ' + b);
+});

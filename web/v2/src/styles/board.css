@@ -14,7 +14,15 @@
 }
 .board .glow { text-shadow: 0 0 4px rgba(255, 174, 0, .65), 0 0 10px rgba(255, 140, 0, .25); }
 .bhead { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding-bottom: 6px; margin-bottom: 6px; font-size: 12px; color: var(--led-dim); border-bottom: 1px dashed var(--led-line); }
-.bhead-l { display: inline-flex; align-items: center; gap: 6px; }
+.bhead-l, .bhead-r { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; }
+.bskin {
+  position: relative;
+  min-height: 26px; padding: 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  color: var(--led); background: rgba(255, 174, 0, .12); border: 1px solid rgba(255, 174, 0, .4); border-radius: 3px;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.bskin::after { content: ""; position: absolute; inset: -10px -8px; }
+.bskin:hover { background: rgba(255, 174, 0, .24); }
 .led-live { width: 7px; height: 7px; border-radius: 50%; background: var(--led-g); box-shadow: 0 0 6px var(--led-g); animation: led-pulse 2.2s ease-in-out infinite; }
 @keyframes led-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .bhead .clock { color: #E0E0E0; }
@@ -34,6 +42,74 @@
 .fc.w { width: 1em; }
 .fc.sp { width: .35em; }
 @keyframes flipc { from { transform: rotateX(88deg); opacity: .25; } }
+
+/* ── 클래식 3D 기계식 솔라리 보드 (Split-Flap) ── */
+.board.is-solari {
+  font-family: var(--font-ui); color: #F5F1E6;
+  background:
+    linear-gradient(180deg, #1E222B 0%, #14171D 100%);
+  border-bottom: 6px solid #2A303C;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 28px -20px rgba(0, 0, 0, .65);
+}
+.board.is-solari::after { background: linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, transparent 24%); }
+.board.is-solari .glow { text-shadow: none; }
+.board.is-solari .bskin { color: #1B2536; background: #FFD400; border-color: #FFD400; }
+.board.is-solari .count-unit { color: #A8B2C2; font-family: var(--font-ui); font-weight: 700; }
+.board.is-solari .drow .t { font-family: var(--font-mono); font-weight: 700; color: #FFD400; text-shadow: none; }
+.board.is-solari .brow .kind { font-family: var(--font-ui); font-weight: 700; }
+
+.flap.is-solari { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.sf {
+  position: relative; display: inline-block; flex: none;
+  width: .78em; height: 1.36em; line-height: 1.36em;
+  font-family: var(--font-num); font-weight: 700; text-align: center;
+  color: #F8F5EC; border-radius: 3px;
+  perspective: 240px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.sf.w { width: 1.14em; font-family: var(--font-ui); font-size: .86em; }
+.sf.sp { width: .32em; box-shadow: none; background: transparent; }
+.sf::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; z-index: 4;
+  height: 1.5px; margin-top: -.75px; background: #07080B;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .08); pointer-events: none;
+}
+.sf-bg-t, .sf-bg-b, .sf-f-t, .sf-f-b {
+  position: absolute; left: 0; right: 0; height: 50%; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.sf-bg-t, .sf-f-t {
+  top: 0; border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #2D323E 0%, #1F232C 100%);
+}
+.sf-bg-b, .sf-f-b {
+  bottom: 0; border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #191C24 0%, #242934 100%);
+}
+.sf-bg-t i, .sf-bg-b i, .sf-f-t i, .sf-f-b i {
+  position: absolute; left: 0; right: 0; height: 200%; line-height: 1.36em; font-style: normal;
+}
+.sf-bg-t i, .sf-f-t i { top: 0; }
+.sf-bg-b i, .sf-f-b i { bottom: 0; }
+.sf-anim { position: absolute; inset: 0; z-index: 3; transform-style: preserve-3d; pointer-events: none; }
+.sf-f-t { transform-origin: 50% 100%; animation: sf-top 115ms var(--ease-in) forwards; }
+.sf-f-b { transform-origin: 50% 0%; transform: rotateX(90deg); animation: sf-bot 115ms var(--ease) 110ms forwards; }
+@keyframes sf-top {
+  from { transform: rotateX(0deg); filter: brightness(1); }
+  to { transform: rotateX(-90deg); filter: brightness(.4); }
+}
+@keyframes sf-bot {
+  from { transform: rotateX(90deg); filter: brightness(.55); }
+  to { transform: rotateX(0deg); filter: brightness(1); }
+}
+/* 행선지 줄에서는 솔라리 타일을 콤팩트하게 */
+.drow .sf, .brow .sf { height: 1.3em; line-height: 1.3em; }
+.drow .sf-bg-t i, .drow .sf-bg-b i, .drow .sf-f-t i, .drow .sf-f-b i,
+.brow .sf-bg-t i, .brow .sf-bg-b i, .brow .sf-f-t i, .brow .sf-f-b i { line-height: 1.3em; }
+@media (prefers-reduced-motion: reduce) {
+  .sf-f-t, .sf-f-b { animation: none; }
+  .sf-f-b { transform: none; }
+}
 
 /* 지금·다음 줄 */
 .brow {

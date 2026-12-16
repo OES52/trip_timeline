@@ -1,0 +1,245 @@
+/* ── JAPAN 2026 Wrapped 풀스크린 스토리 뷰어 ── */
+
+.wr-wrap {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center;
+  background: rgba(8, 12, 18, .92);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  animation: fade var(--t-base) var(--ease);
+}
+
+.wr-frame {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+  width: 100%; height: 100dvh;
+  color: #fff; background: #152640;
+  touch-action: pan-y; user-select: none;
+}
+@media (min-width: 560px) {
+  .wr-frame {
+    width: min(440px, 92vw);
+    height: min(820px, 92dvh);
+    border-radius: 20px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .14);
+  }
+}
+
+/* 상단 5칸 진행 막대 */
+.wr-bars {
+  position: relative; z-index: 3;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  padding: calc(var(--safe-t) + 12px) var(--s4) 0;
+}
+.wr-bar { height: 3.5px; border-radius: 2px; background: rgba(255, 255, 255, .24); overflow: hidden; }
+.wr-bar i { display: block; width: 0; height: 100%; background: var(--pass-gold); border-radius: 2px; }
+.wr-bar.is-done i { width: 100%; }
+.wr-bar.is-cur i { width: 100%; transform-origin: left center; animation: wr-prog var(--wr-ms, 6500ms) linear forwards; }
+.wr-bar.is-cur.is-paused i { animation-play-state: paused; }
+@keyframes wr-prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.wr-frame.is-light .wr-bar { background: rgba(42, 38, 32, .16); }
+.wr-frame.is-light .wr-bar i { background: #2A2620; }
+
+/* 상단 바 */
+.wr-head {
+  position: relative; z-index: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  padding: var(--s2) var(--s2) 0 var(--s4);
+}
+.wr-brand { font-size: var(--fs-meta); font-weight: 700; letter-spacing: .06em; color: rgba(255, 255, 255, .76); }
+.wr-head-r { display: inline-flex; align-items: center; gap: 2px; }
+.wr-icbtn {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  color: rgba(255, 255, 255, .9); border-radius: var(--r-round);
+}
+.wr-icbtn:hover { background: rgba(255, 255, 255, .12); }
+.wr-icbtn .ic { width: 20px; height: 20px; }
+.wr-frame.is-light .wr-brand { color: rgba(42, 38, 32, .68); }
+.wr-frame.is-light .wr-icbtn { color: #2A2620; }
+.wr-frame.is-light .wr-icbtn:hover { background: rgba(42, 38, 32, .08); }
+
+/* 슬라이드 공통 컨테이너 */
+.wr-body {
+  position: relative; flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  animation: wr-in 240ms var(--ease);
+}
+@keyframes wr-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+
+.wr-slide {
+  position: relative; flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--s3);
+  padding: var(--s3) var(--s4) var(--s4);
+}
+.wr-eyebrow { font-size: var(--fs-meta); font-weight: 700; letter-spacing: .08em; }
+.wr-title { font-size: 26px; font-weight: 700; line-height: 1.22; letter-spacing: -.02em; }
+.wr-sub { margin-top: calc(var(--s2) * -1); font-size: var(--fs-sub); opacity: .8; }
+
+/* Slide 0: Cover (여권 표지 네이비 + 기요셰) */
+.wr-s0 { background: linear-gradient(155deg, #233D63 0%, #152640 58%, #0D1829 100%); }
+.wr-rosette { position: absolute; right: -64px; top: 18px; width: 240px; height: 240px; color: var(--pass-gold); opacity: .35; pointer-events: none; }
+.wr-pill {
+  align-self: flex-start; padding: 4px 12px; font-size: var(--fs-meta); font-weight: 700; letter-spacing: .08em;
+  color: var(--pass-gold); background: rgba(227, 181, 74, .14); border: 1px solid rgba(227, 181, 74, .45); border-radius: var(--r-round);
+}
+.wr-hero { font-size: 64px; font-weight: 700; line-height: .94; letter-spacing: -.01em; margin-top: var(--s1); }
+.wr-hero b { color: var(--pass-gold); }
+.wr-who { display: grid; gap: 2px; font-size: 20px; }
+.wr-who span { font-size: var(--fs-sub); color: rgba(255, 255, 255, .74); }
+.wr-cities { display: flex; flex-wrap: wrap; gap: 8px; }
+.wr-cities li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  font-size: var(--fs-sub); background: rgba(255, 255, 255, .09);
+  border: 1.5px solid var(--cc, var(--pass-gold)); border-radius: var(--r-round);
+}
+.wr-cities i { width: 8px; height: 8px; border-radius: 50%; background: var(--cc, var(--pass-gold)); }
+.wr-cities span { font-size: var(--fs-meta); opacity: .8; }
+.wr-kpis {
+  margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2);
+}
+.wr-kpis > div {
+  display: grid; gap: 4px; padding: var(--s3) var(--s2); text-align: center;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(227, 181, 74, .28); border-radius: var(--r-plate);
+}
+.wr-kpis span { font-size: var(--fs-meta); color: rgba(255, 255, 255, .72); }
+.wr-kpis b { font-size: 24px; line-height: 1.1; }
+.wr-mrz {
+  display: grid; gap: 2px; padding-top: var(--s2);
+  border-top: 1px dashed rgba(227, 181, 74, .3);
+  font-size: 12px; color: rgba(227, 181, 74, .68); overflow: hidden; white-space: nowrap;
+}
+
+/* Slide 1: Footsteps (JR 에메랄드) */
+.wr-s1 { background: linear-gradient(160deg, #0F4432 0%, #0A2E22 58%, #071C15 100%); }
+.wr-s1 .wr-eyebrow { color: #6BFFB0; }
+.wr-giant { display: flex; align-items: baseline; gap: 8px; line-height: .95; }
+.wr-giant b { font-size: 80px; color: #6BFFB0; }
+.wr-giant span { font-size: 28px; color: rgba(255, 255, 255, .85); }
+.wr-comp {
+  padding: var(--s3); font-size: var(--fs-body); font-weight: 700; color: #E8FFF2;
+  background: rgba(107, 255, 176, .14); border: 1px solid rgba(107, 255, 176, .4); border-radius: var(--r-plate);
+}
+.wr-cards { margin-top: auto; display: grid; gap: var(--s2); }
+.wr-card {
+  display: grid; gap: 4px; padding: var(--s3);
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .15); border-radius: var(--r-plate);
+}
+.wr-card span { font-size: var(--fs-meta); font-weight: 700; color: rgba(255, 255, 255, .7); }
+.wr-card b { font-size: 30px; line-height: 1.15; }
+.wr-card small { font-size: var(--fs-sub); color: rgba(255, 255, 255, .82); }
+
+/* Slide 2: Top Lines (야간 역 전광판) */
+.wr-s2 { background: linear-gradient(180deg, #161B26 0%, #0B0E14 100%); }
+.wr-s2 .wr-eyebrow { color: #F5C451; }
+.wr-lines { display: grid; gap: var(--s2); }
+.wr-lines li {
+  position: relative; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--r-plate);
+  box-shadow: inset 6px 0 0 var(--lc, #2B62D9);
+}
+.wr-rank {
+  flex: none; display: grid; place-items: center; min-width: 38px; height: 32px; padding: 0 6px;
+  font-size: var(--fs-sub); font-weight: 700; color: var(--lt, #fff); background: var(--lc, #2B62D9); border-radius: 6px;
+}
+.wr-line-b { min-width: 0; display: grid; gap: 2px; }
+.wr-line-b b { font-size: 18px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-line-b span { font-size: var(--fs-sub); color: rgba(255, 255, 255, .76); }
+.wr-line-b em { font-style: normal; font-weight: 700; color: #F5C451; }
+.wr-led-row { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.wr-led {
+  display: grid; gap: 4px; padding: var(--s3);
+  background: #07090D; border: 1px solid rgba(245, 196, 81, .35); border-radius: var(--r-plate);
+}
+.wr-led span { font-size: var(--fs-meta); color: rgba(255, 255, 255, .66); }
+.wr-led b { font-size: 30px; color: #F5C451; line-height: 1.1; }
+
+/* Slide 3: Money DNA (종이 영수증 라이트) */
+.wr-s3 { color: #2A2620; background: linear-gradient(180deg, #F8F3E6 0%, #EBE2CC 100%); }
+.wr-s3 .wr-eyebrow { color: #8C5B12; }
+.wr-rcbox {
+  position: relative; display: grid; gap: 4px; padding: var(--s4);
+  background: #FFFDF8; border: 1.5px solid rgba(42, 38, 32, .14); border-radius: var(--r-plate);
+}
+.wr-rcbox-k { font-size: var(--fs-meta); font-weight: 700; color: #6B6253; }
+.wr-rcbox-v { font-size: 46px; line-height: 1.05; color: #1B2536; }
+.wr-rcbox-w { font-size: var(--fs-sub); font-weight: 700; color: #6B6253; }
+.wr-hanko {
+  position: absolute; right: 16px; top: 18px; display: grid; place-items: center;
+  width: 52px; height: 52px; font-size: var(--fs-sub); font-style: normal; font-weight: 700;
+  color: var(--seal); border: 2.5px solid var(--seal); border-radius: 50%; transform: rotate(-12deg); opacity: .75;
+}
+.wr-cat { display: grid; gap: var(--s2); }
+.wr-cat-bar { display: flex; gap: 3px; height: 14px; border-radius: var(--r-round); overflow: hidden; background: rgba(42, 38, 32, .08); }
+.wr-cat-bar i { display: block; height: 100%; border-radius: 3px; }
+.wr-cat-list { display: grid; gap: 8px; }
+.wr-cat-list li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); }
+.wr-cat-list i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.wr-cat-list span { flex: 1; font-weight: 700; }
+.wr-cat-list b { color: #524B3F; }
+.wr-peak {
+  margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  padding: var(--s3); background: rgba(42, 38, 32, .06); border-radius: var(--r-plate);
+  font-size: var(--fs-sub); color: #524B3F;
+}
+.wr-peak b { font-size: 20px; color: #1B2536; }
+
+/* Slide 4: Passport Stamps Finale */
+.wr-s4 { padding: 0; gap: 0; background: #F5EFDF; color: #2A2620; }
+.wr-s4-head {
+  display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4);
+  color: #fff; background: linear-gradient(155deg, #233D63 0%, #152640 100%);
+  border-bottom: 4px solid var(--pass-gold);
+}
+.wr-s4-head .wr-eyebrow { color: var(--pass-gold); }
+.wr-s4-top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s2); }
+.wr-s4-n { font-size: var(--fs-sub); color: rgba(255, 255, 255, .82); margin-top: 2px; }
+.wr-s4-pct { font-size: 48px; font-weight: 700; line-height: 1; color: var(--pass-gold); }
+.wr-s4-bar { height: 8px; background: rgba(255, 255, 255, .18); border-radius: var(--r-round); overflow: hidden; }
+.wr-s4-bar i { display: block; height: 100%; background: linear-gradient(90deg, #C9961F, var(--pass-gold), #F6E299); }
+.wr-s4-sheet { flex: 1; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); }
+.wr-s4-cap { font-size: var(--fs-meta); font-weight: 700; color: #6B6253; }
+.wr-stamps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.wr-st { aspect-ratio: 1; display: grid; place-items: center; padding: 4%; border-radius: var(--r-plate); }
+.wr-st.is-rare { background: radial-gradient(closest-side, rgba(227, 181, 74, .28), transparent); }
+.wr-st:not(.is-on) { border: 1.5px dashed rgba(42, 38, 32, .25); border-radius: 50%; padding: var(--s2); text-align: center; }
+.wr-st .stamp { width: 100%; height: 100%; display: block; }
+.wr-st-empty { font-size: 12px; font-weight: 700; color: #6B6253; line-height: 1.25; }
+
+/* 하단 조작 바 */
+.wr-foot {
+  position: relative; z-index: 3;
+  display: flex; align-items: center; gap: var(--s2);
+  padding: var(--s2) var(--s3) calc(var(--safe-b) + var(--s3));
+  background: rgba(8, 12, 18, .42);
+  border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.wr-frame.is-light .wr-foot {
+  background: rgba(235, 226, 204, .95);
+  border-top-color: rgba(42, 38, 32, .14);
+}
+.wr-frame[data-slide="4"] .wr-foot {
+  background: rgba(21, 38, 64, .95);
+  border-top-color: rgba(227, 181, 74, .32);
+}
+.wr-frame[data-slide="0"] { background: #152640; }
+.wr-frame[data-slide="1"] { background: #0A2E22; }
+.wr-frame[data-slide="2"] { background: #0B0E14; }
+.wr-frame[data-slide="3"] { background: #F8F3E6; }
+.wr-frame[data-slide="4"] { background: #152640; }
+.wr-nav {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  color: #fff; background: rgba(255, 255, 255, .14); border-radius: var(--r-round);
+}
+.wr-nav:disabled { opacity: .32; cursor: default; }
+.wr-frame.is-light .wr-nav { color: #2A2620; background: rgba(42, 38, 32, .1); }
+.wr-save {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 var(--s4); font-size: var(--fs-sub); font-weight: 700;
+  color: var(--exit-ink); background: var(--exit); border-radius: var(--r-round);
+}
+.wr-save:hover:not(:disabled) { filter: brightness(1.04); }
+.wr-save:disabled { opacity: .6; }
+.wr-save .ic { width: 18px; height: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-wrap, .wr-body, .wr-bar.is-cur i { animation: none; }
+}

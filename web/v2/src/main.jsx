@@ -19,6 +19,7 @@ import './styles/routes.css';
 import './styles/places.css';
 import './styles/records.css';
 import './styles/extras.css';
+import './styles/wrapped.css';
 import { App } from './app.jsx';
 import { load } from './data/store.js';
 import { loadOutbox } from './data/records.js';

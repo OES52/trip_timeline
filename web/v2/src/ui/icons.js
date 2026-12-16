@@ -61,12 +61,16 @@ import shinkansen from '@phosphor-icons/core/assets/fill/train-regional-fill.svg
 import umbrella from '@phosphor-icons/core/assets/fill/umbrella-fill.svg?raw';
 import cold from '@phosphor-icons/core/assets/fill/thermometer-cold-fill.svg?raw';
 import coat from '@phosphor-icons/core/assets/fill/coat-hanger-fill.svg?raw';
+import dock from '@phosphor-icons/core/assets/fill/squares-four-fill.svg?raw';
+import sparkle from '@phosphor-icons/core/assets/fill/sparkle-fill.svg?raw';
+import calc from '@phosphor-icons/core/assets/fill/calculator-fill.svg?raw';
+import cinema from '@phosphor-icons/core/assets/fill/film-strip-fill.svg?raw';
 
 export const ICONS = {
   clock, path, pin, stamp, nav, walk, train, subway, tram, bus, taxi, plane, boat, car, cable, shinkansen,
   bed, food, coffee, camera, bag, warn, moon, sunset, wallet, map, user, lock, ticket, offline, hourglass,
   sun, cloudSun, cloud, fog, rain, snow, storm, umbrella, cold, coat, list, fit,
-  cube, play, pause, store, toilet, exit, globe, layers,
+  cube, play, pause, store, toilet, exit, globe, layers, dock, sparkle, calc, cinema,
   down, left, right, check, close, reload, out, phone, speaker, qr, copy,
 };
 
