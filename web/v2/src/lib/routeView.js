@@ -207,6 +207,7 @@ export function buildLegDetail(v, leg) {
     const stRowsWithLL = rows.filter(r => r.type === 'station' && r.focusLL);
     const firstStLL = stRowsWithLL[0] ? stRowsWithLL[0].focusLL : null;
     const lastStLL = stRowsWithLL.length ? stRowsWithLL[stRowsWithLL.length - 1].focusLL : null;
+    const normStation = s => String(s || '').trim().replace(/\s+/g, '').replace(/(역|駅|station)$/i, '').toLowerCase();
 
     if (originLL && (!firstStLL || haversine(originLL, firstStLL) > 70)) {
       markers.push({
@@ -220,15 +221,26 @@ export function buildLegDetail(v, leg) {
         color: '#56627A',
         ll: originLL,
         focusId: null,
+        focusIds: [],
       });
     }
 
+    let mergedFocusId = null;
     stRowsWithLL.forEach((r, idx) => {
-      // 도보 환승이지만 두 정거장이 85m 이내로 붙어 있으면 지도 핀이 겹치지 않게 승차 쪽 환승 핀 하나로 합침
+      // 같은 역 안 환승(이름이 같거나 220m 이내 도보 환승)은 환승하차·환승 핀을 하나로 합쳐 겹침 방지
       if (r.kind === '하차 후 환승') {
         const nextSt = stRowsWithLL[idx + 1];
-        if (nextSt && nextSt.kind === '환승' && haversine(r.focusLL, nextSt.focusLL) <= 85) return;
+        if (nextSt && nextSt.kind === '환승') {
+          const sameName = normStation(r.name) !== '' && normStation(r.name) === normStation(nextSt.name);
+          const closeWalk = haversine(r.focusLL, nextSt.focusLL) <= 220;
+          if (sameName || closeWalk) {
+            mergedFocusId = r.focusId;
+            return;
+          }
+        }
       }
+      const focusIds = mergedFocusId ? [mergedFocusId, r.focusId] : [r.focusId];
+      mergedFocusId = null;
       const kind = r.kind === '승차' ? 'board' : r.kind === '하차' ? 'alight' : 'transfer';
       const badge = r.kind === '하차 후 환승' ? '환승하차' : r.kind;
       markers.push({
@@ -242,6 +254,7 @@ export function buildLegDetail(v, leg) {
         color: r.lineColor || MODE_HEX.transit,
         ll: r.focusLL,
         focusId: r.focusId,
+        focusIds,
       });
     });
 
@@ -257,6 +270,7 @@ export function buildLegDetail(v, leg) {
         color: '#1B2536',
         ll: destLL,
         focusId: null,
+        focusIds: [],
       });
     }
 
@@ -273,10 +287,10 @@ export function buildLegDetail(v, leg) {
     : null;
   const markers = [];
   if (originLL) {
-    markers.push({ id: 'mk-origin', kind: 'origin', badge: '출발', name: fromName, ja: '', time: fmtHM(seg.dep), line: '', color: '#56627A', ll: originLL, focusId: 'r-0' });
+    markers.push({ id: 'mk-origin', kind: 'origin', badge: '출발', name: fromName, ja: '', time: fmtHM(seg.dep), line: '', color: '#56627A', ll: originLL, focusId: 'r-0', focusIds: ['r-0'] });
   }
   if (destLL) {
-    markers.push({ id: 'mk-dest', kind: 'dest', badge: '도착', name: toName, ja: '', time: fmtHM(seg.arr), line: '', color: '#1B2536', ll: destLL, focusId: 'r-2' });
+    markers.push({ id: 'mk-dest', kind: 'dest', badge: '도착', name: toName, ja: '', time: fmtHM(seg.arr), line: '', color: '#1B2536', ll: destLL, focusId: 'r-2', focusIds: ['r-2'] });
   }
   const rows = [
     { type: 'station', focusId: 'r-0', name: fromName, ja: '', time: fmtHM(seg.dep), time2: '', nd: false, nd2: false, kind: '출발', c1: color, c2: color, focusLL: originLL, line: '', lineColor: color },
@@ -285,4 +299,100 @@ export function buildLegDetail(v, leg) {
   ];
   const allCoords = fullCoords.concat(markers.map(m => m.ll));
   return { features, markers, rows, allCoords, planeLL };
+}
+
+function rectInterArea(a, b) {
+  const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  const h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * 화면 픽셀 좌표 기준으로 겹치지 않는 역 이름표 배치 오프셋 계산
+ * @param items {{ id:string, x:number, y:number, w:number, h:number, priority:number }[]}
+ * @param vp {{ width:number, height:number, padTop?:number, padRight?:number, padBottom?:number, padLeft?:number }}
+ * @returns {Record<string, { dx:number, dy:number }>}
+ */
+export function layoutPinOffsets(items, vp) {
+  const out = {};
+  if (!items || !items.length) return out;
+  const width = Math.max(200, (vp && vp.width) || 390);
+  const height = Math.max(160, (vp && vp.height) || 320);
+  const padL = (vp && vp.padLeft) || 12;
+  const padR = (vp && vp.padRight) || 60;
+  const padT = (vp && vp.padTop) || 12;
+  const padB = (vp && vp.padBottom) || 12;
+  const maxX = Math.max(padL + 80, width - padR);
+  const maxY = Math.max(padT + 60, height - padB);
+
+  const sorted = items.slice().sort((a, b) => (a.priority - b.priority) || (a.y - b.y) || (a.x - b.x));
+  const placed = [];
+  const GAP = 11;
+  const PAD = 4;
+
+  sorted.forEach(item => {
+    const w = Math.max(48, item.w || 120);
+    const h = Math.max(22, item.h || 26);
+    const w2 = w / 2, h2 = h / 2;
+    const tier1 = h2 + GAP;
+    const tier2 = h * 1.55 + GAP + 6;
+    const sx1 = Math.round(w * 0.3);
+    const sx2 = Math.round(w * 0.34);
+    const slots = [
+      [0, -tier1],
+      [0, tier1],
+      [-sx1, -tier1],
+      [sx1, -tier1],
+      [-sx1, tier1],
+      [sx1, tier1],
+      [w2 + GAP + 2, 0],
+      [-(w2 + GAP + 2), 0],
+      [0, -tier2],
+      [0, tier2],
+      [sx2, -tier2],
+      [-sx2, -tier2],
+      [sx2, tier2],
+      [-sx2, tier2],
+    ];
+
+    let bestDx = 0, bestDy = -tier1, bestScore = Infinity;
+
+    slots.forEach(([rawDx, dy], idx) => {
+      let dx = rawDx;
+      const left = item.x + dx - w2;
+      const right = item.x + dx + w2;
+      const maxNudge = w * 0.35;
+      if (left < padL) dx += Math.min(maxNudge, padL - left);
+      else if (right > maxX) dx -= Math.min(maxNudge, right - maxX);
+
+      const box = [item.x + dx - w2, item.y + dy - h2, item.x + dx + w2, item.y + dy + h2];
+      const padded = [box[0] - PAD, box[1] - PAD, box[2] + PAD, box[3] + PAD];
+
+      let score = idx * 4 + Math.hypot(dx, dy) * 0.15;
+      for (const p of placed) {
+        const area = rectInterArea(padded, p);
+        if (area > 0) score += area * 1000;
+      }
+      for (const o of items) {
+        const dot = [o.x - 7, o.y - 7, o.x + 7, o.y + 7];
+        if (rectInterArea(box, dot) > 0) score += 50000;
+      }
+
+      const inW = Math.max(0, Math.min(box[2], maxX) - Math.max(box[0], padL));
+      const inH = Math.max(0, Math.min(box[3], maxY) - Math.max(box[1], padT));
+      const clipArea = Math.max(0, w * h - inW * inH);
+      score += clipArea * 15;
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestDx = dx;
+        bestDy = dy;
+      }
+    });
+
+    placed.push([item.x + bestDx - w2 - PAD, item.y + bestDy - h2 - PAD, item.x + bestDx + w2 + PAD, item.y + bestDy + h2 + PAD]);
+    out[item.id] = { dx: Math.round(bestDx), dy: Math.round(bestDy) };
+  });
+
+  return out;
 }

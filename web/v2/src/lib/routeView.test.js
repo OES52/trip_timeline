@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView } from './trip.js';
-import { dayRouteLegs, defaultLegId, buildLegDetail } from './routeView.js';
+import { dayRouteLegs, defaultLegId, buildLegDetail, layoutPinOffsets } from './routeView.js';
 
 const raw = () => ({
   dates: ['2026-12-25', '2026-12-26'],
@@ -73,25 +73,61 @@ test('dayRouteLegs · defaultLegId: 이동 중·다음 구간 우선 선택', ()
   assert.equal(defaultLegId(legs, '2'), '2');
 });
 
-test('buildLegDetail: 대중교통 환승 역 핀 분리·poly 없을 때 슬라이스 복원', () => {
+test('buildLegDetail: 같은 역(요도야바시역 ~180m) 환승은 핀 1개로 합치고, 다른 역 환승은 2개로 분리', () => {
   const v = buildView(raw(), raw().users[0]);
   const legs = dayRouteLegs(v, '2026-12-25', { date: '2026-12-25', min: 11 * 60 });
   const d = buildLegDetail(v, legs[0]);
-  // 출발지(난카이 난바) → 280m 떨어짐(출발 핀 생성), 요도야바시 170m 환승(핀 2개), 기온시조→숙소 250m(도착 핀 생성)
+  // 출발지(난카이 난바) → 280m 떨어짐(출발 핀), 요도야바시역 이름 같음(환승 핀 1개로 통합), 기온시조→숙소 250m(도착 핀)
   const badges = d.markers.map(m => m.badge);
-  assert.deepEqual(badges, ['출발', '승차', '환승하차', '환승', '하차', '도착']);
+  assert.deepEqual(badges, ['출발', '승차', '환승', '하차', '도착']);
+  const xfer = d.markers.find(m => m.badge === '환승');
+  assert.equal(xfer.focusIds.length, 2);
   assert.ok(d.features.length >= 2);
   const rideRow = d.rows.find(r => r.type === 'ride');
   assert.equal(rideRow.jfrom, 'なんば駅');
   assert.equal(rideRow.head, '센리추오');
+
+  // 다른 이름의 역 환승(오사카역 → 히가시우메다역 360m)은 핀 2개 유지
+  const r2 = raw();
+  r2.segments[0].steps[1].to = '오사카역';
+  r2.segments[0].steps[3].from = '히가시우메다역';
+  r2.segments[0].steps[3].fromLL = [34.6998, 135.5005];
+  const d2 = buildLegDetail(buildView(r2, r2.users[0]), dayRouteLegs(buildView(r2, r2.users[0]), '2026-12-25', { date: '2026-12-25', min: 11 * 60 })[0]);
+  assert.deepEqual(d2.markers.map(m => m.badge), ['출발', '승차', '환승하차', '환승', '하차', '도착']);
 });
 
-test('buildLegDetail: 출발지/도착지가 역 70m 안이면 중복 출발 핀 생략, 85m 안 환승은 핀 1개로 합침', () => {
+test('buildLegDetail: 출발지/도착지가 역 70m 안이면 중복 출발 핀 생략', () => {
   const r = raw();
   r.points[0].lat = 34.6665; r.points[0].lng = 135.5006; // 승차역과 동일 좌표
-  r.segments[0].steps[3].fromLL = [34.6925, 135.5013];   // 하차역과 15m 거리
   const v = buildView(r, r.users[0]);
   const legs = dayRouteLegs(v, '2026-12-25', { date: '2026-12-25', min: 11 * 60 });
   const d = buildLegDetail(v, legs[0]);
   assert.deepEqual(d.markers.map(m => m.badge), ['승차', '환승', '하차', '도착']);
+});
+
+test('layoutPinOffsets: 인접 핀이 있을 때 이름표 박스가 서로 겹치거나 이웃 점을 가리지 않음', () => {
+  const items = [
+    { id: 'board', x: 180, y: 200, w: 140, h: 26, priority: 2 },
+    { id: 'origin', x: 182, y: 212, w: 120, h: 26, priority: 4 },
+    { id: 'near', x: 205, y: 198, w: 110, h: 26, priority: 3 },
+  ];
+  const off = layoutPinOffsets(items, { width: 390, height: 420, padTop: 12, padRight: 60, padBottom: 24, padLeft: 12 });
+  const rects = items.map(it => {
+    const o = off[it.id];
+    const cx = it.x + o.dx, cy = it.y + o.dy;
+    return [cx - it.w / 2, cy - it.h / 2, cx + it.w / 2, cy + it.h / 2];
+  });
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      const ow = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+      const oh = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+      assert.ok(ow <= 0 || oh <= 0, `pins ${i} and ${j} overlap: ow=${ow}, oh=${oh}`);
+    }
+    for (const dot of items) {
+      const a = rects[i];
+      const inside = dot.x >= a[0] && dot.x <= a[2] && dot.y >= a[1] && dot.y <= a[3];
+      assert.equal(inside, false, `pin ${i} covers dot ${dot.id}`);
+    }
+  }
 });

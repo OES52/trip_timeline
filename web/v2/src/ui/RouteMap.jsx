@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { view } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { dayLines, boundsOf } from '../lib/route.js';
+import { layoutPinOffsets } from '../lib/routeView.js';
 import { onColor } from '../lib/colors.js';
 import { OFM, proxied, LOCALE, hasWebGL, BtnControl, applyMapBase, POI, readPoi } from './MapView.jsx';
 import { Icon } from './Icon.jsx';
@@ -54,7 +55,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
   const box = useRef(null);
   const S = useRef({
     map: null, ml: null, ctl: null, markers: [], plane: null,
-    coords: [], occ: 0, snap: 'wide', needFit: false, fitId: '',
+    coords: [], occ: 0, snap: 'wide', needFit: false, fitId: '', focusKey: '', relayoutRaf: 0,
   }).current;
   S.occ = occludedBottom || 0;
   S.snap = snap;
@@ -69,6 +70,41 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
   const ctlW = () => {
     const el = S.map && S.map.getContainer().querySelector('.maplibregl-ctrl-top-right');
     return el ? el.offsetWidth : 0;
+  };
+
+  const relayoutPins = () => {
+    if (!S.map || !S.markers.length || !box.current) return;
+    const width = box.current.clientWidth, height = box.current.clientHeight;
+    if (!width || !height) return;
+    const fk = S.focusKey;
+    const items = S.markers.map(x => {
+      if (!x.w) { x.w = x.btn.offsetWidth || 130; x.h = x.btn.offsetHeight || 26; }
+      const p = S.map.project([x.ll[1], x.ll[0]]);
+      const isFoc = !!fk && x.focusIds.includes(fk);
+      const pri = isFoc ? 0 : x.kind === 'transfer' ? 1 : x.kind === 'board' ? 2 : x.kind === 'alight' ? 3 : 4;
+      return { id: x.id, x: p.x, y: p.y, w: x.w, h: x.h, priority: pri };
+    });
+    const off = layoutPinOffsets(items, {
+      width,
+      height,
+      padTop: 12,
+      padRight: Math.max(56, ctlW() + 12),
+      padBottom: S.occ + 12,
+      padLeft: 12,
+    });
+    S.markers.forEach(x => {
+      const o = off[x.id];
+      if (!o) return;
+      x.btn.style.setProperty('--ox', o.dx + 'px');
+      x.btn.style.setProperty('--oy', o.dy + 'px');
+      x.lineEl.setAttribute('x2', String(o.dx));
+      x.lineEl.setAttribute('y2', String(o.dy));
+    });
+  };
+
+  const scheduleRelayout = () => {
+    cancelAnimationFrame(S.relayoutRaf);
+    S.relayoutRaf = requestAnimationFrame(relayoutPins);
   };
 
   const fitCoordsNow = (coords, animate, maxZoom = 15.8) => {
@@ -144,6 +180,9 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       map.addControl(ctl, 'top-right');
       map.on('pitchend', () => { if (S.map) set3d(S.map.getPitch() > 5); });
       map.on('click', () => { if (onSelectFocus) onSelectFocus(null); });
+      map.on('zoom', scheduleRelayout);
+      map.on('moveend', scheduleRelayout);
+      map.on('resize', scheduleRelayout);
       S.ctl = ctl;
       S.map = map;
       S.ml = ml;
@@ -151,6 +190,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
     return () => {
       dead = true;
       clearTimeout(timer);
+      cancelAnimationFrame(S.relayoutRaf);
       S.markers.forEach(x => x.marker.remove());
       S.markers = [];
       if (S.plane) { S.plane.remove(); S.plane = null; }
@@ -186,22 +226,43 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
 
     if (detail && detail.markers) {
       S.markers = detail.markers.map(m => {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'stpin is-' + m.kind;
-        el.setAttribute('aria-label', m.badge + ' ' + m.name + (m.line ? ' · ' + m.line : ''));
+        const wrap = document.createElement('div');
+        wrap.className = 'stpin-wrap is-' + m.kind;
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'stpin-stem');
+        svg.setAttribute('viewBox', '-220 -160 440 320');
+        svg.setAttribute('aria-hidden', 'true');
+        const lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        lineEl.setAttribute('x1', '0');
+        lineEl.setAttribute('y1', '0');
+        lineEl.setAttribute('x2', '0');
+        lineEl.setAttribute('y2', '-24');
+        svg.appendChild(lineEl);
+        wrap.appendChild(svg);
+
+        const dot = document.createElement('span');
+        dot.className = 'stpin-dot';
+        dot.style.setProperty('--mc', m.color);
+        dot.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(dot);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'stpin is-' + m.kind;
+        btn.setAttribute('aria-label', m.badge + ' ' + m.name + (m.line ? ' · ' + m.line : ''));
 
         const b = document.createElement('span');
         b.className = 'stpin-b';
         b.style.setProperty('--mc', m.color);
         b.style.setProperty('--mt', onColor(m.color));
         b.textContent = m.badge;
-        el.appendChild(b);
+        btn.appendChild(b);
 
         const n = document.createElement('span');
         n.className = 'stpin-n';
         n.textContent = m.name;
-        el.appendChild(n);
+        btn.appendChild(n);
 
         if (m.line && m.kind !== 'alight') {
           const l = document.createElement('span');
@@ -209,16 +270,30 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
           l.style.setProperty('--mc', m.color);
           l.style.setProperty('--mt', onColor(m.color));
           l.textContent = m.line;
-          el.appendChild(l);
+          btn.appendChild(l);
         }
 
-        el.addEventListener('click', e => {
+        btn.addEventListener('click', e => {
           e.stopPropagation();
           if (m.focusId && onSelectFocus) onSelectFocus(m.focusId);
           else if (S.map) S.map.easeTo({ center: [m.ll[1], m.ll[0]], zoom: 16.2, offset: [0, -Math.round(S.occ / 2)], duration: 400 });
         });
-        const marker = new S.ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([m.ll[1], m.ll[0]]).addTo(map);
-        return { focusId: m.focusId, el, marker };
+        wrap.appendChild(btn);
+
+        const marker = new S.ml.Marker({ element: wrap, anchor: 'center' }).setLngLat([m.ll[1], m.ll[0]]).addTo(map);
+        return {
+          id: m.id,
+          ll: m.ll,
+          kind: m.kind,
+          focusId: m.focusId,
+          focusIds: m.focusIds && m.focusIds.length ? m.focusIds : (m.focusId ? [m.focusId] : []),
+          wrap,
+          btn,
+          lineEl,
+          marker,
+          w: 0,
+          h: 0,
+        };
       });
     }
 
@@ -227,6 +302,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       S.needFit = true;
       S.fitId = legKey;
     }
+    scheduleRelayout();
   }, [phase, gen, legKey]);
 
   // 활성화되거나 구간이 바뀔 때 카메라 맞춤
@@ -239,17 +315,24 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
         S.needFit = false;
         focusOn(focusRow, false);
       }
+      scheduleRelayout();
     });
     return () => cancelAnimationFrame(id);
   }, [phase, active, legKey]);
 
   // 단계·역 포커스 변경 시 선 강조 + 해당 역/단계로 줌
   const focusKey = focusRow ? focusRow.focusId : '';
+  S.focusKey = focusKey;
   useEffect(() => {
     if (phase !== 'ready' || !S.map) return;
     paintFocus(S.map, focusRow && focusRow.stepId ? focusRow.stepId : null);
-    S.markers.forEach(m => m.el.classList.toggle('is-focused', !!focusKey && m.focusId === focusKey));
+    S.markers.forEach(m => {
+      const on = !!focusKey && m.focusIds.includes(focusKey);
+      m.wrap.classList.toggle('is-focused', on);
+      m.btn.classList.toggle('is-focused', on);
+    });
     if (active && !S.needFit) focusOn(focusRow, true);
+    scheduleRelayout();
   }, [phase, gen, focusKey]);
 
   // 반반 <-> 지도 크게 전환 시 보이는 영역 재조정
@@ -259,6 +342,7 @@ export function RouteMap({ date, leg, detail, focusRow, onSelectFocus, active, s
       if (!S.map) return;
       S.map.resize();
       focusOn(focusRow, true);
+      scheduleRelayout();
     }, 200);
     return () => clearTimeout(t);
   }, [snap]);
