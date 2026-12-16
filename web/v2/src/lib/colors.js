@@ -14,6 +14,22 @@ export function cityColor(name) {
   return '';
 }
 
+// 도시별 역 코드·영문명·스탬프 상징 모티프
+const CITY_META = [
+  [/오사카|大阪|Osaka/i, { code: 'OSK', en: 'OSAKA', motif: 'castle' }],
+  [/교토|京都|Kyoto/i, { code: 'KYO', en: 'KYOTO', motif: 'torii' }],
+  [/나라|奈良|Nara/i, { code: 'NAR', en: 'NARA', motif: 'pagoda' }],
+  [/도쿄|東京|Tokyo/i, { code: 'TYO', en: 'TOKYO', motif: 'tower' }],
+  [/요코하마|横浜|Yokohama/i, { code: 'YOK', en: 'YOKOHAMA', motif: 'wave' }],
+  [/가마쿠라|鎌倉|Kamakura/i, { code: 'KMK', en: 'KAMAKURA', motif: 'wave' }],
+  [/고베|神戸|Kobe/i, { code: 'KOB', en: 'KOBE', motif: 'wave' }],
+  [/인천|서울|김포|부산|한국/i, { code: 'SEL', en: 'KOREA', motif: 'plane' }],
+];
+export function cityMeta(name) {
+  for (const [re, m] of CITY_META) if (re.test(name || '')) return m;
+  return { code: 'JPN', en: 'JAPAN', motif: 'rail' };
+}
+
 // 노선 색 (단계 데이터에 색이 없을 때 이름으로 찾음)
 const LINE_COLORS = [
   // 도쿄: JR

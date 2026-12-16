@@ -70,11 +70,19 @@
 .strip-d[aria-pressed="true"] .strip-w { color: inherit; opacity: .8; }
 .strip-d.is-today::before { content: ""; position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--exit); box-shadow: 0 0 0 1.5px var(--ink); }
 
-/* 날짜 표지판 (역명판) */
+/* 날짜 표지판 (일본 역명판 駅名標: 도시 코드 배지 + 큰 날짜 + 레일 띠) */
 .sign { margin: var(--s4) var(--s4) 0; overflow: hidden; text-align: center; background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2); }
-.sign-n { padding-top: var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
-.sign-d { font-size: var(--fs-sign); font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
-.sign-r { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; padding: 2px var(--s3) var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
+.sign-top { display: inline-flex; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s3) var(--s4) 2px; }
+.sign-code {
+  display: grid; place-items: center; width: 46px; height: 46px; padding: 3px 0;
+  line-height: 1; border: 3.5px solid var(--c, var(--ink)); border-radius: 8px; background: var(--plate);
+}
+.sign-code i { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--c, var(--ink)); }
+.sign-code b { font-size: 18px; font-weight: 700; color: var(--ink); }
+.sign-titles { text-align: left; }
+.sign-n { font-size: var(--fs-meta); color: var(--ink-2); letter-spacing: .04em; }
+.sign-d { font-size: var(--fs-sign); font-weight: 700; line-height: 1.18; letter-spacing: -.01em; }
+.sign-r { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; padding: var(--s1) var(--s3) var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
 .sign-r i { margin-right: 6px; font-style: normal; color: var(--ink-3); }
 .sign-w { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--s2); }
 .sign-w .ic { width: 16px; height: 16px; }
@@ -98,29 +106,45 @@
 .wtip.is-rain .ic, .wtip.is-snow .ic { color: var(--info); }
 .wtip.is-cold .ic { color: var(--info); }
 .wtip.is-warm .ic { color: var(--late); }
-.sign-band { display: flex; height: 10px; }
+.sign-band { position: relative; display: flex; height: 12px; }
 .sign-band i { flex: 1; }
+.sign-node {
+  position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  background: var(--plate); border: 4px solid var(--c, var(--ink)); border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--plate);
+}
 .sign-nav { display: flex; justify-content: space-between; }
 .sign-nav button { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
 .sign-nav button:hover { color: var(--ink); }
 .sign-nav .ic { width: 14px; height: 14px; }
 
-/* 하루 승차권 (종이): 그날의 돈과 걷기 */
+/* 하루 승차권 (종이): 일본 경권 지문 + 개표·완주 인장 + 하단 마이크로 바코드 */
 .ticket {
   position: relative; margin: var(--s3) var(--s4) var(--s4); padding: var(--s3) var(--s5);
   color: var(--paper-ink);
-  background: var(--paper) repeating-linear-gradient(-45deg, rgba(120, 90, 40, .045) 0 2px, transparent 2px 6px);
+  background:
+    repeating-linear-gradient(45deg, rgba(120, 90, 40, .035) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, rgba(120, 90, 40, .045) 0 1px, transparent 1px 7px),
+    var(--paper);
   border-radius: 3px;
   /* 양옆 검표 홈 */
   -webkit-mask: radial-gradient(circle 8px at left center, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at right center, #0000 97%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 8px at left center, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at right center, #0000 97%, #000) right / 51% 100% no-repeat;
 }
 .ticket-top { display: flex; justify-content: space-between; padding-bottom: var(--s2); font-size: var(--fs-meta); letter-spacing: .06em; color: var(--paper-ink-2); border-bottom: 1.5px dashed var(--paper-line); }
-.ticket-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3) var(--s2); padding: var(--s3) 0; }
+.ticket-seal {
+  position: absolute; right: 20px; top: 34px; width: 76px; height: 40px;
+  color: var(--info); opacity: .72; transform: rotate(-11deg); pointer-events: none;
+}
+.ticket-seal.is-used { color: var(--seal); opacity: .82; }
+.ticket-figs { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3) var(--s2); padding: var(--s3) 0; }
 .ticket-figs dt { font-size: var(--fs-meta); color: var(--paper-ink-2); }
-.ticket-figs dd { font-size: var(--fs-time); font-weight: 600; line-height: 1.15; }
+.ticket-figs dd { font-size: var(--fs-time); font-weight: 700; line-height: 1.15; }
 .ticket-figs dd.is-due { color: var(--late); }
 .ticket-notes { display: grid; gap: 2px; padding-top: var(--s2); font-size: var(--fs-sub); color: var(--paper-ink-2); border-top: 1.5px dashed var(--paper-line); }
+.ticket-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s2); padding-top: var(--s2); border-top: 1px dashed var(--paper-line); color: var(--paper-ink-2); opacity: .76; }
+.ticket-bar svg { width: 112px; height: 14px; flex: none; }
+.ticket-bar span { font-size: var(--fs-meta); letter-spacing: .06em; white-space: nowrap; }
 
 /* 넓은 화면: 타임라인도 판 하나로 */
 @media (min-width: 640px) {

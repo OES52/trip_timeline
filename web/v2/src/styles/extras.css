@@ -94,7 +94,7 @@
 .bsheet-m { font-size: var(--fs-sub); color: var(--ink-2); }
 .bsheet-no { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); background: var(--plate-2); border-radius: var(--r-plate); }
 .bsheet-no span { grid-column: 1; font-size: var(--fs-meta); color: var(--ink-2); }
-.bsheet-no b { grid-column: 1; font-size: var(--fs-time); font-weight: 600; line-height: 1.2; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
+.bsheet-no b { grid-column: 1; font-family: var(--font-mono); font-size: var(--fs-time); font-weight: 700; line-height: 1.2; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
 .bsheet-no .btn { grid-column: 2; grid-row: 1 / span 2; }
 /* 티켓 그림: 흰 바탕에 꽉 차게 (QR 읽기 쉽게). 누르면 핀치 줌 */
 .bsheet-zoom { position: relative; display: block; width: 100%; border-radius: var(--r-plate); overflow: hidden; }

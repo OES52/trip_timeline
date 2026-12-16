@@ -27,7 +27,7 @@ function RpPop({ item, out }) {
       )}
       {item.isStamp ? (
         <div class={'rp-pop-stamp' + (item.photo ? ' is-sm' : '')}>
-          <Stamp name={item.name} type={item.type} sub={item.sub} seed={item.seed} rare={item.rare} />
+          <Stamp name={item.name} type={item.type} sub={item.sub} seed={item.seed} rare={item.rare} city={item.city} />
         </div>
       ) : (
         <span class="rp-pop-badge" aria-hidden="true"><Icon name="check" /></span>
@@ -54,6 +54,7 @@ function buildPopMap(v, date) {
       ll: [p.lat, p.lng],
       name: pname(v, p),
       type: (pl && pl.type) || '기타',
+      city: (pl && pl.city) || '',
       sub: md(p.date),
       seed: sk,
       rare: rareBySlot.get(sk) || '',

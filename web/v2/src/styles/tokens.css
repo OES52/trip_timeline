@@ -66,6 +66,7 @@
   /* ── 글자 ── */
   --font-ui: "LINE Seed KR", "Pretendard JP Variable", system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-num: "Barlow Semi Condensed", "LINE Seed KR", system-ui, sans-serif;   /* 시각·금액·번호 */
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;                        /* 여권 MRZ·승차권 일련번호·역 코드 */
   --font-led: "Galmuri11", "DotGothic16", ui-monospace, monospace;
   --fs-meta: 12px;
   --fs-sub: 14px;

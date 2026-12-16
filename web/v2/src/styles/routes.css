@@ -55,6 +55,49 @@
 .rhead-warn p { display: flex; align-items: flex-start; gap: 6px; }
 .rhead-warn .ic { width: 15px; height: 15px; margin-top: 2px; }
 
+/* 인트레인 LCD 스타일 가로 환승 노선도 */
+.rdiag {
+  margin-top: var(--s1); padding: var(--s2) var(--s3); overflow-x: auto; scrollbar-width: none;
+  background: var(--plate-2); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair);
+}
+.rdiag::-webkit-scrollbar { display: none; }
+.rdiag-track { display: inline-flex; align-items: flex-end; gap: 0; min-width: 100%; }
+.rd-st {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 56px; max-width: 78px; min-height: 44px; padding: 2px 3px; border-radius: 4px;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.rd-st:hover, .rd-seg:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.rd-st[aria-pressed="true"], .rd-seg[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--info);
+}
+.rd-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--plate); border: 3px solid var(--sc, var(--ink));
+}
+.rd-st.is-end .rd-dot { background: var(--ink); border-color: var(--ink); }
+.rd-st.is-xfer .rd-dot {
+  width: 14px; height: 14px; background: var(--exit); border: 3px solid var(--exit-ink);
+  box-shadow: 0 0 0 2px var(--plate);
+}
+.rd-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; text-align: center; color: var(--ink); }
+.rd-seg {
+  flex: 1 0 68px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px;
+  min-height: 44px; padding: 2px 4px 16px; border-radius: 4px;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.rd-pill { display: inline-flex; align-items: center; gap: 3px; max-width: 108px; font-size: 12px; line-height: 1.15; white-space: nowrap; }
+.rd-line { overflow: hidden; text-overflow: ellipsis; max-width: 74px; padding: 1px 5px; font-weight: 700; color: var(--st, #fff); background: var(--sc, var(--mode-transit)); border-radius: 3px; }
+.rd-seg.is-walk .rd-line { color: var(--ink-2); background: transparent; padding: 0; }
+.rd-pill span { color: var(--ink-2); font-weight: 600; }
+.rd-rail {
+  position: relative; display: grid; place-items: center; width: 100%; height: 6px;
+  color: var(--st, #fff); background: var(--sc, var(--mode-transit)); border-radius: var(--r-round);
+}
+.rd-rail svg { width: 8px; height: 8px; }
+.rd-seg.is-walk .rd-rail { height: 0; border-top: 3px dashed var(--sc, var(--mode-walk)); background: none; border-radius: 0; }
+
 .rhint { padding: var(--s3) var(--s4) var(--s2); font-size: var(--fs-meta); color: var(--ink-2); }
 
 /* 승차·환승·하차·노선 단계 목록 */

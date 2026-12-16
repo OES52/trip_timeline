@@ -145,7 +145,10 @@ export function Board() {
   if (!range) return <section class="board"><div class="b-main"><p class="count-sub">일정이 없음</p></div></section>;
 
   const head = (
-    <div class="bhead"><span>旅程案内 · 여행 안내</span><span class="clock">{tokyoClock(now)}</span></div>
+    <div class="bhead">
+      <span class="bhead-l"><i class="led-live" aria-hidden="true" />旅程案内 · 여행 안내</span>
+      <span class="clock">{tokyoClock(now)}</span>
+    </div>
   );
 
   // 여행 전: 카운트다운
@@ -239,7 +242,20 @@ export function Board() {
           </button>
         )}
         {!cur && !next && <p class="count-sub">오늘 일정 끝. 푹 쉬기</p>}
-        <p class="bfoot">일본 시간 기준</p>
+        {(() => {
+          const all = dayPoints(v, nt.date);
+          if (!all.length) return <p class="bfoot">일본 시간 기준</p>;
+          const doneN = all.filter(p => isVisited(v, p)).length;
+          const lit = Math.round((doneN / all.length) * 10);
+          return (
+            <div class="bmeter" aria-label={'오늘 방문 ' + doneN + ' / ' + all.length}>
+              <span class="bmeter-cells" aria-hidden="true">
+                {Array.from({ length: 10 }, (_, k) => <i key={k} class={k < lit ? 'is-on' : ''} />)}
+              </span>
+              <span>오늘 {doneN}/{all.length} · 일본 시간 기준</span>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

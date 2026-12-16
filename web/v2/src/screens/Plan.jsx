@@ -6,6 +6,7 @@ import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, planView, setPlanView } from '../data/store.js';
 import { dayLabel } from '../lib/time.js';
 import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips } from '../lib/trip.js';
+import { cityMeta } from '../lib/colors.js';
 import { money, YEN, WON } from '../lib/money.js';
 import { haptic } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
@@ -17,18 +18,28 @@ import { DayPassBar } from '../ui/Extras.jsx';
 import { weatherInfo } from '../ui/icons.js';
 import { useWide } from '../ui/hooks.js';
 
-/** 날짜 표지판: 역명판처럼 가운데 큰 날짜, 아래 도시색 띠, 양옆에 앞뒤 날짜 */
+/** 날짜 표지판: 일본 역명판(駅名標)처럼 도시 코드 배지 + 큰 날짜 + 방향 화살표 레일 띠 + 앞뒤 날짜 */
 function DaySign({ v, date }) {
   const i = v.dates.indexOf(date);
   const route = dayRoute(v, date);
+  const mainCity = dayCity(v, date);
+  const meta = cityMeta(mainCity.name);
   const prev = v.dates[i - 1], next = v.dates[i + 1];
   const w = v.weather && v.weather[date];
   const tips = weatherTips(w);
   const band = route.length ? route : [{ name: '', color: '' }];
   return (
-    <section class="sign" aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
-      <p class="sign-n">{i + 1}일차</p>
-      <h1 class="sign-d">{dayLabel(date)}</h1>
+    <section class="sign" style={{ '--c': mainCity.color || 'var(--ink)' }} aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
+      <div class="sign-top">
+        <span class="sign-code mono" aria-hidden="true">
+          <i>{meta.code}</i>
+          <b>{String(i + 1).padStart(2, '0')}</b>
+        </span>
+        <div class="sign-titles">
+          <p class="sign-n">{i + 1}일차 · <span class="mono">{meta.en}</span></p>
+          <h1 class="sign-d">{dayLabel(date)}</h1>
+        </div>
+      </div>
       <p class="sign-r">
         {route.map((c, k) => <span key={k}>{k > 0 && <i aria-hidden="true">›</i>}{c.name}</span>)}
         {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span></span>}
@@ -40,6 +51,7 @@ function DaySign({ v, date }) {
       )}
       <div class="sign-band" aria-hidden="true">
         {band.map((c, k) => <i key={k} style={{ background: c.color || 'var(--ink-3)' }} />)}
+        <span class="sign-node" />
       </div>
       <div class="sign-nav">
         {prev
@@ -53,15 +65,39 @@ function DaySign({ v, date }) {
   );
 }
 
-/** 하루 승차권: 그날의 돈과 걷기 (종이 = 돈·기록) */
+/** 승차권 하단 SVG 마이크로 바코드 (날짜 시드로 고정 무늬) */
+function TicketBarcode({ seed, code }) {
+  let h = 0;
+  for (const ch of String(seed || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const bars = [];
+  let x = 0;
+  while (x < 132) {
+    h = (h * 1103515245 + 12345) >>> 0;
+    const w = 1 + ((h >>> 28) % 3);
+    bars.push({ x, w });
+    x += w + 1 + ((h >>> 25) % 2);
+  }
+  return (
+    <div class="ticket-bar" aria-hidden="true">
+      <svg viewBox="0 0 132 14" preserveAspectRatio="none">
+        {bars.map((b, k) => <rect key={k} x={b.x} y="0" width={b.w} height="14" fill="currentColor" />)}
+      </svg>
+      <span class="mono">{code}</span>
+    </div>
+  );
+}
+
+/** 하루 승차권: 그날의 돈과 걷기 (종이 = 돈·기록, 개표/완주 도장 + 지문 + 바코드) */
 function DayTicket({ v, date }) {
   const i = v.dates.indexOf(date);
+  const route = dayRoute(v, date);
   const sp = daySpend(v, date);
   const fare = dayFare(v, date);
   const act = dayActual(v, date);
   const walk = dayWalk(v, date);
   const pts = dayPoints(v, date);
   const visited = pts.filter(p => isVisited(v, p)).length;
+  const allDone = pts.length > 0 && visited >= pts.length;
   const figs = [];
   if (sp.total > 0) {
     figs.push(['1인당', money(sp.total, v.rate)]);
@@ -78,13 +114,28 @@ function DayTicket({ v, date }) {
   if (walk && walk.min) notes.push('걷는 시간 ' + walk.min + '분' + (walk.many ? ', 많이 걷는 날' : ''));
   if (act.has && act.plan) notes.push('계획 ' + YEN(act.plan) + ' 대비 ' + (act.actual > act.plan ? YEN(act.actual - act.plan) + ' 초과' : YEN(act.plan - act.actual) + ' 남음'));
   if (visited) notes.push('방문 ' + visited + ' / ' + pts.length);
+  const codes = route.map(c => cityMeta(c.name).code);
+  const routeCode = codes.length > 1 ? codes[0] + '▶' + codes[codes.length - 1] : (codes[0] || 'JPN');
   return (
-    <section class="ticket" aria-label="이날 비용과 걷기">
-      <p class="ticket-top"><span>乗車券 · {i + 1}일차</span><span class="num">No.{String(i + 1).padStart(4, '0')}</span></p>
+    <section class={'ticket' + (allDone ? ' is-used' : visited > 0 ? ' is-riding' : '')} aria-label="이날 비용과 걷기">
+      <p class="ticket-top">
+        <span>乗車券 · {i + 1}일차</span>
+        <span class="mono">No.{String(i + 1).padStart(4, '0')}</span>
+      </p>
+      {visited > 0 && (
+        <svg class={'ticket-seal' + (allDone ? ' is-used' : '')} viewBox="0 0 88 46" aria-hidden="true">
+          <rect x="3" y="3" width="82" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="2.5" />
+          <rect x="7" y="7" width="74" height="32" rx="16" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2" />
+          <text x="44" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor" letter-spacing="2">
+            {allDone ? '使用済' : '乗車中'}
+          </text>
+        </svg>
+      )}
       <dl class="ticket-figs">
         {figs.map(([k, val, tone]) => <div key={k}><dt>{k}</dt><dd class={'num' + (tone ? ' is-' + tone : '')}>{val}</dd></div>)}
       </dl>
       {notes.length > 0 && <ul class="ticket-notes">{notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
+      <TicketBarcode seed={date + routeCode} code={routeCode + ' · ' + date.replace(/-/g, '')} />
     </section>
   );
 }
