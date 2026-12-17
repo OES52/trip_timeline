@@ -86,6 +86,39 @@
 .sign-r i { margin-right: 6px; font-style: normal; color: var(--ink-3); }
 .sign-w { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--s2); }
 .sign-w .ic { width: 16px; height: 16px; }
+
+/* 날씨 연출: 비·눈 예보면 표지판 판 위(글자 아래)에 빗줄기·눈송이 (weatherFx)
+   120px 무늬를 딱 그만큼 내려서 끊김 없이 반복. 센 비·많은 눈은 어긋난 무늬 한 겹 더.
+   움직임 줄이기·절전 모드에서는 멈춘 무늬만. 반복 연출이라 모션 시간 규칙의 예외 */
+.sign.wx { position: relative; isolation: isolate; }
+.sign.wx::after, .sign.wx.is-heavy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -160px -80px 0;
+  pointer-events: none;
+  background: var(--wx-c);
+  opacity: var(--wx-o);
+  -webkit-mask: var(--wx-tile) 0 0 / 120px 120px repeat;
+          mask: var(--wx-tile) 0 0 / 120px 120px repeat;
+}
+.sign.wx.is-heavy::before {
+  -webkit-mask-position: 60px 44px;
+          mask-position: 60px 44px;
+  opacity: calc(var(--wx-o) * .7);
+}
+.sign.wx-rain { --wx-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' stroke='black' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M10 4v13M34 50v11M52 16v15M70 72v12M88 28v13M106 86v11M116 6v12M22 94v14M60 104v10M96 58v12M42 78v9M78 0v10'/%3E%3Cpath stroke-opacity='.5' d='M4 60v9M28 22v8M64 40v9M84 104v9M112 44v8M48 112v8'/%3E%3C/svg%3E"); --wx-c: var(--info); --wx-o: .26; }
+.sign.wx-snow { --wx-c: color-mix(in srgb, var(--info) 40%, var(--ink-3)); --wx-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='12' cy='10' r='2.2'/%3E%3Ccircle cx='46' cy='34' r='1.6'/%3E%3Ccircle cx='80' cy='14' r='2.6'/%3E%3Ccircle cx='106' cy='48' r='1.8'/%3E%3Ccircle cx='26' cy='66' r='2.4'/%3E%3Ccircle cx='62' cy='88' r='1.5'/%3E%3Ccircle cx='94' cy='96' r='2.2'/%3E%3Ccircle cx='8' cy='108' r='1.6'/%3E%3Ccircle cx='54' cy='58' r='2'/%3E%3Ccircle cx='116' cy='112' r='1.4'/%3E%3C/svg%3E"); --wx-o: .55; }
+.sign.wx-rain::after, .sign.wx-rain.is-heavy::before { transform: rotate(12deg); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) .sign.wx-rain::after { animation: wx-rain 700ms linear infinite; }
+  html:not([data-lite]) .sign.wx-rain.is-heavy::before { animation: wx-rain 480ms linear infinite; }
+  html:not([data-lite]) .sign.wx-snow::after { animation: wx-fall 7s linear infinite, wx-sway 3.2s ease-in-out infinite alternate; }
+  html:not([data-lite]) .sign.wx-snow.is-heavy::before { animation: wx-fall 5s linear infinite, wx-sway 2.6s ease-in-out infinite alternate-reverse; }
+}
+@keyframes wx-rain { from { transform: rotate(12deg) translateY(0); } to { transform: rotate(12deg) translateY(120px); } }
+@keyframes wx-fall { from { transform: translateY(0); } to { transform: translateY(120px); } }
+@keyframes wx-sway { from { translate: -6px 0; } to { translate: 6px 0; } }
 .sign-tips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 var(--s3) var(--s3); }
 .today-w { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: var(--s3); border-bottom: 1px dashed var(--hair-2); }
 .today-w.is-alone { margin: var(--s4) var(--s4) 0; padding: var(--s2) var(--s3); border: 0; background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair-2); }

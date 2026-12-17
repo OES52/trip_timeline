@@ -9,7 +9,7 @@ import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../dat
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
 import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, boardSkin, setBoardSkin, BOARD_SKINS, haptic, playSound, withViewTransition } from '../lib/fx.js';
 import { theme, setTheme, THEME_MODES, citySync, setCitySync, fontScale, setFontScale, FONT_SCALES } from '../lib/theme.js';
-import { liteMode, setLiteMode, LITE_MODES, liteOn, liteNote } from '../lib/power.js';
+import { liteMode, setLiteMode, LITE_MODES, liteOn, liteNote, slowNet, netNote } from '../lib/power.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -100,6 +100,8 @@ function LiteSet() {
         ))}
       </div>
       <p class="set-note" role="status">{liteNote.value}</p>
+      <p class="set-sub">느린 인터넷 {slowNet.value && <em class="tag tag-ok">켜짐</em>}</p>
+      <p class="set-note" role="status">{netNote.value}</p>
     </section>
   );
 }

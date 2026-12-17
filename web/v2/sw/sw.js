@@ -2,7 +2,7 @@
  *  vite.config.js가 빌드 때 버전·미리 저장 목록(아래 두 상수)을 채워서 dist/sw.js로 만듦
  *  - 화면 이동(/v2/…): 네트워크 먼저(4초), 안 되면 저장해 둔 index.html
  *  - /v2/assets/*: 저장본 먼저 (이름에 해시가 붙어 있어서 내용이 안 바뀜). 미리 저장 목록은 설치 때 받아 둠
- *  - /api/photo: 저장본 먼저 (예전 화면과 같은 저장소를 같이 씀)
+ *  - /api/photo: 저장본 먼저 (예전 화면과 같은 저장소를 같이 씀). 폭만 다른 같은 사진(480·960)끼리 서로 대신함
  *  - /api/map/ofm/*: 저장본 먼저 (지도 스타일·타일·글꼴. "오프라인 준비"로 미리 받아 둘 수 있음)
  *  - 나머지 /api/*: 손대지 않음 (일정 데이터는 화면이 IndexedDB에 직접 저장) */
 const VERSION = '__VERSION__';
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
   const p = url.pathname;
   if (req.mode === 'navigate' && p.indexOf('/v2') === 0) { e.respondWith(navigate(req)); return; }
   if (p.indexOf('/v2/assets/') === 0) { e.respondWith(cacheFirst(req, ASSETS, 0, true)); return; }
-  if (p === '/api/photo') { e.respondWith(cacheFirst(req, PHOTOS, PHOTO_MAX)); return; }
+  if (p === '/api/photo') { e.respondWith(photo(req)); return; }
   if (p.indexOf('/api/map/ofm/') === 0) { e.respondWith(cacheFirst(req, MAP, MAP_MAX)); return; }
   if (p.indexOf('/icons/') === 0) { e.respondWith(cacheFirst(req, ASSETS, 0)); return; }
 });
@@ -68,6 +68,20 @@ async function navigate(req) {
     const c = await caches.open(ASSETS);
     return (await c.match('/v2/index.html')) || Response.error();
   }
+}
+
+// 장소 사진은 폭(w=480 느린 인터넷용 / 960 보통)만 다른 같은 사진이 있음
+//  작은 사진을 찾는데 큰 저장본이 있으면 그걸 바로 씀 (느린 인터넷에서 새로 받는 것보다 빠름)
+//  큰 사진을 못 받으면(인터넷 끊김) 작은 저장본이라도 씀
+async function photo(req) {
+  const c = await caches.open(PHOTOS);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  const m = /[?&]w=(480|960)(?=&|$)/.exec(req.url);
+  const alt = m ? await c.match(req.url.replace(/([?&]w=)(480|960)(?=&|$)/, '$1' + (m[1] === '480' ? '960' : '480'))) : null;
+  if (alt && m[1] === '480') return alt;
+  const res = await cacheFirst(req, PHOTOS, PHOTO_MAX);
+  return res.ok || !alt ? res : alt;
 }
 
 async function cacheFirst(req, name, max, byPath) {

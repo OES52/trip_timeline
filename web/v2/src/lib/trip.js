@@ -494,4 +494,17 @@ export function weatherTips(w) {
   return tips;
 }
 
+/** 날짜 표지판 날씨 연출: 비·눈 예보면 { kind: 'rain'|'snow', heavy }, 아니면 null.
+ *  비 확률이 30% 아래면 연출 안 함 (아이콘·숫자로 충분). 센 비(63·65·67·81·82·뇌우)·많은 눈(73·75·86)은 heavy */
+export function weatherFx(w) {
+  if (!w || typeof w !== 'object' || w.code == null || isNaN(w.code)) return null;
+  const code = Number(w.code);
+  const pop = w.pop != null && !isNaN(w.pop) ? Number(w.pop) : null;
+  if (pop != null && pop < 30) return null;
+  const snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+  const rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+  if (!snow && !rain) return null;
+  return { kind: snow ? 'snow' : 'rain', heavy: [63, 65, 67, 81, 82, 95, 96, 99, 73, 75, 86].includes(code) };
+}
+
 export { hhmm };

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, pick, planView, setPlanView } from '../data/store.js';
 import { dayLabel } from '../lib/time.js';
-import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips } from '../lib/trip.js';
+import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips, weatherFx } from '../lib/trip.js';
 import { simulateDayDelay } from '../lib/delaySim.js';
 import { cityMeta } from '../lib/colors.js';
 import { money, YEN, WON } from '../lib/money.js';
@@ -30,9 +30,10 @@ function DaySign({ v, date }) {
   const prev = v.dates[i - 1], next = v.dates[i + 1];
   const w = v.weather && v.weather[date];
   const tips = weatherTips(w);
+  const fx = weatherFx(w);   // 비·눈 예보면 표지판에 빗줄기·눈송이 (장식, 화면 읽기에는 안 읽힘)
   const band = route.length ? route : [{ name: '', color: '' }];
   return (
-    <section class="sign" style={{ '--c': mainCity.color || 'var(--ink)' }} aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
+    <section class={'sign' + (fx ? ' wx wx-' + fx.kind + (fx.heavy ? ' is-heavy' : '') : '')} style={{ '--c': mainCity.color || 'var(--ink)' }} aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
       <div class="sign-top">
         <span class="sign-code mono" aria-hidden="true">
           <i>{meta.code}</i>

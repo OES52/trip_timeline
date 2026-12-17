@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
+import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
 
 // 이틀짜리 작은 여행
 const raw = () => ({
@@ -310,4 +310,19 @@ test('weatherTips: 강수확률·눈·영하·일교차 기준 우산/복장 팁
   assert.equal(snowGap[0].kind, 'snow');
   assert.match(snowGap[0].text, /눈 예보/);
   assert.match(snowGap[1].text, /일교차 11°/);
+});
+
+test('weatherFx: 비·눈 예보만 연출, 비 확률 30% 아래는 안 함, 센 비·많은 눈은 heavy', () => {
+  assert.equal(weatherFx(null), null);
+  assert.equal(weatherFx({ code: 0, pop: 0 }), null);          // 맑음
+  assert.equal(weatherFx({ code: 3, pop: 50 }), null);         // 흐림 (확률이 높아도 코드가 비가 아니면 안 함)
+  assert.equal(weatherFx({ code: 61, pop: 20 }), null);        // 약한 비지만 확률 낮음
+  assert.deepEqual(weatherFx({ code: 61, pop: 30 }), { kind: 'rain', heavy: false });
+  assert.deepEqual(weatherFx({ code: 53 }), { kind: 'rain', heavy: false });   // 이슬비, 확률 모름
+  assert.deepEqual(weatherFx({ code: 65, pop: 90 }), { kind: 'rain', heavy: true });
+  assert.deepEqual(weatherFx({ code: 81, pop: 60 }), { kind: 'rain', heavy: true });
+  assert.deepEqual(weatherFx({ code: 95, pop: 70 }), { kind: 'rain', heavy: true });  // 뇌우
+  assert.deepEqual(weatherFx({ code: 71, pop: 40 }), { kind: 'snow', heavy: false });
+  assert.deepEqual(weatherFx({ code: 75, pop: 80 }), { kind: 'snow', heavy: true });
+  assert.deepEqual(weatherFx({ code: 85, pop: 50 }), { kind: 'snow', heavy: false });
 });

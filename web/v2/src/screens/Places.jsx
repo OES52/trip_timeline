@@ -7,7 +7,8 @@ import { dayLabel, fmtDur } from '../lib/time.js';
 import { vk, isVisited } from '../lib/trip.js';
 import { hoursFor, closedOn } from '../lib/hours.js';
 import { costText } from '../lib/money.js';
-import { navUrl, photoUrl, PHOTO_THUMB, PHOTO_FULL } from '../lib/geo.js';
+import { navUrl, photoUrl, PHOTO_THUMB, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js';
+import { slowNet } from '../lib/power.js';
 import { filterPlaces, groupPlaces, cityList, visitsOf, placeStatus, placeName, TYPE_ORDER } from '../lib/places.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
@@ -91,7 +92,7 @@ function PlaceSheet({ v, pl, onClose }) {
   const h = date ? hoursFor(pl.hours, date) : null;
   const cost = costText(pl);
   const imgRefs = useRef([]);
-  const photos = (pl.photos || []).map(u => photoUrl(u, PHOTO_FULL));
+  const photos = (pl.photos || []).map(u => photoUrl(u, slowNet.value ? PHOTO_SLOW : PHOTO_FULL));
   const facts = [];
   if (pl.hours) facts.push(['영업', h ? (h.closed ? '휴무' : h.text) + (h.label ? ' (' + h.label + ')' : '') + (date ? ' · ' + dayLabel(date) + ' 기준' : '') : pl.hours]);
   if (pl.closed) facts.push(['휴무', pl.closed]);

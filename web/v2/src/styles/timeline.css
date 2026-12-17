@@ -174,6 +174,10 @@
 .sun-l { grid-column: 3 / 5; grid-row: 1; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sun-l .ic { width: 16px; height: 16px; }
 .sun-l::after { content: ""; flex: 1; height: 1px; background: var(--hair-2); }
+/* 1월 1일 첫 일출(初日の出): 붉은 해 + 붉은 선이 오른쪽으로 옅어짐 */
+.sunline.is-first .sun-l { font-weight: 600; color: var(--ink); }
+.sunline.is-first .sun-l .ic { color: var(--seal); }
+.sunline.is-first .sun-l::after { height: 2px; background: linear-gradient(90deg, var(--seal), transparent); }
 
 /* ── 기록 버튼 (도착·일정 종료·도장·지출) ── */
 .rec { display: flex; flex-wrap: wrap; gap: var(--s2); }
