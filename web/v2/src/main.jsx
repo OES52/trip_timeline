@@ -21,6 +21,7 @@ import './styles/records.css';
 import './styles/extras.css';
 import './styles/wrapped.css';
 import './styles/polish.css';
+import './styles/chromium.css';
 import './styles/lite.css';
 import { App } from './app.jsx';
 import { load } from './data/store.js';

@@ -15,6 +15,7 @@ import { DayStrip } from '../ui/DayStrip.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
 import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { TipIcon } from '../ui/TipIcon.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
 import { RollingNum } from '../ui/RollingNum.jsx';
 import { weatherInfo } from '../ui/icons.js';
@@ -44,7 +45,7 @@ function DaySign({ v, date }) {
       </div>
       <p class="sign-r">
         {route.map((c, k) => <span key={k}>{k > 0 && <i aria-hidden="true">›</i>}{c.name}</span>)}
-        {w && <span class="sign-w"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span></span>}
+        {w && <span class="sign-w"><TipIcon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span></span>}
       </p>
       {tips.length > 0 && (
         <div class="sign-tips">

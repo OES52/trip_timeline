@@ -1,0 +1,121 @@
+/* 크롬 계열(갤럭시 삼성 인터넷·크롬·Yandex) 최신 기능. 전부 @supports로 감싸서
+   모르는 브라우저는 지금 모양 그대로. 절전 모드(lite.css)는 이 파일 뒤에 불러옴 */
+
+/* ── 가로 스크롤 띠: 더 있는 쪽만 흐리게 (스크롤 위치로 양끝 페이드 폭을 바꿈) ──
+   맨 앞이면 오른쪽만, 중간이면 양쪽, 맨 끝이면 왼쪽만. 넘치지 않는 띠는 페이드 없음 */
+@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+@supports (animation-timeline: scroll(self inline)) {
+  html:not([data-lite]) :is(.strip, .rlegs, .mapall-l, .rdiag) {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    animation: edge-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+  @keyframes edge-fade {
+    0% { --fade-l: 0px; --fade-r: 22px; }
+    6% { --fade-l: 22px; }
+    94% { --fade-r: 22px; }
+    100% { --fade-l: 22px; --fade-r: 0px; }
+  }
+}
+
+/* ── 일정 목록: 내려 읽는 중이면 손잡이 밑에 그림자 (scroll-state 컨테이너 쿼리) ──
+   맨 위에서는 평평하고, 조금이라도 내리면 내용이 손잡이 밑으로 들어간다는 걸 보여 줌 */
+@supports (container-type: scroll-state) {
+  .plan-list { container-type: scroll-state; }
+  .plan-in::before {
+    content: "";
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: 12px;
+    margin-bottom: -12px;
+    pointer-events: none;
+    background: linear-gradient(rgb(var(--shadow-rgb) / calc(.16 * var(--shadow-k))), transparent);
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+  @container scroll-state(scrollable: top) {
+    .plan-in::before { opacity: 1; }
+  }
+}
+
+/* ── 승차권·돈 요약 종이: 모서리를 안으로 파낸 검표 모서리 (corner-shape) ── */
+@supports (corner-shape: scoop) {
+  .ticket { border-radius: 10px; corner-shape: scoop; }
+  .msum { border-radius: 12px; corner-shape: scoop; }
+}
+
+/* ── 장소 사진 넘기기: 몇 번째 사진인지 점으로 (CSS 캐러셀 ::scroll-marker) ──
+   점을 누르면 그 사진으로 넘어감. 사진이 한 장이면 점 없음 */
+@supports selector(::scroll-marker) {
+  .psheet-ph { scroll-marker-group: after; }
+  .psheet-ph:has(> .psheet-ph-btn:only-child) { scroll-marker-group: none; }
+  .psheet-ph::scroll-marker-group {
+    display: flex;
+    justify-content: center;
+    margin-top: calc(var(--s3) * -1);
+  }
+  .psheet-ph-btn::scroll-marker {
+    content: "";
+    width: 8px;
+    height: 8px;
+    padding: var(--s2);
+    background-color: var(--ink-3);
+    background-clip: content-box;
+    border-radius: var(--r-round);
+    opacity: .5;
+    transition: width var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+  }
+  .psheet-ph-btn::scroll-marker:target-current {
+    width: 20px;
+    background-color: var(--ink);
+    opacity: 1;
+  }
+}
+
+/* ── 누르면 뜻이 뜨는 아이콘 (TipIcon: Popover API + 앵커 위치) ── */
+.tipbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-round);
+}
+/* 눈에 보이는 크기는 그대로, 누르는 영역만 사방 15px 넓힘 */
+.tipbtn::before { content: ""; position: absolute; inset: -15px; }
+
+.tip { display: none; }
+.tip:popover-open { display: block; }
+.tip {
+  max-width: min(260px, calc(100vw - var(--s6)));
+  margin: auto;
+  padding: 6px var(--s3);
+  font-size: var(--fs-sub);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--plate);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--r-plate);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease), display var(--t-fast) allow-discrete, overlay var(--t-fast) allow-discrete;
+}
+.tip:popover-open { opacity: 1; }
+@starting-style {
+  .tip:popover-open { opacity: 0; }
+}
+@supports (anchor-name: --a) {
+  .tip {
+    inset: auto;
+    margin: 0 0 var(--s2);
+    inset-area: top;
+    position-area: top;
+    position-try-options: flip-block;
+    position-try-fallbacks: flip-block;
+  }
+}
