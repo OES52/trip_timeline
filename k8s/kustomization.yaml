@@ -7,6 +7,6 @@ resources:
   - trip-api.yaml
 images:
   - name: ghcr.io/oes52/trip-web
-    newTag: fab89d448afeb552964bc2ffe33568071728ec69
+    newTag: ed047078ae1fe5cec7c4e2c59ea9b9850f271624
   - name: ghcr.io/oes52/trip-api
     newTag: 66b88f836032bb2cb7dd2b0d80414b323ba4efc5
