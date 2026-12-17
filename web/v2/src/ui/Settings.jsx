@@ -9,6 +9,7 @@ import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../dat
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
 import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, boardSkin, setBoardSkin, BOARD_SKINS, haptic, playSound, withViewTransition } from '../lib/fx.js';
 import { theme, setTheme, THEME_MODES, citySync, setCitySync, fontScale, setFontScale, FONT_SCALES } from '../lib/theme.js';
+import { liteMode, setLiteMode, LITE_MODES, liteOn, liteNote } from '../lib/power.js';
 import { UserList } from './Shell.jsx';
 import { EmergencySet } from './Extras.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -30,6 +31,7 @@ export function SettingsSheet({ onClose }) {
       <EmergencySet />
       <PushSet />
       <GeoSet />
+      <LiteSet />
       <FxSet />
       <OfflineSet />
       <SyncSet />
@@ -79,6 +81,25 @@ function ThemeSet() {
           <span>도시 컬러 자동 싱크 (오사카·교토·도쿄 등)</span>
         </label>
       </div>
+    </section>
+  );
+}
+
+/** 절전 모드: 무거운 화면 효과를 꺼서 배터리·발열을 줄임 */
+function LiteSet() {
+  return (
+    <section class="set" aria-labelledby="set-lite">
+      <h3 id="set-lite" class="set-h">절전 모드 {liteOn.value && <em class="tag tag-ok">켜짐</em>}</h3>
+      <p class="set-note">유리 블러, 반짝이는 테두리, 스크롤 연출, 화면 전환, 3D 랜드마크를 끔. 일정·지도·기록 기능은 그대로</p>
+      <div class="chips" role="group" aria-label="절전 모드">
+        {LITE_MODES.map(m => (
+          <button type="button" key={m.id} class="chip" aria-pressed={liteMode.value === m.id}
+            onClick={() => { haptic('tap'); setLiteMode(m.id); }}>
+            {m.id === 'auto' ? '자동 (배터리 20% 이하)' : m.label}
+          </button>
+        ))}
+      </div>
+      <p class="set-note" role="status">{liteNote.value}</p>
     </section>
   );
 }

@@ -21,11 +21,13 @@ import './styles/records.css';
 import './styles/extras.css';
 import './styles/wrapped.css';
 import './styles/polish.css';
+import './styles/lite.css';
 import { App } from './app.jsx';
 import { load } from './data/store.js';
 import { loadOutbox } from './data/records.js';
 import { registerSW } from './data/offline.js';
 import { resumeGeo } from './data/location.js';
+import './lib/power.js';   // 절전 모드 (html[data-lite]) 시작할 때 바로 적용
 
 render(<App />, document.getElementById('app'));
 // 앱 파일이 다 떴으면 index.html의 "다시 불러오기" 횟수를 지움

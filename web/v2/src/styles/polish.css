@@ -92,7 +92,7 @@
     background: color-mix(in srgb, var(--plate) 82%, transparent);
     backdrop-filter: blur(16px) saturate(165%);
     -webkit-backdrop-filter: blur(16px) saturate(165%);
-    box-shadow: 0 4px 18px -12px rgba(13, 18, 26, .18);
+    box-shadow: var(--shadow-1);
   }
   .tabs {
     background: color-mix(in srgb, var(--panel) 88%, transparent);
@@ -104,7 +104,7 @@
     background: color-mix(in srgb, var(--plate) 92%, transparent);
     backdrop-filter: blur(18px) saturate(150%);
     -webkit-backdrop-filter: blur(18px) saturate(150%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), 0 -10px 32px rgba(13, 18, 26, .28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), var(--shadow-up);
   }
   .plan-handle {
     background: color-mix(in srgb, var(--plate) 88%, transparent);
@@ -183,13 +183,13 @@
 
 @media (hover: hover) {
   .nextup:hover, .rleg:hover, .dock-tile:not(.is-wrap):hover:not(:disabled) {
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--city-accent, var(--ink)) 28%, var(--hair-2)), 0 6px 18px -12px rgba(13, 18, 26, .22);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--city-accent, var(--ink)) 28%, var(--hair-2)), var(--shadow-1);
   }
   .mday:hover {
-    box-shadow: inset 4px 0 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 26%, var(--hair)), 0 6px 16px -12px rgba(13, 18, 26, .2);
+    box-shadow: inset 4px 0 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 26%, var(--hair)), var(--shadow-1);
   }
   .ppage:hover {
-    box-shadow: inset 0 4px 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 24%, var(--hair)), 0 8px 20px -14px rgba(13, 18, 26, .2);
+    box-shadow: inset 0 4px 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--city-accent, var(--ink)) 24%, var(--hair)), var(--shadow-1);
   }
 }
 
@@ -356,7 +356,7 @@ html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l 220ms v
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, .36),
       inset 0 -1px 0 rgba(255, 255, 255, .08),
-      0 14px 36px -8px rgba(8, 12, 20, .50),
+      var(--shadow-3),
       0 0 0 1px rgba(255, 255, 255, .16);
   }
   .tabs::before {
@@ -408,7 +408,7 @@ html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l 220ms v
     margin-inline: auto;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, .16);
-    box-shadow: 0 10px 26px -8px rgba(8, 12, 20, .48);
+    box-shadow: var(--shadow-2);
   }
   .app:has(.minib) .today-in,
   .app:has(.minib) .places-in,

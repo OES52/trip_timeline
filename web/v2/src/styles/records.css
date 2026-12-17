@@ -12,7 +12,7 @@
   position: relative; margin-bottom: var(--s4); padding: var(--s4); color: #fff;
   background: linear-gradient(145deg, #253F66 0%, var(--pass-cover) 58%, #162842 100%);
   border-radius: var(--r-plate); overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .34), 0 8px 22px -12px rgba(13, 18, 26, .45);
+  box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .34), var(--shadow-2);
 }
 .pcover.has-gyro::after {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
@@ -94,7 +94,7 @@
 .ssheet-st {
   position: relative; width: 196px; height: 196px; margin: 0 auto var(--s2); padding: var(--s2);
   background: var(--pass); border-radius: var(--r-plate); overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--pass-line), 0 8px 20px -10px rgba(13, 18, 26, .3);
+  box-shadow: inset 0 0 0 1px var(--pass-line), var(--shadow-2);
   transform: perspective(520px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition: transform var(--t-fast) var(--ease);
   touch-action: none;
@@ -127,8 +127,8 @@
 /* 도장 찍는 장면 */
 /* 도장 찍는 장면은 장식이 아닌 축하 연출이라 움직임 시간 토큰(100~300ms)의 예외: 들어옴 .42s(살짝 튐), 전체 1.3s 뒤 사라짐. 움직임 줄이기면 base.css가 즉시로 바꿈 */
 .stampfx { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); pointer-events: auto; background: rgba(13, 18, 26, .18); animation: stampfx-out 1.3s var(--ease) forwards; }
-.stampfx-in { width: min(56vw, 240px); aspect-ratio: 1; padding: var(--s3); background: var(--pass); border-radius: 50%; box-shadow: 0 12px 40px rgba(13, 18, 26, .3); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
-.stampfx-ban { padding: var(--s2) var(--s4); font-size: var(--fs-body); font-weight: 700; color: var(--pass-cover); background: var(--pass-gold); border-radius: var(--r-round); box-shadow: 0 6px 20px rgba(13, 18, 26, .25); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+.stampfx-in { width: min(56vw, 240px); aspect-ratio: 1; padding: var(--s3); background: var(--pass); border-radius: 50%; box-shadow: var(--shadow-3); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+.stampfx-ban { padding: var(--s2) var(--s4); font-size: var(--fs-body); font-weight: 700; color: var(--pass-cover); background: var(--pass-gold); border-radius: var(--r-round); box-shadow: var(--shadow-2); animation: stampfx-hit .42s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes stampfx-hit { 0% { transform: scale(1.9) rotate(-8deg); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes stampfx-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stampfx-in, .ssheet-st { animation: none; transform: none; } }
