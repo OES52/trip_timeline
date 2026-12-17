@@ -3,7 +3,7 @@
 import { view, tn, nowMs, go, user, compassOpen } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow } from '../data/records.js';
 import { dayLabel, md, fmtDur, fmtMin } from '../lib/time.js';
-import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, MODE_KEY } from '../lib/trip.js';
+import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, wxLine, wxTempText, wxWetParts, MODE_KEY } from '../lib/trip.js';
 import { money } from '../lib/money.js';
 import { stepNow } from '../lib/steps.js';
 import { navUrl, fmtDist } from '../lib/geo.js';
@@ -15,6 +15,7 @@ import { Board } from '../ui/Board.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { WxText } from '../ui/WxText.jsx';
 import { MODE_ICON, weatherInfo } from '../ui/icons.js';
 import { Hm } from '../ui/Hm.jsx';
 import { TodoBlock, BookingBlock, BookingButtons, ShowButton, DayPassBar } from '../ui/Extras.jsx';
@@ -324,16 +325,17 @@ function TripDays({ v, now }) {
 /** 오늘 날씨 한 줄 + 준비물 (행동 카드 맨 위). 비 확률은 여기 한 번만 */
 function TodayWeather({ v, date, alone }) {
   const w = v.weather && v.weather[date];
-  if (!w) return null;
-  const [ic, label] = weatherInfo(w.code);
+  const wl = wxLine(w);   // 기온은 가장 오래 머무는 도시, 비·눈은 도시마다
+  if (!wl) return null;
+  const [ic, label] = weatherInfo(wl.code);
   const tips = weatherTips(w);
   return (
     <div class={'today-w' + (alone ? ' is-alone' : '')} role="group" aria-label="오늘 날씨와 준비물">
       <span class="today-w-main">
         <Icon name={ic} label={label} />
-        <b>{label || '날씨'}</b>
-        <span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°</span>
-        {w.pop != null && <span class="today-w-pop">비 {Math.round(w.pop)}%</span>}
+        <b>{(wl.multi && wl.city ? wl.city + ' ' : '') + (label || '날씨')}</b>
+        <span class="num">{wxTempText(wl, true)}</span>
+        <WxText class="today-w-pop" parts={wxWetParts(wl)} />
       </span>
       {tips.map((t, i) => <span class={'wtip is-' + t.kind} key={i}><Icon name={t.icon} />{t.text}</span>)}
     </div>

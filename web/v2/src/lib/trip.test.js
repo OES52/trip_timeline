@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
+import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
 
 // 이틀짜리 작은 여행
 const raw = () => ({
@@ -325,4 +325,58 @@ test('weatherFx: 비·눈 예보만 연출, 비 확률 30% 아래는 안 함, �
   assert.deepEqual(weatherFx({ code: 71, pop: 40 }), { kind: 'snow', heavy: false });
   assert.deepEqual(weatherFx({ code: 75, pop: 80 }), { kind: 'snow', heavy: true });
   assert.deepEqual(weatherFx({ code: 85, pop: 50 }), { kind: 'snow', heavy: false });
+});
+
+// 서버가 주는 도시별 날씨 (12/25: 오사카 지나서 교토에 오래 머묾)
+const wx = (osaka, kyoto, extra) => Object.assign({
+  code: 3, min: 2, max: 9.8, pop: Math.max(osaka.rain, osaka.snow, kyoto.rain, kyoto.snow), city: '교토',
+  cities: [Object.assign({ city: '오사카', code: 3, min: 4.7, max: 9.4 }, osaka), Object.assign({ city: '교토', code: 3, min: 2, max: 9.8 }, kyoto)],
+}, extra || {});
+
+test('wxLine: 기온은 가장 오래 머무는 도시, 비·눈은 30% 넘는 도시마다', () => {
+  // 둘 다 30% 넘음 → 둘 다, 다니는 순서로
+  let l = wxLine(wx({ rain: 31, snow: 0 }, { rain: 40, snow: 0 }));
+  assert.equal(wxTempText(l), '교토 2° / 10°');
+  assert.equal(wxTempText(l, true), '2° / 10°');
+  assert.equal(wxWetText(l), '오사카 비 31% · 교토 비 40%');
+  // 한 곳만 → 그곳만 (오래 머무는 곳이 아니어도)
+  l = wxLine(wx({ rain: 45, snow: 0 }, { rain: 20, snow: 0 }));
+  assert.equal(wxWetText(l), '오사카 비 45%');
+  // 아무 데도 30% 안 됨 → 오래 머무는 도시 것 하나
+  l = wxLine(wx({ rain: 29, snow: 0 }, { rain: 20, snow: 0 }));
+  assert.equal(wxWetText(l), '교토 비 20%');
+  // 눈
+  l = wxLine(wx({ rain: 0, snow: 0 }, { rain: 5, snow: 40 }));
+  assert.equal(wxWetText(l), '교토 눈 40%');
+  l = wxLine(wx({ rain: 0, snow: 0 }, { rain: 35, snow: 20 }));
+  assert.equal(wxWetText(l), '교토 비 35% 눈 20%');
+});
+
+test('wxLine: 도시 하나인 날은 이름 없이, 예전 모양({ code, min, max, pop })도 읽음', () => {
+  const one = { code: 61, min: 3, max: 9, pop: 40, city: '도쿄', cities: [{ city: '도쿄', code: 61, min: 3, max: 9, rain: 40, snow: 0 }] };
+  let l = wxLine(one);
+  assert.equal(l.multi, false);
+  assert.equal(wxTempText(l), '3° / 9°');
+  assert.equal(wxWetText(l), '비 40%');
+  l = wxLine({ code: 3, min: 1.6, max: 8.4, pop: 39 });
+  assert.equal(wxTempText(l), '2° / 8°');
+  assert.equal(wxWetText(l), '비 39%');
+  assert.equal(wxLine(null), null);
+  assert.deepEqual(wxCities({ code: 3, min: 1, max: 5 }), [{ city: '', code: 3, min: 1, max: 5, rain: null, snow: null }]);
+  assert.equal(wxPrecip({ rain: null, snow: null }), '');
+  assert.equal(wxPrecip({ rain: 3, snow: 2 }), '비 3%');
+});
+
+test('weatherFx·weatherTips: 도시 중 한 곳이라도 비·눈이면', () => {
+  // 교토는 흐림, 오사카에 비 예보 31% → 비
+  assert.deepEqual(weatherFx(wx({ code: 61, rain: 31, snow: 0 }, { rain: 20, snow: 0 })), { kind: 'rain', heavy: false });
+  // 오사카 비 예보지만 29% → 없음
+  assert.equal(weatherFx(wx({ code: 61, rain: 29, snow: 0 }, { rain: 20, snow: 0 })), null);
+  // 한 곳 비, 한 곳 많은 눈 → 눈, heavy
+  assert.deepEqual(weatherFx(wx({ code: 63, rain: 60, snow: 0 }, { code: 75, rain: 0, snow: 70 })), { kind: 'snow', heavy: true });
+  // 비 예보 코드인데 머무는 동안은 눈 확률이 더 높음 → 눈
+  assert.deepEqual(weatherFx(wx({ rain: 0, snow: 0 }, { code: 61, rain: 10, snow: 45 })), { kind: 'snow', heavy: false });
+  // 눈 30% 넘는 도시가 있으면 눈 팁
+  assert.equal(weatherTips(wx({ rain: 0, snow: 0 }, { rain: 5, snow: 40 }))[0].kind, 'snow');
+  assert.equal(weatherTips(wx({ rain: 10, snow: 0 }, { rain: 5, snow: 0 })).some(t => t.kind === 'snow' || t.kind === 'rain'), false);
 });

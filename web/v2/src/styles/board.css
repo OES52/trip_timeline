@@ -151,6 +151,9 @@
 .dhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 2px; font-size: 12px; color: var(--led-dim); }
 .dhead .ds { display: inline-flex; gap: 10px; white-space: nowrap; }
 .dhead .dx { display: inline-flex; align-items: center; gap: 4px; color: var(--led-g); }
+/* 도시가 여럿인 날 날씨 글이 길면 " · " 사이에서 줄바꿈 (조각은 .nw로 안 끊김) */
+.dhead .ds { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.dhead .dx { white-space: normal; text-align: right; }
 .dtips { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0 6px; border-bottom: 1px dashed var(--led-line); font-size: 12px; }
 .dtip { display: inline-flex; align-items: center; gap: 4px; color: var(--led-w); }
 .dtip .ic { width: 14px; height: 14px; }

@@ -467,7 +467,68 @@ export function lastTrain(s, nt = tokyoNow()) {
   };
 }
 
-/** 날씨({ code, min, max, pop }) → 우산·복장 한 줄 팁 배열. 비 확률 숫자는 옆 날씨 배지가 보여주므로 팁에는 안 넣음 */
+/* ── 날씨 ──
+ * 서버(Apps Script Weather.js)가 주는 모양
+ *   { code, min, max, pop, city, cities: [{ city, code, min, max, rain, snow }] }
+ *   code·min·max·city = 그날 가장 오래 머무는 도시, pop = 도시들 중 가장 높은 비·눈 확률
+ *   cities = 다니는 순서 (한국 뺌), rain·snow = 그 도시에 있는 시간대의 비·눈 확률(%)
+ * 예전 모양 { code, min, max, pop }도 그대로 읽음 (이름 없는 도시 하나로) */
+const WX_WET = 30;   // 이 확률 이상인 도시는 이름을 붙여 따로 보여 줌
+const WX_HEAVY = [63, 65, 67, 81, 82, 95, 96, 99, 73, 75, 86];
+const isSnowCode = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+const isRainCode = c => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+const wxNum = x => (x != null && x !== '' && !isNaN(x) ? Number(x) : null);
+
+/** 날씨 → 도시 목록 [{ city, code, min, max, rain, snow }] */
+export function wxCities(w) {
+  if (!w || typeof w !== 'object') return [];
+  if (Array.isArray(w.cities) && w.cities.length) {
+    return w.cities.map(c => ({ city: c.city || '', code: wxNum(c.code), min: wxNum(c.min), max: wxNum(c.max), rain: wxNum(c.rain), snow: wxNum(c.snow) }));
+  }
+  return [{ city: w.city || '', code: wxNum(w.code), min: wxNum(w.min), max: wxNum(w.max), rain: wxNum(w.pop), snow: null }];
+}
+
+/** 한 도시의 비·눈 확률 글 "비 31%" / "눈 40%" / "비 12% 눈 20%". 눈은 10% 이상일 때만, 비는 눈만 올 때 뺌 */
+export function wxPrecip(c) {
+  const r = c.rain, sn = c.snow;
+  const parts = [];
+  if (r != null && (r >= 10 || !(sn >= 10))) parts.push('비 ' + Math.round(r) + '%');
+  if (sn != null && sn >= 10) parts.push('눈 ' + Math.round(sn) + '%');
+  return parts.join(' ');
+}
+
+/**
+ * 날씨 한 줄 정리. 기온·아이콘은 가장 오래 머무는 도시.
+ * 비·눈은 30% 이상인 도시마다 따로, 그런 도시가 없으면 가장 오래 머무는 도시 것 하나
+ * @return null | { code, min, max, city, multi, wet: [{ city, text }] }  multi = 그날 도시가 둘 이상 (그때만 도시 이름을 붙임)
+ */
+export function wxLine(w) {
+  const cs = wxCities(w);
+  if (!cs.length) return null;
+  const main = cs.find(c => c.city === (w.city || '')) || cs[0];
+  const hot = cs.filter(c => Math.max(c.rain == null ? -1 : c.rain, c.snow == null ? -1 : c.snow) >= WX_WET);
+  const wet = (hot.length ? hot : [main]).map(c => ({ city: c.city, text: wxPrecip(c) })).filter(x => x.text);
+  return { code: main.code, min: main.min, max: main.max, city: main.city, multi: cs.length > 1, wet };
+}
+
+/** 기온 글 "2° / 9°" (도시가 둘 이상이면 "교토 2° / 9°". bare면 도시 이름 없이) */
+export function wxTempText(l, bare) {
+  if (!l || l.min == null || l.max == null) return '';
+  return (!bare && l.multi && l.city ? l.city + ' ' : '') + Math.round(l.min) + '° / ' + Math.round(l.max) + '°';
+}
+
+/** 비·눈 글 조각 ["오사카 비 31%", "교토 비 27%"] (도시가 하나면 이름 없이 ["비 27%"]) */
+export function wxWetParts(l) {
+  return l ? l.wet.map(x => (l.multi && x.city ? x.city + ' ' : '') + x.text) : [];
+}
+
+/** 비·눈 글 한 줄 "오사카 비 31% · 교토 비 27%" */
+export function wxWetText(l) {
+  return wxWetParts(l).join(' · ');
+}
+
+/** 날씨 → 우산·복장 한 줄 팁 배열. 비 확률 숫자는 옆 날씨 배지가 보여주므로 팁에는 안 넣음
+ *  우산: 도시들 중 가장 높은 확률(pop) / 눈: 가장 오래 머무는 도시가 눈 예보거나 눈 30% 이상인 도시가 있음 / 복장: 가장 오래 머무는 도시 기온 */
 export function weatherTips(w) {
   if (!w || typeof w !== 'object') return [];
   const tips = [];
@@ -476,7 +537,7 @@ export function weatherTips(w) {
   const min = w.min != null && !isNaN(w.min) ? Number(w.min) : null;
   const max = w.max != null && !isNaN(w.max) ? Number(w.max) : null;
 
-  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) {
+  if (isSnowCode(code) || wxCities(w).some(c => c.snow != null && c.snow >= WX_WET)) {
     tips.push({ kind: 'snow', icon: 'umbrella', text: '눈 예보 · 우산·방수화' });
   } else if (pop != null && pop >= 70) {
     tips.push({ kind: 'rain', icon: 'umbrella', text: '우산 꼭 챙기기' });
@@ -494,17 +555,21 @@ export function weatherTips(w) {
   return tips;
 }
 
-/** 날짜 표지판 날씨 연출: 비·눈 예보면 { kind: 'rain'|'snow', heavy }, 아니면 null.
- *  비 확률이 30% 아래면 연출 안 함 (아이콘·숫자로 충분). 센 비(63·65·67·81·82·뇌우)·많은 눈(73·75·86)은 heavy */
+/** 날짜 표지판 날씨 연출: 그날 다니는 도시 중 비·눈 예보가 있으면 { kind: 'rain'|'snow', heavy }, 아니면 null.
+ *  도시마다 비·눈 확률이 30% 아래면 연출 안 함 (아이콘·숫자로 충분). 눈이 오는 도시가 하나라도 있으면 눈.
+ *  비 예보라도 그 도시에 있는 동안 눈 확률이 더 높으면 눈. 센 비(63·65·67·81·82·뇌우)·많은 눈(73·75·86)은 heavy */
 export function weatherFx(w) {
-  if (!w || typeof w !== 'object' || w.code == null || isNaN(w.code)) return null;
-  const code = Number(w.code);
-  const pop = w.pop != null && !isNaN(w.pop) ? Number(w.pop) : null;
-  if (pop != null && pop < 30) return null;
-  const snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
-  const rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
-  if (!snow && !rain) return null;
-  return { kind: snow ? 'snow' : 'rain', heavy: [63, 65, 67, 81, 82, 95, 96, 99, 73, 75, 86].includes(code) };
+  let kind = null, heavy = false;
+  wxCities(w).forEach(c => {
+    if (c.code == null) return;
+    const p = Math.max(c.rain == null ? -1 : c.rain, c.snow == null ? -1 : c.snow);
+    if (p >= 0 && p < WX_WET) return;
+    const snow = isSnowCode(c.code) || (isRainCode(c.code) && (c.snow || 0) > (c.rain || 0));
+    if (!snow && !isRainCode(c.code)) return;
+    kind = snow ? 'snow' : (kind || 'rain');
+    if (WX_HEAVY.includes(c.code)) heavy = true;
+  });
+  return kind ? { kind, heavy } : null;
 }
 
 export { hhmm };

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, pick, planView, setPlanView } from '../data/store.js';
 import { dayLabel } from '../lib/time.js';
-import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips, weatherFx } from '../lib/trip.js';
+import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips, weatherFx, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
 import { simulateDayDelay } from '../lib/delaySim.js';
 import { cityMeta } from '../lib/colors.js';
 import { money, YEN, WON } from '../lib/money.js';
@@ -16,6 +16,7 @@ import { Timeline } from '../ui/Timeline.jsx';
 import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { TipIcon } from '../ui/TipIcon.jsx';
+import { WxText } from '../ui/WxText.jsx';
 import { DayPassBar } from '../ui/Extras.jsx';
 import { RollingNum } from '../ui/RollingNum.jsx';
 import { weatherInfo } from '../ui/icons.js';
@@ -31,6 +32,7 @@ function DaySign({ v, date }) {
   const w = v.weather && v.weather[date];
   const tips = weatherTips(w);
   const fx = weatherFx(w);   // 비·눈 예보면 표지판에 빗줄기·눈송이 (장식, 화면 읽기에는 안 읽힘)
+  const wl = wxLine(w);      // 기온은 가장 오래 머무는 도시, 비·눈은 도시마다
   const band = route.length ? route : [{ name: '', color: '' }];
   return (
     <section class={'sign' + (fx ? ' wx wx-' + fx.kind + (fx.heavy ? ' is-heavy' : '') : '')} style={{ '--c': mainCity.color || 'var(--ink)' }} aria-label={dayLabel(date) + ' ' + (i + 1) + '일차'}>
@@ -46,7 +48,12 @@ function DaySign({ v, date }) {
       </div>
       <p class="sign-r">
         {route.map((c, k) => <span key={k}>{k > 0 && <i aria-hidden="true">›</i>}{c.name}</span>)}
-        {w && <span class="sign-w"><TipIcon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /><span class="num">{Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span></span>}
+        {wl && (
+          <span class={'sign-w' + (wl.multi ? ' is-multi' : '')}>
+            <TipIcon name={weatherInfo(wl.code)[0]} label={(wl.multi && wl.city ? wl.city + ' ' : '') + weatherInfo(wl.code)[1]} />
+            <WxText class="num" parts={[wxTempText(wl)].concat(wxWetParts(wl)).filter(Boolean)} />
+          </span>
+        )}
       </p>
       {tips.length > 0 && (
         <div class="sign-tips">

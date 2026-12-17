@@ -297,7 +297,7 @@ function buildMapBase_() {
     walkWarnKm: CONFIG.WALK_DAY_KM,
     closeSoonMin: CONFIG.CLOSE_SOON_MIN,
     tzOffsetMin: tzOffsetMin_(dates[0]),   // 일몰 계산용 (여행 시간대, 분)
-    weather: getWeather_(points),
+    weather: getWeather_(points, places),   // 도시별 (places의 "도시" 열)
     places: places.map(p => ({
       key: p.key, name: p.name, alias: p.alias, type: p.type, city: p.city, area: p.area, costMin: p.costMin, costMax: p.costMax,
       hours: p.hours, closed: p.closed, menu: p.menu, intro: p.intro, memo: p.memo,
