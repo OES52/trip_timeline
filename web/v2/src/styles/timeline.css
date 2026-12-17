@@ -255,3 +255,25 @@
 .stop-sim-w .ic { flex: none; width: 14px; height: 14px; }
 .move-sim-a { font-weight: 700; color: var(--late); }
 .move-sim-a.is-tight { color: var(--mode-car); }
+
+/* ── 날짜를 열 때 노선 선이 위에서부터 그려짐 (Timeline.jsx가 data-draw, 줄마다 --i) ──
+ *  선 조각마다 위쪽 끝에서 아래로 늘어나고, 정류장 점은 선이 지나간 뒤 톡 나타남.
+ *  16번째 줄부터는 같이 그려서 아무리 길어도 1초 안에 끝남. 절전·움직임 줄이기면 안 움직임 */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) .tl[data-draw] .stop-rail::before,
+  html:not([data-lite]) .tl[data-draw] .stop-rail::after,
+  html:not([data-lite]) .tl[data-draw] .move-rail::before,
+  html:not([data-lite]) .tl[data-draw] .step-rail::before,
+  html:not([data-lite]) .tl[data-draw] .step-st .step-rail::after {
+    transform-origin: 50% 0;
+    animation: rail-draw 200ms var(--ease) both;
+    animation-delay: calc(min(var(--i, 0), 16) * 40ms);
+  }
+  html:not([data-lite]) .tl[data-draw] .dot,
+  html:not([data-lite]) .tl[data-draw] .step-rail > i {
+    animation: dot-pop 300ms var(--ease-spring) both;
+    animation-delay: calc(min(var(--i, 0), 16) * 40ms + 100ms);
+  }
+}
+@keyframes rail-draw { from { transform: scaleY(0); } }
+@keyframes dot-pop { from { scale: 0; } }

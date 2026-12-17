@@ -195,6 +195,7 @@ export function withViewTransition(fn, opts) {
   if (
     typeof document === 'undefined' ||
     typeof document.startViewTransition !== 'function' ||
+    document.documentElement.hasAttribute('data-lite') ||
     (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   ) {
     fn();
@@ -240,7 +241,7 @@ export function withViewTransition(fn, opts) {
  */
 export function withMorph(from, findTo, fn) {
   const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function' || reduced || !from) { fn(); return; }
+  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function' || reduced || !from || document.documentElement.hasAttribute('data-lite')) { fn(); return; }
   const NAME = 'trip-morph';
   let to = null;
   from.style.viewTransitionName = NAME;

@@ -99,6 +99,30 @@
   --t-fast: 150ms;
   --t-base: 200ms;
 
+  /* ── 그림자: 여러 겹 부드러운 그림자 (Smooth Shadow 기법) ──
+     1 = 지도 핀·살짝 뜬 카드, 2 = 떠 있는 카드·팝업·알림, 3 = 화면 위 큰 판(독·도장 연출·결산),
+     up = 아래에서 올라오는 시트. 색과 진하기는 --shadow-rgb, --shadow-k만 바꿈 (어두운 화면은 진하게) */
+  --shadow-rgb: 13 18 26;
+  --shadow-k: 1;
+  --shadow-1:
+    0 1px 2px rgb(var(--shadow-rgb) / calc(.16 * var(--shadow-k))),
+    0 2px 6px -1px rgb(var(--shadow-rgb) / calc(.14 * var(--shadow-k))),
+    0 6px 14px -8px rgb(var(--shadow-rgb) / calc(.18 * var(--shadow-k)));
+  --shadow-2:
+    0 1px 2px rgb(var(--shadow-rgb) / calc(.10 * var(--shadow-k))),
+    0 3px 8px -2px rgb(var(--shadow-rgb) / calc(.14 * var(--shadow-k))),
+    0 10px 20px -6px rgb(var(--shadow-rgb) / calc(.18 * var(--shadow-k))),
+    0 18px 32px -14px rgb(var(--shadow-rgb) / calc(.22 * var(--shadow-k)));
+  --shadow-3:
+    0 2px 4px rgb(var(--shadow-rgb) / calc(.10 * var(--shadow-k))),
+    0 8px 16px -4px rgb(var(--shadow-rgb) / calc(.14 * var(--shadow-k))),
+    0 20px 36px -10px rgb(var(--shadow-rgb) / calc(.22 * var(--shadow-k))),
+    0 36px 64px -20px rgb(var(--shadow-rgb) / calc(.30 * var(--shadow-k)));
+  --shadow-up:
+    0 -1px 3px rgb(var(--shadow-rgb) / calc(.08 * var(--shadow-k))),
+    0 -6px 16px -4px rgb(var(--shadow-rgb) / calc(.14 * var(--shadow-k))),
+    0 -16px 36px -10px rgb(var(--shadow-rgb) / calc(.22 * var(--shadow-k)));
+
   /* ── 쌓임 순서 ── */
   --z-bar: 5; --z-toast: 40; --z-sheet: 50;   /* 알림은 입력 창 아래 (창 내용을 가리지 않게) */
 
@@ -133,11 +157,15 @@
     --paper-ink-2: #B5AA95;
     --paper-line: rgba(239, 230, 210, .24);
     --gold-ink: #E3B54A;
+    --shadow-rgb: 0 0 0;
+    --shadow-k: 2.2;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
+  --shadow-rgb: 0 0 0;
+  --shadow-k: 2.2;
   --canvas: #0D121A;
   --plate: #18202C;
   --plate-2: #202A38;
@@ -167,6 +195,8 @@
 
 /* ── D8: OLED 트루블랙 다크 모드 ── */
 :root[data-theme="oled"] {
+  --shadow-rgb: 0 0 0;
+  --shadow-k: 2.6;
   --canvas: #000000;
   --plate: #0B0E14;
   --plate-2: #141923;

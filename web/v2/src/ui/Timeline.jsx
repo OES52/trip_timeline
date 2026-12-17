@@ -359,6 +359,20 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     if (el) el.scrollIntoView({ block: 'center' });
   }, [date]);
 
+  // 날짜를 열면 노선 선이 위에서부터 차례로 그려짐 (CSS .tl[data-draw], 줄마다 --i).
+  // 절전·움직임 줄이기면 CSS가 안 움직임. class는 Preact가 다시 쓰므로 data 속성을 씀
+  useEffect(() => {
+    const el = list.current;
+    if (!el || compact) return;
+    let i = 0;
+    for (const li of el.children) li.style.setProperty('--i', String(i++));
+    delete el.dataset.draw;
+    void el.offsetWidth;   // 같은 날짜를 다시 열어도 처음부터 그리게
+    el.dataset.draw = '';
+    const t = setTimeout(() => { delete el.dataset.draw; }, 1400);
+    return () => clearTimeout(t);
+  }, [date]);
+
   // 지도·전광판에서 장소를 고르면 그 줄만 펼치고 그 줄로 감 (같은 선택에 두 번 반응하지 않게 기억)
   useEffect(() => {
     if (compact || !pk || (pk.from !== 'map' && pk.from !== 'board') || pk === handledPick || !list.current) return;
