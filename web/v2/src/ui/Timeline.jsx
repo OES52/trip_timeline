@@ -359,18 +359,27 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     if (el) el.scrollIntoView({ block: 'center' });
   }, [date]);
 
-  // 날짜를 열면 노선 선이 위에서부터 차례로 그려짐 (CSS .tl[data-draw], 줄마다 --i).
+  // 날짜를 열면 노선 선이 펜으로 긋듯 위에서 아래로 한 줄기로 그려짐 (CSS .tl[data-draw]).
+  // 줄 높이를 재서 같은 속도로 이어 그림: 줄마다 시작 --d, 길이 --dur. 1.8초가 넘는 아래쪽 줄은 바로 보임.
   // 절전·움직임 줄이기면 CSS가 안 움직임. class는 Preact가 다시 쓰므로 data 속성을 씀
   useEffect(() => {
     const el = list.current;
     if (!el || compact) return;
-    let i = 0;
-    for (const li of el.children) li.style.setProperty('--i', String(i++));
+    const SPEED = 0.5;     // 1ms에 그리는 픽셀 (폰 한 화면 약 1.5초)
+    const MAX = 1800;      // 이 시각 뒤에 시작할 줄은 기다리지 않고 바로
+    let t = 0;
+    for (const li of el.children) {
+      const go = t < MAX;
+      const dur = go ? Math.max(80, Math.round(li.offsetHeight / SPEED)) : 0;
+      li.style.setProperty('--d', (go ? Math.round(t) : 0) + 'ms');
+      li.style.setProperty('--dur', dur + 'ms');
+      t += dur;
+    }
     delete el.dataset.draw;
     void el.offsetWidth;   // 같은 날짜를 다시 열어도 처음부터 그리게
     el.dataset.draw = '';
-    const t = setTimeout(() => { delete el.dataset.draw; }, 1400);
-    return () => clearTimeout(t);
+    const end = setTimeout(() => { delete el.dataset.draw; }, Math.min(t, MAX) + 1200);
+    return () => clearTimeout(end);
   }, [date]);
 
   // 지도·전광판에서 장소를 고르면 그 줄만 펼치고 그 줄로 감 (같은 선택에 두 번 반응하지 않게 기억)
