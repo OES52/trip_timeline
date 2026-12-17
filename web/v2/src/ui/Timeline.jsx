@@ -13,10 +13,11 @@ import { Hm } from './Hm.jsx';
 import { BookingButtons, ShowButton } from './Extras.jsx';
 import { bookingsFor } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
-import { sunsetMin } from '../lib/sun.js';
+import { sunsetMin, sunriseMin } from '../lib/sun.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
-import { navUrl, fmtDist, photoUrl, PHOTO_FULL } from '../lib/geo.js';
+import { navUrl, fmtDist, photoUrl, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js';
+import { slowNet } from '../lib/power.js';
 import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
 import { TipIcon } from './TipIcon.jsx';
@@ -84,7 +85,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
     (pl && pl.intro) ||
     p.memo
   );
-  const fullPhotos = pl && pl.photos ? pl.photos.map(u => photoUrl(u, PHOTO_FULL)) : [];
+  const fullPhotos = pl && pl.photos ? pl.photos.map(u => photoUrl(u, slowNet.value ? PHOTO_SLOW : PHOTO_FULL)) : [];
 
   const simRisk = !!(simStop && simStop.newWarns.length > 0);
   const simAp = simStop && simStop.arrive ? hmParts(simStop.arrive) : null;
@@ -325,11 +326,13 @@ function NowLine({ min }) {
   );
 }
 
-function SunLine({ min, where }) {
+/** 일몰·일출 선. rise면 일출, first면 1월 1일 첫 일출(初日の出) */
+function SunLine({ min, where, rise, first }) {
+  const name = rise ? (first ? '첫 일출' : '일출') : '일몰';
   return (
-    <li class="sunline" role="separator" aria-label={'일몰 ' + hhmm(min)}>
+    <li class={'sunline' + (rise ? ' is-rise' : '') + (first ? ' is-first' : '')} role="separator" aria-label={name + ' ' + hhmm(min) + (where ? ', ' + where : '')}>
       <span class="num">{hhmm(min)}</span>
-      <span class="sun-l"><Icon name="sunset" />일몰{where ? ', ' + where : ''}</span>
+      <span class="sun-l"><Icon name={rise ? 'sun' : 'sunset'} /><span>{name}{first && <span class="ja">初日の出</span>}{where ? ', ' + where : ''}</span></span>
     </li>
   );
 }
@@ -416,6 +419,12 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
   const items = [];
   const over = v.overnight.find(o => o.date === date);   // 날짜 넘는 이동 (밤버스 등)
   let nowDone = !isToday, sunDone = false, prevDep = null, lastLL = null;
+  // 일출 선: 해 뜨기 전에 시작하는 날만 (1/1 새벽 아사쿠사, 밤버스 아침 도착 등). 오늘 남은 일정에서는 이미 뜬 해는 숨김
+  const ll0 = all.find(p => p.lat != null);
+  const rise = ll0 ? sunriseMin(date, ll0.lat, ll0.lng, v.tzOffsetMin) : null;
+  const t0 = all.map(p => toMin(p.arrive) ?? toMin(p.depart)).find(m => m != null);
+  const first = date.slice(5) === '01-01';
+  let riseDone = rise == null || t0 == null || t0 >= rise || (fromOrder != null && isToday && rise <= now.min);
 
   pts.forEach((p, i) => {
     const key = vk(p);
@@ -425,6 +434,11 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     if (sunRaw != null && fromOrder != null && isToday && sunRaw <= now.min) sunDone = true;
     const sun = !sunDone ? sunRaw : null;
     const pa = toMin(p.arrive), pd = toMin(p.depart);
+    // 일출 선: 해가 뜨는 구간 한 곳에만 (이동 중이거나, 장소에 도착하기 전)
+    if (!riseDone && pa != null && pa >= rise) {
+      items.push(<SunLine key={'rise' + key} min={rise} rise first={first} where={prevDep != null && prevDep < rise ? '이동 중' : ''} />);
+      riseDone = true;
+    }
     // 일몰 선: 처음으로 해가 지는 구간 한 곳에만
     if (sun != null && pa != null && pa >= sun) {
       items.push(<SunLine key={'sun' + key} min={sun} where={prevDep != null && prevDep < sun ? '이동 중' : ''} />);
@@ -442,6 +456,11 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
         simStop={simStop} />,
     );
 
+    // 머무는 동안 해 뜸: 장소 줄 바로 아래 (마지막 장소면 떠나는 시각이 없어도)
+    if (!riseDone && pa != null && pa < rise && (pd != null ? pd > rise : i === pts.length - 1)) {
+      items.push(<SunLine key={'rise' + key} min={rise} rise first={first} where={pname(v, p) + '에 있을 때'} />);
+      riseDone = true;
+    }
     // 머무는 동안 해 짐: 장소 줄 바로 아래
     if (sun != null && !sunDone && pa != null && pd != null && pd > sun) {
       items.push(<SunLine key={'sun' + key} min={sun} where={pname(v, p) + '에 있을 때'} />);

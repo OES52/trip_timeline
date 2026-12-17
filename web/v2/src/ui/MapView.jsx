@@ -11,7 +11,7 @@ import { Icon } from './Icon.jsx';
 import { ICONS } from './icons.js';
 import { OFM, proxied, LOCALE, hasWebGL, BtnControl, POI, readPoi, savePoi, applyMapBase } from './mapBase.js';
 import { landmarksForPoints } from '../lib/landmarks.js';
-import { liteOn } from '../lib/power.js';
+import { liteOn, slowNet } from '../lib/power.js';
 import { ReplayPanel } from './Replay.jsx';
 
 // 경로 선 모양 (GL 식)
@@ -351,7 +351,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
   useEffect(() => {
     const map = S.map;
     if (phase !== 'ready' || !map || !S.ml) return;
-    const want3d = (is3d || rp) && !liteOn.value;
+    const want3d = (is3d || rp) && !liteOn.value && !slowNet.value;   // 3D 랜드마크 모델은 절전·느린 인터넷이면 안 받음
     if (S.three) {
       S.three.setDark(isDark);
       S.three.setLandmarksVisible(want3d);
@@ -378,7 +378,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
         setThreeCtrl(ctrl);
       })
       .catch(() => { S.threeLoading = false; });
-  }, [phase, gen, is3d, rp, isDark, liteOn.value]);
+  }, [phase, gen, is3d, rp, isDark, liteOn.value, slowNet.value]);
 
   // 날짜를 바꾸면 리플레이는 끝냄
   useEffect(() => { setRp(false); }, [date]);
@@ -430,7 +430,7 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
           </ol>
         </section>
       )}
-      {phase === 'ready' && rp && S.map && <ReplayPanel map={S.map} ml={S.ml} map3d={liteOn.value ? null : threeCtrl} v={v} date={date} onClose={() => setRp(false)} />}
+      {phase === 'ready' && rp && S.map && <ReplayPanel map={S.map} ml={S.ml} map3d={liteOn.value || slowNet.value ? null : threeCtrl} v={v} date={date} onClose={() => setRp(false)} />}
       {phase === 'ready' && cur && !all && !rp && snap !== 'half' && (
         <section class="mapcard" ref={card} aria-label="고른 장소">
           <button type="button" class="mapcard-main" onClick={() => { pick(vk(cur), 'map'); setPlanView('half'); }}
