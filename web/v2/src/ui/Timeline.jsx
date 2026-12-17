@@ -19,6 +19,7 @@ import { YEN, costText, perText } from '../lib/money.js';
 import { navUrl, fmtDist, photoUrl, PHOTO_FULL } from '../lib/geo.js';
 import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
+import { TipIcon } from './TipIcon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
 import { useAutoAnimate } from './hooks.js';
@@ -301,7 +302,7 @@ function Step({ r }) {
       <div class="step-rail" aria-hidden="true" />
       <div class="step-b">
         <p class="step-h">
-          <Icon name={vehicleIcon(r.vehicle, r.line)} label={r.vehicle} />
+          <TipIcon name={vehicleIcon(r.vehicle, r.line)} label={r.vehicle} />
           <LineBadge line={r.line} color={r.color} />
           <b>{r.min}분</b>{r.stops > 0 && <span>{r.stops}정거장</span>}
         </p>
