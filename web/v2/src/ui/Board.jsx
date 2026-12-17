@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, go, pick, planView, setPlanView, wrappedOpen } from '../data/store.js';
 import { tokyoNow, tokyoClock, toMin, hhmm, dayLabel, splitSec, hmParts, fmtHM, fmtDur, addDays } from '../lib/time.js';
-import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, vk, dayPoints, isVisited, segModeName, segRides, weatherTips } from '../lib/trip.js';
+import { tripRange, tripClock, nightRide, nowNext, remainMin, predictedMin, pname, placeOf, vk, dayPoints, isVisited, segModeName, segRides, weatherTips, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
 import { weatherInfo } from './icons.js';
 import { Icon } from './Icon.jsx';
+import { WxText } from './WxText.jsx';
 import { playSound, haptic, withMorph, boardSkin, setBoardSkin } from '../lib/fx.js';
 
 /** 전광판 줄을 누르면 일정 탭의 그 장소 줄로: 누른 줄이 그 줄로 날아가듯 이어짐 */
@@ -132,6 +133,7 @@ function BoardDay({ v, date, title, fromOrder, max }) {
   const visited = all.filter(p => isVisited(v, p)).length;
   const w = v.weather && v.weather[date];
   const tips = weatherTips(w);
+  const wl = wxLine(w);
   const [first] = useState(() => !arrived);
   useEffect(() => {
     if (!arrived) playSound('flap');
@@ -143,7 +145,7 @@ function BoardDay({ v, date, title, fromOrder, max }) {
         <span>{title}</span>
         <span class="ds">
           {visited > 0 && <span>방문 {visited} / {all.length}</span>}
-          {w && <span class="dx"><Icon name={weatherInfo(w.code)[0]} label={weatherInfo(w.code)[1]} /> {Math.round(w.min)}° / {Math.round(w.max)}°{w.pop != null ? ' · 비 ' + Math.round(w.pop) + '%' : ''}</span>}
+          {wl && <span class="dx"><Icon name={weatherInfo(wl.code)[0]} label={weatherInfo(wl.code)[1]} /> <WxText parts={[wxTempText(wl)].concat(wxWetParts(wl)).filter(Boolean)} /></span>}
         </span>
       </div>
       {tips.length > 0 && (
