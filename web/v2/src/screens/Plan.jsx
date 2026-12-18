@@ -13,6 +13,7 @@ import { haptic } from '../lib/fx.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { DayStrip } from '../ui/DayStrip.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
+import { ReplanBar } from '../ui/Replan.jsx';
 import { MapView } from '../ui/MapView.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { TipIcon } from '../ui/TipIcon.jsx';
@@ -454,6 +455,7 @@ export function Plan() {
             <div class={'plan-in ' + swipeAnim}>
               <DaySign v={v} date={d} />
               <DayTicket v={v} date={d} />
+              <ReplanBar date={d} />
               <DelaySimBar simMin={simMin} setSimMin={setSimMin} open={simOpen} setOpen={setSimOpen} sim={sim} onJump={jumpRisk} />
               <Timeline date={d} focus={d === now.date} sim={sim} />
             </div>

@@ -8,7 +8,7 @@
 }
 
 /* ── 장소 줄 ── */
-.stop-rail { grid-column: 2; grid-row: 1 / span 2; position: relative; pointer-events: none; }
+.stop-rail { grid-column: 2; grid-row: 1 / span 3; position: relative; pointer-events: none; }   /* 3줄: 머리 · (다시 계산) · 펼친 내용 */
 .stop-rail::before, .stop-rail::after { content: ""; position: absolute; left: 50%; width: 4px; margin-left: -2px; }
 .stop-rail::before { top: 0; height: 26px; background: var(--c-in); }      /* 점 위: 들어오는 구간 색 */
 .stop-rail::after { top: 26px; bottom: 0; background: var(--c-out); }      /* 점 아래: 나가는 구간 색 */
@@ -206,6 +206,31 @@
 .adj .btn-sm { padding: 0 var(--s1); font-size: var(--fs-meta); min-height: 44px; }
 .adj-busy { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--ink-2); }
 .adj-busy .ic { width: 16px; height: 16px; animation: blink 1.2s steps(2) infinite; }
+
+/* ── 남은 일정 다시 계산 (도착 기록 기준, Replan.jsx) ── */
+.replan {
+  display: grid; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s3);
+  background: var(--plate); border-radius: var(--r-plate);
+  box-shadow: inset 4px 0 0 var(--info), 0 0 0 1px var(--hair-2);
+}
+.replan.is-cue { box-shadow: inset 4px 0 0 var(--mode-car), 0 0 0 1px var(--hair-2); }
+.today-in > .replan { margin: var(--s4) var(--s4) 0; }   /* 오늘 화면: 행동 카드와 같은 여백 */
+.replan-t { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sub); line-height: 1.45; color: var(--ink); }
+.replan-t > .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--info); }
+.replan.is-cue > .replan-t > .ic { color: var(--mode-car); }
+.replan-s { font-size: var(--fs-meta); line-height: 1.45; color: var(--ink-2); }
+.replan .btn-sm { justify-self: start; min-height: 44px; }
+.replan-live { display: grid; gap: var(--s2); }
+.replan.is-cue .replan-live { padding-top: var(--s2); border-top: 1px solid var(--hair); }
+/* 기록한 줄 안의 다시 계산 버튼 (접혔을 때 이름 아래, 펼쳤을 때 펼친 내용 위) */
+.stop-cue { grid-column: 3 / 5; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s3); }
+.stop-cue.is-open { padding-bottom: 0; }
+.stop-cue.is-open + .stop-more { grid-row: 3; }
+.stop-cue .btn-sm { min-height: 44px; }
+.stop-cue .adj-busy { grid-column: auto; }
+/* 실시간 계산 전 원래 계획 시각 (줄 그음) */
+.stop-was { font-size: 12px; line-height: 1.2; color: var(--ink-3); }
+.stop-was s { text-decoration-thickness: 1.5px; }
 
 /* ── "+N분 밀리면?" 지연 시뮬레이터 ── */
 .sim-toggle {

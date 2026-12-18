@@ -50,6 +50,7 @@ const API_FNS_ = {
   setVisitedMany: (changes, user, pin) => setVisitedMany(changes, user, pin),
   setArrived: (key, hhmm, user, pin) => setArrived(key, hhmm, user, pin),
   editPlan: (key, op, value, user, pin) => editPlan(key, op, value, user, pin),
+  replanDay: (date, anchor, user, pin) => replanDay(date, anchor, user, pin),
   setTodo: (key, done, user, pin) => setTodo(key, done, user, pin),
   nextDepartures: req => nextDepartures_(req),
   // 관리용 시트 읽기·쓰기 (Admin.js). 프록시는 /api/admin(ADMIN_KEY)에서만 보냄, 화면용 /api/call 목록엔 없음
@@ -218,6 +219,67 @@ function buildMapBase_() {
   const travelers = readSettings_().travelers;
   // 패스 날(주유패스·노리오리쿤 등): 탑승 단계마다 패스 노선인지 표시 (웹앱에서 패스·IC카드 구분용)
   const passOn = passByDate_(readSettings_());
+  // 경로 시트(또는 실시간 경로 시트) 한 행 → 웹앱 구간. seg = 구간 칸 "3→4"를 나눈 것
+  const segOf = (v, seg) => {
+    const date = v[R.DATE - 1];
+    const from = pointIndex[date + '#' + Number(seg[0])];
+    const to = pointIndex[date + '#' + Number(seg[1])];
+    let steps = [];
+    try { steps = v[R.STEPS - 1] ? JSON.parse(v[R.STEPS - 1]) : []; } catch (e) { steps = []; }
+    if (!Array.isArray(steps)) steps = [];
+    const po = passOn[date];
+    if (po) {
+      steps.forEach(st => {
+        if (st.t !== 'transit') return;
+        st.pass = po.re.test([st.line, st.full, st.ag].filter(Boolean).join(' '));
+        if (st.pass) st.passName = po.name;   // 예전 화면(App_*.html) 단계 표시용
+      });
+    }
+    const passVal = v[R.PASS - 1] || '';
+    // 단계별 선 모양이 다 있으면 전체 선(polyline)은 같은 내용이라 빼고 보냄 (웹앱이 단계 선을 이어 붙여 복원)
+    const fromSteps = steps.length > 0 && steps.every(x => x.poly);
+    return {
+      steps: steps,              // 도보·승차·환승·하차 단계 (대중교통만)
+      fromSteps: fromSteps,
+      date: date,
+      fromOrder: Number(seg[0]),
+      toOrder: Number(seg[1]),
+      mode: v[R.MODE - 1],
+      dep: v[R.DEP - 1],
+      arr: v[R.ARR - 1],
+      minutes: Number(v[R.MIN - 1]) || 0,
+      summary: v[R.SUMMARY - 1],
+      transfers: v[R.TRANSFER - 1],
+      polyline: fromSteps ? '' : v[R.POLY - 1],
+      link: from && to ? mapsLink_(from, to, v[R.MODE - 1]) : '',
+      fare: from ? from.fare : null,
+      warn: v[R.WARN - 1] && v[R.WARN - 1] !== 'OK' ? v[R.WARN - 1] : '',   // 배차 드묾 등
+      pass: passVal,   // 패스 이름(전부 패스 노선 → 0원) / "<이름> 일부 (요금 직접 확인)"
+      passName: po ? po.name : (passVal ? passVal.replace(/\s*일부.*$/, '') : ''),   // 그날 패스 이름 (화면 표시용)
+      passAll: !!passVal && !/일부/.test(passVal),
+      passFare: Number(String(v[R.FARE - 1] || '').replace(/[^\d]/g, '')) || 0,   // 패스 적용 전 원래 요금 (1인)
+      walkHint: walkHint_(v[R.MODE - 1], Number(v[R.MIN - 1]) || 0, v[R.WALK - 1], v[R.SUMMARY - 1]),   // 도보 추천
+      taxi: segTaxi_(v, from, travelers),   // 택시 비교·택시로 가기 상태
+      last: String(v[R.LAST - 1] || ''),     // 막차 출발 시각 / 지남 / - / 빈 칸
+    };
+  };
+
+  // 실시간 일정 (웹앱 "남은 일정 다시 계산", Live.js): 기준 장소부터 시각·구간을 덮어씀. 원래 계획 시각은 점마다 plan에
+  const live = readLive_(rows);
+  const liveOut = {};
+  Object.keys(live).forEach(d => {
+    const m = live[d].meta;
+    points.forEach(p => {
+      const t = p.date === d ? m.pts[p.order] : null;
+      if (!t) return;
+      p.plan = { arrive: p.arrive, depart: p.depart, slack: p.slack };
+      p.arrive = t[0];
+      p.depart = t[1];
+      p.slack = t[2] == null || t[2] === '' ? null : Number(t[2]);
+    });
+    liveOut[d] = { by: m.by, at: m.at, order: m.anchor.order, arrive: m.anchor.arrive, depart: m.anchor.depart || '', errors: m.errors || [] };
+  });
+
   let walk = {};
   if (routeSh && routeSh.getLastRow() >= 2) {
     const vals = routeSh.getRange(2, 1, routeSh.getLastRow() - 1, ROUTE_HEADERS.length).getDisplayValues();
@@ -243,48 +305,17 @@ function buildMapBase_() {
         });
         return;
       }
-      const from = pointIndex[date + '#' + Number(seg[0])];
-      const to = pointIndex[date + '#' + Number(seg[1])];
-      let steps = [];
-      try { steps = v[R.STEPS - 1] ? JSON.parse(v[R.STEPS - 1]) : []; } catch (e) { steps = []; }
-      if (!Array.isArray(steps)) steps = [];
-      const po = passOn[date];
-      if (po) {
-        steps.forEach(st => {
-          if (st.t !== 'transit') return;
-          st.pass = po.re.test([st.line, st.full, st.ag].filter(Boolean).join(' '));
-          if (st.pass) st.passName = po.name;   // 예전 화면(App_*.html) 단계 표시용
-        });
-      }
-      const passVal = v[R.PASS - 1] || '';
-      // 단계별 선 모양이 다 있으면 전체 선(polyline)은 같은 내용이라 빼고 보냄 (웹앱이 단계 선을 이어 붙여 복원)
-      const fromSteps = steps.length > 0 && steps.every(x => x.poly);
-      segments.push({
-        steps: steps,              // 도보·승차·환승·하차 단계 (대중교통만)
-        fromSteps: fromSteps,
-        date: date,
-        fromOrder: Number(seg[0]),
-        toOrder: Number(seg[1]),
-        mode: v[R.MODE - 1],
-        dep: v[R.DEP - 1],
-        arr: v[R.ARR - 1],
-        minutes: Number(v[R.MIN - 1]) || 0,
-        summary: v[R.SUMMARY - 1],
-        transfers: v[R.TRANSFER - 1],
-        polyline: fromSteps ? '' : v[R.POLY - 1],
-        link: from && to ? mapsLink_(from, to, v[R.MODE - 1]) : '',
-        fare: from ? from.fare : null,
-        warn: v[R.WARN - 1] && v[R.WARN - 1] !== 'OK' ? v[R.WARN - 1] : '',   // 배차 드묾 등
-        pass: passVal,   // 패스 이름(전부 패스 노선 → 0원) / "<이름> 일부 (요금 직접 확인)"
-        passName: po ? po.name : (passVal ? passVal.replace(/\s*일부.*$/, '') : ''),   // 그날 패스 이름 (화면 표시용)
-        passAll: !!passVal && !/일부/.test(passVal),
-        passFare: Number(String(v[R.FARE - 1] || '').replace(/[^\d]/g, '')) || 0,   // 패스 적용 전 원래 요금 (1인)
-        walkHint: walkHint_(v[R.MODE - 1], Number(v[R.MIN - 1]) || 0, v[R.WALK - 1], v[R.SUMMARY - 1]),   // 도보 추천
-        taxi: segTaxi_(v, from, travelers),   // 택시 비교·택시로 가기 상태
-        last: String(v[R.LAST - 1] || ''),     // 막차 출발 시각 / 지남 / - / 빈 칸
-      });
+      const lv = live[date];
+      if (lv && Number(seg[0]) >= Number(lv.meta.anchor.order)) return;   // 실시간 계산으로 바뀐 구간
+      segments.push(segOf(v, seg));
     });
   }
+
+  Object.keys(live).forEach(d => live[d].rows.forEach(v => {
+    const seg = String(v[R.SEG - 1]).split('→');
+    if (seg.length === 2 && !/^\s*\+/.test(seg[1])) segments.push(segOf(v, seg));
+  }));
+  segments.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.fromOrder - y.fromOrder));
 
   const dates = Array.from(new Set(points.map(p => p.date))).sort();
   return {
@@ -295,6 +326,8 @@ function buildMapBase_() {
     rate: rate,
     walk: walk,
     walkWarnKm: CONFIG.WALK_DAY_KM,
+    live: liveOut,          // 날짜별 실시간 계산 { by, at, order, arrive, depart, errors } (없으면 빈 객체)
+    round: { min: roundStep_() },   // 출발 시각 올림 단위(분). 웹앱 즉시 예측용
     closeSoonMin: CONFIG.CLOSE_SOON_MIN,
     tzOffsetMin: tzOffsetMin_(dates[0]),   // 일몰 계산용 (여행 시간대, 분)
     weather: getWeather_(points, places),   // 도시별 (places의 "도시" 열)

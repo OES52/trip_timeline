@@ -197,7 +197,7 @@ function checkPin(user, pin) { authUser_(user, pin, ''); return true; }
 
 /* ── 웹앱 데이터 캐시: 시트 내용은 10분 캐시, 도장·도착·지출은 매번 새로 ── */
 // 웹앱 데이터 모양이 바뀌면 버전 올리기 (새 코드 배포 직후 예전 캐시가 보이지 않게)
-const MAP_CACHE_ = 'mapbase:v3';   // v3: 장소 일본어 이름·주소
+const MAP_CACHE_ = 'mapbase:v4';   // v4: 실시간 일정(live·plan)·올림 단위(round)
 function cacheGet_() {
   try {
     const c = CacheService.getScriptCache();

@@ -236,42 +236,134 @@ export function departedAt(v, p) {
   return String(s).split('~')[1] || null;
 }
 
-/** 그날 마지막으로 도착·종료 기록한 곳 기준 지연(분). 종료 기록이 있으면 계획 출발 대비. 자정 넘김 보정. 기록 없으면 null */
-export function dayDelay(v, date) {
-  let ref = null;
-  dayPoints(v, date).forEach(p => {
-    const a = arrivedAt(v, p), dep = departedAt(v, p);
-    const useDep = !!(dep && toMin(dep) != null && toMin(p.depart) != null);
-    const pm = useDep ? toMin(p.depart) : toMin(p.arrive);
-    const am = useDep ? toMin(dep) : toMin(a);
-    if (am == null || pm == null) return;
-    let d = am - pm;
-    if (d < -720) d += 1440;
-    if (d > 720) d -= 1440;
-    ref = { order: p.order, delay: d, at: useDep ? dep : a, p };
-  });
-  return ref;
+/** 시각(분)을 기준 시각 쪽 하루 안으로 맞춤 (차이를 ±12시간 안으로 접음). 자정 넘긴 일정: 기준 24:10(1450)에 고정 "0:30" → 1470 */
+function nearMin(m, ref) {
+  if (m == null || ref == null) return m;
+  let d = m - ref;
+  if (d < -720) d += 1440;
+  if (d > 720) d -= 1440;
+  return Math.max(0, ref + d);
 }
 
-/** 기록한 곳 이후 장소는 같은 지연만큼 밀린다고 보고 예상 도착(분). 예측할 게 없으면 null */
-export function predictedMin(v, p) {
-  const r = dayDelay(v, p.date);
-  const pm = toMin(p.arrive);
-  if (!r || p.order <= r.order || pm == null) return null;
-  return pm + r.delay;
-}
-
-/** 실제 도착(또는 종료)이 계획보다 몇 분 차이인지 (늦으면 +) */
-export function arrivalDiff(v, p) {
-  const a = arrivedAt(v, p), dep = departedAt(v, p);
+/**
+ * 기록(실제 도착·종료)이 계획보다 몇 분 차이인지 (늦으면 +). 종료가 있으면 계획 출발 대비. 자정 넘김 보정. 못 재면 null
+ *  화면에서 고르는 중인 시각(도착 시각 입력 창)에도 씀
+ */
+export function recordDiff(p, arr, dep) {
   const useDep = !!(dep && toMin(dep) != null && toMin(p.depart) != null);
   const pm = useDep ? toMin(p.depart) : toMin(p.arrive);
-  const am = useDep ? toMin(dep) : toMin(a);
+  const am = useDep ? toMin(dep) : toMin(arr);
   if (am == null || pm == null) return null;
   let d = am - pm;
   if (d < -720) d += 1440;
   if (d > 720) d -= 1440;
   return d;
+}
+
+/**
+ * 그날 마지막으로 도착·종료 기록한 곳 기준 지연(분). 기록 없으면 null
+ * @returns { order, delay, at: 기록 시각, dep: 종료 기록 기준인지, p }
+ */
+export function dayDelay(v, date) {
+  let ref = null;
+  dayPoints(v, date).forEach(p => {
+    const a = arrivedAt(v, p), dep = departedAt(v, p);
+    const d = recordDiff(p, a, dep);
+    if (d == null) return;
+    const useDep = !!(dep && toMin(dep) != null && toMin(p.depart) != null);
+    ref = { order: p.order, delay: d, at: useDep ? dep : a, dep: useDep, p };
+  });
+  return ref;
+}
+
+const ceilTo = (m, step) => (step > 1 ? Math.ceil(Math.round(m) / step) * step : Math.round(m));
+const fixedMin = p => nearMin(toMin(p.fixed), toMin(p.arrive));
+/** 체류(분). 예전 데이터처럼 체류 칸이 없으면 계획 출발 − 머물기 시작 */
+function stayOf(p) {
+  if (p.stay != null && p.stay !== '' && !isNaN(p.stay)) return Number(p.stay);
+  const a = toMin(p.arrive), d = toMin(p.depart), f = fixedMin(p);
+  if (a == null || d == null) return 0;
+  return Math.max(0, d - Math.max(a, f == null ? a : f));
+}
+
+const predMemo = new WeakMap();
+
+/**
+ * 그날 마지막 도착·종료 기록부터 남은 장소의 예상 시각. 서버의 "남은 일정 다시 계산"과 같은 규칙 (Live.js)
+ *  - 기준 출발 = 종료 기록 있으면 그 시각, 없으면 max(실제 도착, 고정 시각) + 체류 → 올림 (round.min, 기본 5분)
+ *  - 다음 도착 = 앞 출발 + 이동. 이동은 계획 그대로 (계획 도착 − 앞 계획 출발, 시트가 수단별로 올린 값)
+ *  - 머물기 시작 = max(도착, 고정 시각): 고정 시각이 있으면 일찍 와도 그때 시작 → 어긋남이 거기서 흡수됨
+ *  대중교통 시간표가 출발 시각 따라 달라지는 건 못 맞춤 (그건 서버 다시 계산)
+ * @returns { ref: dayDelay 결과, times: Map<order, { arr, dep }> } 또는 null (기록 없음)
+ */
+export function predictDay(v, date) {
+  let byDate = predMemo.get(v);
+  if (!byDate) { byDate = new Map(); predMemo.set(v, byDate); }
+  if (!byDate.has(date)) byDate.set(date, calcPredict(v, date));
+  return byDate.get(date);
+}
+
+function calcPredict(v, date) {
+  const ref = dayDelay(v, date);
+  if (!ref) return null;
+  const step = v.round && Number(v.round.min) > 0 ? Number(v.round.min) : 5;
+  const pts = dayPoints(v, date);
+  const a = ref.p;
+  const times = new Map();
+  let dep;
+  if (ref.dep) {
+    dep = toMin(a.depart) + ref.delay;
+  } else {
+    const arr = toMin(a.arrive) + ref.delay;
+    const f = fixedMin(a);
+    dep = ceilTo(Math.max(arr, f == null ? arr : f) + stayOf(a), step);
+  }
+  times.set(a.order, { arr: ref.dep ? null : toMin(a.arrive) + ref.delay, dep });
+  let prev = a;
+  for (let i = pts.indexOf(a) + 1; i < pts.length; i++) {
+    const p = pts[i];
+    const pa = toMin(p.arrive);
+    const pd = toMin(prev.depart) != null ? toMin(prev.depart) : toMin(prev.arrive);
+    if (pa == null || pd == null) break;   // 시각 없는 곳부터는 예측 안 함
+    const arr = dep + Math.max(0, pa - pd);
+    const f = fixedMin(p);
+    dep = ceilTo(Math.max(arr, f == null ? arr : f) + stayOf(p), step);
+    times.set(p.order, { arr, dep });
+    prev = p;
+  }
+  return { ref, times };
+}
+
+/** 기록한 곳 뒤 장소의 예상 도착(분). 고정 시각에서 흡수되면 계획과 같아짐. 예측할 게 없으면 null */
+export function predictedMin(v, p) {
+  const r = predictDay(v, p.date);
+  if (!r || p.order <= r.ref.order) return null;
+  const t = r.times.get(p.order);
+  return t ? t.arr : null;
+}
+
+/** 실제 도착(또는 종료)이 계획보다 몇 분 차이인지 (늦으면 +) */
+export function arrivalDiff(v, p) {
+  return recordDiff(p, arrivedAt(v, p), departedAt(v, p));
+}
+
+/** 이만큼(분) 넘게 계획과 어긋나면 "남은 일정 다시 계산"을 권함 */
+export const REPLAN_MIN = 10;
+
+/**
+ * "남은 일정 다시 계산"을 권할지. 마지막 기록이 계획(실시간 계산 반영)과 REPLAN_MIN분 넘게 어긋나고 뒤에 장소가 남았을 때
+ * @returns dayDelay 결과 + { rest: 남은 장소 수 } 또는 null
+ */
+export function replanCue(v, date) {
+  const ref = dayDelay(v, date);
+  if (!ref || Math.abs(ref.delay) < REPLAN_MIN) return null;
+  const rest = dayPoints(v, date).filter(p => p.order > ref.order).length;
+  return rest ? Object.assign({ rest }, ref) : null;
+}
+
+/** 서버 다시 계산에 보낼 기준 { order, arrive, depart } (기록 그대로) */
+export function replanAnchor(v, p) {
+  return { order: p.order, arrive: arrivedAt(v, p) || '', depart: departedAt(v, p) || '' };
 }
 
 /* ── 지금 / 다음 ── */
