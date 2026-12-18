@@ -11,7 +11,7 @@ import {
 } from '../lib/trip.js';
 import { Hm } from './Hm.jsx';
 import { BookingButtons, ShowButton } from './Extras.jsx';
-import { bookingsFor } from '../lib/extras.js';
+import { bookingsFor, canShow } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin, sunriseMin } from '../lib/sun.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
@@ -164,12 +164,27 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
               </button>
             </div>
           )}
-          <div class="stop-btns">
-            {canNav && <a class="btn btn-sm btn-exit" href={navUrl(p.lat, p.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>}
-            {pl && pl.link && <a class="btn btn-plate btn-sm" href={pl.link} target="_blank" rel="noopener"><Icon name="map" />지도에서 보기</a>}
-            <ShowButton pl={pl} />
-            <BookingButtons list={bookingsFor(v, p, user.value ? user.value.id : '')} />
-          </div>
+          {(() => {
+            const books = bookingsFor(v, p, user.value ? user.value.id : '');
+            const hasBtns = canNav || !!(pl && pl.link) || canShow(pl);
+            if (!hasBtns && !books.length) return null;
+            return (
+              <div class="stop-actions">
+                {hasBtns && (
+                  <div class="stop-btns">
+                    {canNav && <a class="btn btn-sm btn-exit" href={navUrl(p.lat, p.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>}
+                    {pl && pl.link && <a class="btn btn-plate btn-sm" href={pl.link} target="_blank" rel="noopener"><Icon name="map" />지도에서 보기</a>}
+                    <ShowButton pl={pl} />
+                  </div>
+                )}
+                {books.length > 0 && (
+                  <div class="stop-books">
+                    <BookingButtons list={books} />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {infoExists && (
             <div class="stop-card">
               {fullPhotos.length > 0 && (

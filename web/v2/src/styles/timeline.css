@@ -71,6 +71,8 @@
 .stop-card .stop-memo { background: var(--plate); box-shadow: inset 0 0 0 1px var(--hair); }
 .stop-memo::before { content: "메모"; margin-right: var(--s2); font-weight: 700; color: var(--ink-2); }
 .stop-btns { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.stop-actions { display: grid; gap: 6px; }
+.stop-books { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 
 /* 타임라인 펼침 버튼: 2+1 외톨이 줄바꿈 없이 균등 그리드 */
 .stop-more .rec,
@@ -78,6 +80,16 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+.stop-more .rec > .btn,
+.stop-more .stop-btns > .btn,
+.stop-more .stop-books > .btn {
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 8px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
 }
 .stop-more .rec:has(> :only-child),
 .stop-more .stop-btns:has(> :only-child) { grid-template-columns: 1fr; }
@@ -103,7 +115,7 @@
     padding: 6px 4px;
     font-size: var(--fs-meta);
     text-align: center;
-    white-space: nowrap;
+    white-space: normal;
   }
   .stop-more .rec:has(> :only-child) > .btn,
   .stop-more .stop-btns:has(> :only-child) > .btn,
@@ -113,7 +125,7 @@
     flex-direction: row;
     gap: 6px;
     min-height: 44px;
-    padding: 0 var(--s2);
+    padding: 6px var(--s2);
     font-size: var(--fs-sub);
   }
 }
