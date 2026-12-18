@@ -162,8 +162,8 @@ export function BookingBlock({ v, today }) {
 export function BookingButtons({ list }) {
   if (!list || !list.length) return null;
   return list.map(b => (
-    <button type="button" key={b.key} class="btn btn-plate btn-sm" onClick={() => { bookingOpen.value = b.key; }}>
-      <Icon name="ticket" />{b.title || '예약'}
+    <button type="button" key={b.key} class="btn btn-plate btn-sm btn-book" onClick={() => { bookingOpen.value = b.key; }}>
+      <Icon name="ticket" /><span>{b.title || '예약'}</span>
     </button>
   ));
 }
@@ -247,7 +247,7 @@ export function ShowButton({ pl, label, onPick }) {
   if (!canShow(pl)) return null;
   return (
     <button type="button" class="btn btn-plate btn-sm" onClick={() => { if (onPick) onPick(); showPlace.value = pl.key; }}>
-      <Icon name="taxi" />{label || '보여주기'}
+      <Icon name="taxi" /><span>{label || '보여주기'}</span>
     </button>
   );
 }
