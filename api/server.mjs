@@ -227,6 +227,7 @@ const FNS = {
   setVisitedMany: [1, 2, true],
   setArrived: [2, 3, true],
   editPlan: [3, 4, true],
+  replanDay: [2, 3, true],
   setTodo: [2, 3, true],
 };
 
@@ -250,7 +251,7 @@ async function apiCall(req, res) {
     const result = await gas('POST', null, { fn: body.fn, args: args, key: PROXY_KEY });
     if (spec[2]) {
       // 결과로 바로 캐시를 고쳐서 친구 화면에 즉시 알림 → 그 뒤 Apps Script에서 한 번 더 받아 맞춤
-      if (body.fn === 'editPlan' && result && result.points) setData(result);
+      if ((body.fn === 'editPlan' || body.fn === 'replanDay') && result && result.points) setData(result);
       else {
         patchRecords(body.fn, user, result);
         refreshSoon(body.fn);

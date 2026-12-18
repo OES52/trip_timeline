@@ -24,6 +24,7 @@ const CONFIG = {
   SPEND_SHEET: '지출',
   TODO_SHEET: '할 일',          // 출발 전 할 일 (웹앱 오늘 화면·알림)
   BOOK_SHEET: '예약',           // 예약번호·티켓 그림 (웹앱 일정 줄에 붙음)
+  LIVE_SHEET: '실시간 경로',    // 웹앱 "남은 일정 다시 계산" 결과 (일정 시트는 그대로, 여기만 바뀜. Live.js)
   HOME_URL: 'https://japan2026.oesgame.xyz/',   // 홈랩 웹앱 주소 (지도 열기·집 서버 감시)
   PLACE_MATCH_M: 40,            // 좌표가 이 거리(m) 안이면 같은 장소로 봄
   PLACES_DAILY_CAP: 150,        // 영업시간 채우기: 하루 최대 유료 호출 수 (장소 상세 Enterprise)

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
+import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, predictDay, recordDiff, replanCue, replanAnchor, REPLAN_MIN, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
 
 // 이틀짜리 작은 여행
 const raw = () => ({
@@ -148,14 +148,15 @@ test('nowNext: 머무는 중 / 이동 중 / 오늘 끝', () => {
   assert.equal(r.cur, null); assert.equal(r.next.date, '2026-12-26');   // 내일 첫 장소
 });
 
-test('dayDelay·predictedMin·remainMin: 도착 기록 뒤 장소는 같은 만큼 밀림', () => {
+test('dayDelay·predictedMin·remainMin: 도착 기록 뒤 장소는 체류·이동을 다시 굴려서 밀림', () => {
   const r = raw();
   r.arrivedBy.A['2026-12-25#2'] = '14:17';   // 12분 늦게 도착
   const v = buildView(r, r.users[0]);
   assert.equal(dayDelay(v, '2026-12-25').delay, 12);
-  assert.equal(predictedMin(v, v.points[2]), 15 * 60 + 42);
+  // 체류 60분(계획 14:05~15:05) → 15:17 → 5분 올림 15:20 출발, 이동 25분 → 15:45
+  assert.equal(predictedMin(v, v.points[2]), 15 * 60 + 45);
   assert.equal(predictedMin(v, v.points[1]), null);   // 기록한 곳 자신은 예측 없음
-  assert.equal(remainMin(v, v.points[2], { date: '2026-12-25', min: 15 * 60 }), 42);
+  assert.equal(remainMin(v, v.points[2], { date: '2026-12-25', min: 15 * 60 }), 45);
   assert.equal(remainMin(v, v.points[3], { date: '2026-12-25', min: 15 * 60 }), null);   // 다른 날
 });
 
@@ -183,6 +184,87 @@ test('일정 종료(도착~종료): 바로 지남 처리, 다음 장소로 전�
   assert.equal(nn.next.order, 3);
   const st = stopStates(v, '2026-12-25', now);
   assert.deepEqual([st.get(1), st.get(2), st.get(3)], ['past', 'past', 'next']);
+});
+
+// 1/1처럼: 숙소 6:00 → 이시하마(도보) → 하시바(대중교통) → 점심 12:00 고정 → 카페
+const day = () => ({
+  dates: ['2027-01-01'], places: [], weather: {}, walk: {}, overnight: [],
+  points: [
+    { date: '2027-01-01', order: 1, place: '숙소', stay: 0, fixed: '06:00', arrive: '6:00', depart: '6:00' },
+    { date: '2027-01-01', order: 2, place: '이시하마', stay: 20, fixed: '', arrive: '6:25', depart: '6:45' },
+    { date: '2027-01-01', order: 3, place: '하시바', stay: 20, fixed: '', arrive: '6:55', depart: '7:15' },
+    { date: '2027-01-01', order: 4, place: '점심', stay: 60, fixed: '12:00', arrive: '11:30', depart: '13:00', slack: 30 },
+    { date: '2027-01-01', order: 5, place: '카페', stay: 30, fixed: '', arrive: '13:10', depart: '13:40' },
+  ],
+  segments: [],
+  users: [{ id: 'A', from: '2027-01-01', to: '2027-01-01', canEdit: true }],
+  visitedBy: { A: {} }, arrivedBy: { A: {} }, spend: {},
+});
+
+test('predictDay: 고정 시각에서 어긋남이 흡수됨, 그 뒤는 원래 계획 그대로', () => {
+  const r = day();
+  r.arrivedBy.A['2027-01-01#2'] = '6:40';   // 15분 늦음
+  const v = buildView(r, r.users[0]);
+  const t = predictDay(v, '2027-01-01').times;
+  assert.deepEqual(t.get(2), { arr: 400, dep: 420 });          // 6:40~7:00
+  assert.deepEqual(t.get(3), { arr: 430, dep: 450 });          // 7:10~7:30
+  assert.equal(predictedMin(v, v.points[3]), 11 * 60 + 45);    // 7:30 + 이동 255 → 11:45 (그래도 12:00 전)
+  assert.equal(t.get(4).dep, 13 * 60);                         // 12:00 고정에 시작 → 13:00 출발 그대로
+  assert.equal(predictedMin(v, v.points[4]), 13 * 60 + 10);    // 카페는 계획과 같음 → 화면에 "예상" 안 나옴
+});
+
+test('predictDay: 고정 시각을 넘기면 그 뒤도 밀림, 일찍 끝나면 당겨짐', () => {
+  const r = day();
+  r.arrivedBy.A['2027-01-01#3'] = '7:05~7:50';   // 하시바 35분 늦게 종료
+  let v = buildView(r, r.users[0]);
+  assert.equal(predictedMin(v, v.points[3]), 12 * 60 + 5);     // 7:50 + 255 = 12:05 (고정 12:00 넘김)
+  assert.equal(predictedMin(v, v.points[4]), 13 * 60 + 15);    // 12:05+60 → 13:05, 이동 10 → 13:15
+  r.arrivedBy.A['2027-01-01#3'] = '6:50~7:00';   // 15분 일찍 종료
+  v = buildView(r, r.users[0]);
+  assert.equal(predictedMin(v, v.points[3]), 11 * 60 + 15);
+  assert.equal(predictedMin(v, v.points[4]), 13 * 60 + 10);    // 점심 12:00 고정이라 그대로
+});
+
+test('predictDay: 서버 올림 단위(round.min) 따름', () => {
+  const r = day();
+  r.round = { min: 1 };
+  r.arrivedBy.A['2027-01-01#2'] = '6:27';
+  const v = buildView(r, r.users[0]);
+  assert.deepEqual(predictDay(v, '2027-01-01').times.get(2), { arr: 387, dep: 407 });   // 올림 없이 6:47
+});
+
+test('recordDiff: 자정 넘긴 기록', () => {
+  assert.equal(recordDiff({ arrive: '23:50', depart: '24:30' }, '0:10', null), 20);
+  assert.equal(recordDiff({ arrive: '25:10', depart: '25:40' }, '1:05', null), -5);
+  assert.equal(recordDiff({ arrive: '23:50', depart: '24:30' }, '23:50', '0:20'), -10);
+  assert.equal(recordDiff({ arrive: '', depart: '' }, '10:00', null), null);
+});
+
+test('replanCue·replanAnchor: 10분 넘게 어긋나고 뒤에 장소가 남았을 때만', () => {
+  const r = day();
+  r.arrivedBy.A['2027-01-01#2'] = '6:31';
+  let v = buildView(r, r.users[0]);
+  assert.equal(replanCue(v, '2027-01-01'), null);   // 6분
+  r.arrivedBy.A['2027-01-01#2'] = '6:25~6:' + (45 - REPLAN_MIN);
+  v = buildView(r, r.users[0]);
+  const c = replanCue(v, '2027-01-01');
+  assert.equal(c.order, 2); assert.equal(c.delay, -10); assert.equal(c.dep, true); assert.equal(c.rest, 3);
+  assert.deepEqual(replanAnchor(v, c.p), { order: 2, arrive: '6:25', depart: '6:35' });
+  r.arrivedBy.A = { '2027-01-01#5': '14:00' };     // 마지막 장소는 뒤가 없음
+  assert.equal(replanCue(buildView(r, r.users[0]), '2027-01-01'), null);
+});
+
+test('실시간 계산이 적용된 날: 기록이 새 시각과 같으면 예측·권함 없음', () => {
+  const r = day();
+  r.live = { '2027-01-01': { by: 'A', at: '2027-01-01 06:42', order: 2, arrive: '6:40', depart: '' } };
+  r.points[1] = Object.assign({}, r.points[1], { arrive: '6:40', depart: '7:00', plan: { arrive: '6:25', depart: '6:45' } });
+  r.points[2] = Object.assign({}, r.points[2], { arrive: '7:10', depart: '7:30', plan: { arrive: '6:55', depart: '7:15' } });
+  r.arrivedBy.A['2027-01-01#2'] = '6:40';
+  const v = buildView(r, r.users[0]);
+  assert.equal(dayDelay(v, '2027-01-01').delay, 0);
+  assert.equal(replanCue(v, '2027-01-01'), null);
+  assert.equal(predictedMin(v, v.points[2]), 7 * 60 + 10);
+  assert.equal(v.live['2027-01-01'].order, 2);
 });
 
 test('daySpend·dayFare·dayActual·planPerYen', () => {

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, tn, picked, pick, user, openDialog, askConfirm, go } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow, undoArrival, toggleVisit } from '../data/records.js';
-import { editing, canEdit, changeStay, skipStop, setTaxi } from '../data/edit.js';
+import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey } from '../data/edit.js';
 import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
 import {
-  vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, dayDelay,
+  vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, replanCue, replanAnchor,
   MODE_KEY, segModeName, segRides, lastTrain, nightRide, passText,
 } from '../lib/trip.js';
 import { Hm } from './Hm.jsx';
@@ -45,7 +45,7 @@ function LineBadge({ line, color }) {
 }
 
 /* ── 장소 줄 ── */
-function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop }) {
+function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop, cue }) {
   const pl = placeOf(v, p);
   const key = vk(p);
   const name = pname(v, p);
@@ -54,7 +54,8 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
   const dep = departedAt(v, p);
   const diff = arrivalDiff(v, p);
   const pred = predictedMin(v, p);
-  const delay = dayDelay(v, p.date);
+  const predDiff = pred != null && toMin(p.arrive) != null ? pred - toMin(p.arrive) : 0;   // 고정 시각에서 흡수되면 0 → 안 보임
+  const was = p.plan && p.plan.arrive && p.plan.arrive !== p.arrive ? hmParts(p.plan.arrive) : null;   // 실시간 계산 전 원래 시각
   const warns = warnings(p, pl, v.closeSoonMin);
   const type = pl && pl.type ? pl.type : '';
   const sub = p.activity || (pl && pl.area) || type;
@@ -100,6 +101,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           <b class="num">{ap.t}</b>
           {p.depart && p.depart !== p.arrive && dp.nd && !ap.nd && <span class="nd">익일</span>}
           {p.depart && p.depart !== p.arrive && <span class="num">~{dp.t}</span>}
+          {was && <span class="stop-was"><span class="sr">원래 계획 </span><s class="num">{was.nd ? '익일 ' : ''}{was.t}</s></span>}
           {simAp && (
             <span class={'stop-sim-t num ' + (simRisk ? 'is-risk' : '')}>
               →{simAp.nd ? '익일 ' : ''}{simAp.t}
@@ -107,8 +109,8 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           )}
           {!simAp && (arr
             ? <span class={'stop-real ' + (diff > 0 ? 'note-late' : 'note-ok')}>{dep ? <>종료 <span class="num">{dep}</span></> : <>실제 <span class="num">{arr}</span></>}{diff ? ' (' + sgn(diff) + ')' : ''}</span>
-            : pred != null && delay && delay.delay
-              ? <span class={'stop-real ' + (delay.delay > 0 ? 'note-late' : 'note-ok')}>예상 <span class="num"><Hm min={pred} /></span></span>
+            : predDiff
+              ? <span class={'stop-real ' + (predDiff > 0 ? 'note-late' : 'note-ok')}>예상 <span class="num"><Hm min={pred} /></span></span>
               : null)}
         </span>
         <span class="stop-body">
@@ -135,6 +137,15 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
           {arr
             ? <button type="button" class="btn btn-ok btn-sm" onClick={() => recordDepartNow(p)}><Icon name="check" />일정 종료</button>
             : <button type="button" class="btn btn-plate btn-sm" onClick={() => recordArrivalNow(p)}>도착 기록</button>}
+        </div>
+      )}
+      {cue && (
+        <div class={'stop-cue' + (open ? ' is-open' : '')}>
+          <button type="button" class="btn btn-plate btn-sm" disabled={!!busy} onClick={() => replanDay(p.date, replanAnchor(v, p), name)}
+            aria-label={'계획보다 ' + Math.abs(cue.delay) + '분 ' + (cue.delay > 0 ? '늦음' : '빠름') + ', 이 시각 기준으로 남은 일정 다시 계산'}>
+            <Icon name="reload" />남은 일정 다시 계산
+          </button>
+          {busy && busy.key === replanKey(p.date) && <span class="adj-busy" role="status"><Icon name="hourglass" />계산 중</span>}
         </div>
       )}
       {open && (
@@ -431,6 +442,7 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
   if (!pts.length) return null;
   const states = stopStates(v, date, now);
   const isToday = date === now.date;
+  const cue = isToday && canEdit() ? replanCue(v, date) : null;   // 마지막 기록이 계획과 10분 넘게 어긋남 → 그 줄에 다시 계산 버튼
   const items = [];
   const over = v.overnight.find(o => o.date === date);   // 날짜 넘는 이동 (밤버스 등)
   let nowDone = !isToday, sunDone = false, prevDep = null, lastLL = null;
@@ -468,7 +480,7 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
       <Stop key={key} v={v} p={p} state={state} first={i === 0} last={i === pts.length - 1 && !(over && fromOrder == null)}
         cIn={segLine(i === 0 ? null : sIn).c} cOut={segLine(sOut).c}
         open={open.has(key)} onToggle={() => { toggle(key); pick(key, 'list'); }} compact={compact} on={!compact && !!pk && pk.key === key}
-        simStop={simStop} />,
+        simStop={simStop} cue={cue && cue.order === p.order && !compact ? cue : null} />,
     );
 
     // 머무는 동안 해 뜸: 장소 줄 바로 아래 (마지막 장소면 떠나는 시각이 없어도)

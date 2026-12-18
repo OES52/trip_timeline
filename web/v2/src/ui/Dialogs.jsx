@@ -1,8 +1,9 @@
 // 입력 창: PIN(4칸 숫자), 실제 지출(3초 입력 + 원화 환산 + 더치페이), 도착 시각
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, dialog, closeDialog, ocrOpen } from '../data/store.js';
+import { view, dialog, closeDialog, ocrOpen, tn } from '../data/store.js';
 import { verifyPin, flush, saveSpend, saveArrival } from '../data/records.js';
-import { vk, pname, arrivedAt, departedAt, planPerYen } from '../lib/trip.js';
+import { vk, pname, arrivedAt, departedAt, planPerYen, dayPoints, recordDiff, REPLAN_MIN } from '../lib/trip.js';
+import { canEdit, editing, replanDay } from '../data/edit.js';
 import { parseAmount } from '../lib/ops.js';
 import { YEN, WON } from '../lib/money.js';
 import { fmtHM } from '../lib/time.js';
@@ -248,12 +249,27 @@ function ArriveSheet({ v, p }) {
   const [d, setD] = useState(curDep ? curDep.padStart(5, '0') : '');
   const [err, setErr] = useState('');
   const input = useRef(null);
+  const valid = () => {
+    if (!/^\d{2}:\d{2}$/.test(t)) { setErr('도착 시각을 넣어야 저장됨'); input.current.focus(); return false; }
+    if (d && !/^\d{2}:\d{2}$/.test(d)) { setErr('종료 시각 형식이 맞지 않음'); return false; }
+    return true;
+  };
   const submit = e => {
     e.preventDefault();
-    if (!/^\d{2}:\d{2}$/.test(t)) { setErr('도착 시각을 넣어야 저장됨'); input.current.focus(); return; }
-    if (d && !/^\d{2}:\d{2}$/.test(d)) { setErr('종료 시각 형식이 맞지 않음'); return; }
+    if (!valid()) return;
     saveArrival(p, t, d || '');
     closeDialog();
+  };
+  // 일정 수정 권한 + 오늘 + 뒤에 장소가 남음 + 계획과 REPLAN_MIN분 넘게 어긋남 → 저장하면서 남은 일정 다시 계산
+  const diff = /^\d{2}:\d{2}$/.test(t) ? recordDiff(p, t, /^\d{2}:\d{2}$/.test(d) ? d : null) : null;
+  const canReplan = canEdit() && p.date === tn.value.date && dayPoints(v, p.date).some(x => x.order > p.order) &&
+    diff != null && Math.abs(diff) >= REPLAN_MIN;
+  const saveReplan = () => {
+    if (!valid()) return;
+    const name = pname(v, p);
+    saveArrival(p, t, d || '');
+    closeDialog();
+    replanDay(p.date, { order: p.order, arrive: t, depart: d || '' }, name);
   };
   return (
     <Sheet title={pname(v, p) + ' 도착·종료 시각'} onClose={closeDialog}>
@@ -263,14 +279,24 @@ function ArriveSheet({ v, p }) {
           <input ref={input} data-autofocus type="time" value={t} aria-invalid={err ? 'true' : undefined} aria-describedby="arr-err"
             onInput={e => { setT(e.currentTarget.value); setErr(''); }} />
         </label>
-        {p.arrive && <p class="field-hint">계획한 도착 <span class="num">{fmtHM(p.arrive)}</span></p>}
+        {p.arrive && <p class="field-hint">계획한 도착 <span class="num">{fmtHM(p.arrive)}</span>{p.plan && p.plan.arrive && p.plan.arrive !== p.arrive ? <> (원래 <span class="num">{fmtHM(p.plan.arrive)}</span>)</> : ''}</p>}
         <label class="field">
           <span>일정 종료 시각 (선택 · 비우면 머무는 중)</span>
           <input type="time" value={d} onInput={e => { setD(e.currentTarget.value); setErr(''); }} />
         </label>
-        {p.depart && p.depart !== p.arrive && <p class="field-hint">계획한 출발 <span class="num">{fmtHM(p.depart)}</span></p>}
+        {p.depart && p.depart !== p.arrive && <p class="field-hint">계획한 출발 <span class="num">{fmtHM(p.depart)}</span>{p.plan && p.plan.depart && p.plan.depart !== p.depart ? <> (원래 <span class="num">{fmtHM(p.plan.depart)}</span>)</> : ''}</p>}
         <p class="field-err" id="arr-err" role="alert">{err}</p>
         <button type="submit" class="btn btn-exit btn-block">시각 저장</button>
+        {canReplan && (
+          <>
+            <button type="button" class="btn btn-plate btn-block" disabled={!!editing.value} onClick={saveReplan}>
+              <Icon name="reload" />저장하고 남은 일정 다시 계산
+            </button>
+            <p class="field-hint">
+              {d ? '종료' : '도착'}이 계획보다 <span class="num">{Math.abs(diff)}</span>분 {diff > 0 ? '늦음' : '빠름'}. 이 시각 기준으로 뒤 일정 시각·대중교통을 다시 맞춤 (일정 시트는 그대로, 원래 계획으로 되돌리기 가능)
+            </p>
+          </>
+        )}
         {curDep && <button type="button" class="btn btn-plate btn-block" onClick={() => { saveArrival(p, cur, ''); closeDialog(); }}>종료 시각만 지우기</button>}
         {cur && <button type="button" class="btn btn-quiet btn-block btn-danger" onClick={() => { saveArrival(p, ''); closeDialog(); }}>도착 기록 지우기</button>}
       </form>

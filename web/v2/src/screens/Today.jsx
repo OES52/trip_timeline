@@ -13,6 +13,7 @@ import { onColor } from '../lib/colors.js';
 import { TopBar, SyncLine } from '../ui/Shell.jsx';
 import { Board } from '../ui/Board.jsx';
 import { Timeline } from '../ui/Timeline.jsx';
+import { ReplanBar } from '../ui/Replan.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { WxText } from '../ui/WxText.jsx';
@@ -361,6 +362,7 @@ export function Today() {
         <Board />
         <div class="today-in">
           {ph === 'during' && <NextUp v={v} now={now} weather={<TodayWeather v={v} date={now.date} />} />}
+          {ph === 'during' && <ReplanBar date={now.date} />}
           {ph === 'during' && restCount > 0 && (
             <section class="block" aria-labelledby="left-h">
               <div class="block-row">
