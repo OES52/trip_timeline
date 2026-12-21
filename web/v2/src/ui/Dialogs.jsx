@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, dialog, closeDialog, ocrOpen, tn } from '../data/store.js';
 import { verifyPin, flush, saveSpend, saveArrival } from '../data/records.js';
-import { vk, pname, arrivedAt, departedAt, planPerYen, dayPoints, recordDiff, REPLAN_MIN } from '../lib/trip.js';
+import { vk, pname, arrivedAt, departedAt, planPerYen, dayPoints, recordDiff, REPLAN_MIN, ETC, etcPoint } from '../lib/trip.js';
 import { canEdit, editing, replanDay } from '../data/edit.js';
 import { parseAmount } from '../lib/ops.js';
 import { YEN, WON } from '../lib/money.js';
@@ -179,7 +179,7 @@ function SpendSheet({ v, p, prefillYen }) {
   const diffPlan = planYen != null && finalYen > 0 ? finalYen - planYen : null;
 
   return (
-    <Sheet title={pname(v, p) + ' 지출'} onClose={closeDialog}>
+    <Sheet title={p.order === ETC ? '기타 지출 (' + p.date.slice(5).split('-').map(Number).join('/') + ')' : pname(v, p) + ' 지출'} onClose={closeDialog}>
       <form class="form" onSubmit={submit} novalidate>
         <label class="field">
           <span>쓴 돈 (엔)</span>
@@ -330,7 +330,10 @@ export function Dialogs() {
       </Sheet>
     );
   }
-  const p = v.points.find(x => vk(x) === d.key);
+  const etcSuffix = '#' + ETC;
+  const p = d.kind === 'spend' && d.key && d.key.endsWith(etcSuffix)
+    ? etcPoint(d.key.slice(0, -etcSuffix.length))
+    : v.points.find(x => vk(x) === d.key);
   if (!p) return null;
   return d.kind === 'spend' ? <SpendSheet key={d.key + ':' + (d.prefillYen || '')} v={v} p={p} prefillYen={d.prefillYen} /> : <ArriveSheet key={d.key} v={v} p={p} />;
 }

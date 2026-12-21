@@ -7,7 +7,7 @@ import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey }
 import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
 import {
   vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, replanCue, replanAnchor,
-  MODE_KEY, segModeName, segRides, lastTrain, nightRide, passText,
+  MODE_KEY, segModeName, segRides, lastTrain, nightRide, passText, planPerYen,
 } from '../lib/trip.js';
 import { Hm } from './Hm.jsx';
 import { BookingButtons, ShowButton } from './Extras.jsx';
@@ -61,6 +61,8 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
   const sub = p.activity || (pl && pl.area) || type;
   const hf = pl ? hoursFor(pl.hours, p.date) : null;
   const sp = v.spend[key];
+  const spPlanRaw = sp ? planPerYen(p, v.rate) : null;
+  const spPlan = spPlanRaw != null ? Math.round(spPlanRaw) : null;   // 지출 기록 옆에 보여줄 계획(엔)
   const canNav = p.lat != null && p.lng != null;
   const canRec = !!(user.value && user.value.canStamp);
   const busy = editing.value;   // 보기 전용 사용자는 기록 버튼이 없음
@@ -170,8 +172,11 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
               <button type="button" class={'btn btn-sm ' + (visited ? 'btn-seal' : 'btn-plate')} aria-pressed={visited} onClick={() => toggleVisit(p)}>
                 <Icon name="stamp" />{visited ? '도장 찍음' : '도장 찍기'}
               </button>
-              <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'spend', key })} aria-label={sp ? '지출 ' + YEN(sp.amount) + ', 고치기' : undefined}>
-                <Icon name="wallet" />{sp ? <>지출 <span class="num">{YEN(sp.amount)}</span></> : '지출 기록'}
+              <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'spend', key })}
+                aria-label={sp ? '지출 ' + YEN(sp.amount) + (spPlan != null ? ', 계획 ' + YEN(spPlan) : '') + ', 고치기' : undefined}>
+                <Icon name="wallet" />{sp
+                  ? <>지출 <span class={'num' + (spPlan != null && sp.amount > spPlan ? ' note-late' : '')}>{YEN(sp.amount)}</span>{spPlan != null && <> · 계획 <span class="num">{YEN(spPlan)}</span></>}</>
+                  : '지출 기록'}
               </button>
             </div>
           )}

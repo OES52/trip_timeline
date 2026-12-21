@@ -3,9 +3,10 @@
 //  본문 = 넓은 화면(좌 타임라인 · 우 지도), 좁은 화면(상단 지도 + 하단 3단 스냅 드로어: 지도/반반/목록 + 좌우 스와이프 날짜 이동)
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
-import { view, tn, day, go, pick, planView, setPlanView } from '../data/store.js';
+import { view, tn, day, go, pick, planView, setPlanView, openDialog } from '../data/store.js';
+import { canRecord } from '../data/records.js';
 import { dayLabel } from '../lib/time.js';
-import { dayCity, dayRoute, dayPoints, daySpend, dayFare, dayActual, dayWalk, isVisited, weatherTips, weatherFx, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
+import { dayCity, dayRoute, dayPoints, dayBudget, etcKey, dayFare, dayWalk, isVisited, weatherTips, weatherFx, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
 import { simulateDayDelay } from '../lib/delaySim.js';
 import { cityMeta } from '../lib/colors.js';
 import { money, YEN, WON } from '../lib/money.js';
@@ -103,28 +104,32 @@ function TicketBarcode({ seed, code }) {
 function DayTicket({ v, date }) {
   const i = v.dates.indexOf(date);
   const route = dayRoute(v, date);
-  const sp = daySpend(v, date);
+  const b = dayBudget(v, date);
+  const etc = v.spend[etcKey(date)];
   const fare = dayFare(v, date);
-  const act = dayActual(v, date);
   const walk = dayWalk(v, date);
   const pts = dayPoints(v, date);
   const visited = pts.filter(p => isVisited(v, p)).length;
   const allDone = pts.length > 0 && visited >= pts.length;
   const figs = [];
-  if (sp.total > 0) {
-    figs.push(['1인당', money(sp.total, v.rate)]);
-    figs.push(['결제함', money(sp.paid, v.rate)]);
-    figs.push(['남은 결제', money(sp.left, v.rate), sp.left > 0 ? 'due' : '']);
+  if (b.planWon > 0 || b.has) {
+    figs.push([b.has ? '1인당 (실제 반영)' : '1인당', money(b.effWon, v.rate)]);
+    figs.push(['결제함', money(b.paidWon, v.rate)]);
+    figs.push(['남은 결제', money(b.leftWon, v.rate), b.leftWon > 0 ? 'due' : '']);
   }
   if (fare.sum > 0) figs.push(['교통비 1인', YEN(fare.sum)]);
   if (walk) figs.push(['걷기', walk.km.toFixed(1) + 'km', walk.many ? 'due' : '']);
-  if (act.has) figs.push(['실제 지출', YEN(act.actual), act.plan && act.actual > act.plan ? 'due' : '']);
-  if (!figs.length) return null;
+  if (b.has) figs.push(['실제 지출', YEN(b.actualYen), b.deltaYen > 0 ? 'due' : '']);
+  const canEtc = canRecord();
+  if (!figs.length && !canEtc) return null;
   const notes = [];
-  if (v.rate && sp.total > 0) notes.push('원화로는 ' + WON(sp.total) + ' (환율 ' + v.rate + ')');
+  if (v.rate && b.effWon > 0) notes.push('원화로는 ' + WON(b.effWon) + ' (환율 ' + v.rate + ')');
   if (fare.missing) notes.push('요금 미입력 ' + fare.missing + '구간');
   if (walk && walk.min) notes.push('걷는 시간 ' + walk.min + '분' + (walk.many ? ', 많이 걷는 날' : ''));
-  if (act.has && act.plan) notes.push('계획 ' + YEN(act.plan) + ' 대비 ' + (act.actual > act.plan ? YEN(act.actual - act.plan) + ' 초과' : YEN(act.plan - act.actual) + ' 남음'));
+  if (b.has) {
+    const d = b.effWon - b.planWon;
+    notes.push('원래 계획 ' + WON(b.planWon) + ' 대비 ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + WON(Math.abs(d)));
+  }
   if (visited) notes.push('방문 ' + visited + ' / ' + pts.length);
   const codes = route.map(c => cityMeta(c.name).code);
   const routeCode = codes.length > 1 ? codes[0] + '▶' + codes[codes.length - 1] : (codes[0] || 'JPN');
@@ -143,10 +148,20 @@ function DayTicket({ v, date }) {
           </text>
         </svg>
       )}
-      <dl class="ticket-figs">
-        {figs.map(([k, val, tone]) => <div key={k}><dt>{k}</dt><dd class={'num' + (tone ? ' is-' + tone : '')}>{val}</dd></div>)}
-      </dl>
+      {figs.length > 0 && (
+        <dl class="ticket-figs">
+          {figs.map(([k, val, tone]) => <div key={k}><dt>{k}</dt><dd class={'num' + (tone ? ' is-' + tone : '')}>{val}</dd></div>)}
+        </dl>
+      )}
       {notes.length > 0 && <ul class="ticket-notes">{notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
+      {canEtc && (
+        <p class="ticket-etc">
+          <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'spend', key: etcKey(date) })}
+            aria-label={etc ? '기타 지출 ' + YEN(etc.amount) + ', 고치기' : '장소 없는 기타 지출 기록'}>
+            <Icon name="wallet" />{etc ? <>기타 지출 <span class="num">{YEN(etc.amount)}</span></> : '기타 지출'}
+          </button>
+        </p>
+      )}
       <TicketBarcode seed={date + routeCode} code={routeCode + ' · ' + date.replace(/-/g, '')} />
     </section>
   );
