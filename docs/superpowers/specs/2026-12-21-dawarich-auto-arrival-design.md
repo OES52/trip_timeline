@@ -1,0 +1,78 @@
+# Dawarich 연동 자동 도착 기록 설계
+
+## 목적
+
+여행 중 OES가 일정 장소에 도착하면 사이트를 안 열어도 도착 시각과 도장이 자동으로 찍히게 함.
+깜빡하고 안 눌러도 기록이 남고, 그날 지연 예측과 출발 알림(`dayDelay`, `pushTick`)이 실제 도착 기준으로 돌아감.
+(목적 문장은 Claude가 추정한 것. 사용자가 고칠 수 있음)
+
+## 목표 · 비목표 · 실패 기준
+
+- 목표: OES 한 명. 일정 장소 도착을 몇 분 안에 자동 기록 (도착 시각 + 도장)
+- 비목표: 다른 사용자, 일정 종료(출발) 자동 기록, 일정에 없는 장소, Dawarich·OwnTracks 설정 변경
+- 실패 기준 (돌아가도 실패로 봄)
+  - 지나가기만 한 곳에 찍힘
+  - 이미 손으로 찍은 도착 기록을 덮어씀
+  - Dawarich 위치 기록을 잃음
+  - Dawarich 문제로 trip-api가 죽거나 느려짐
+
+## 현재 상태
+
+- 폰: OwnTracks → Dawarich (사용자 말로는 5~10초 간격)
+- Dawarich: 같은 k8s, `dawarich` 네임스페이스, 서비스 `dawarich:3000`
+- trip 네임스페이스: istio 사이드카 없음 (`k8s/trip-web.yaml`)
+- 사이트에 이미 "근처 오면 도착 물어보기"가 있음 (`web/v2/src/lib/geofence.js`, `web/v2/src/data/location.js`). 앱이 열려 있을 때만, 기본 꺼짐
+- 도착·도장 쓰기: Apps Script `setArrived(날짜#순서, "HH:MM", 사용자, PIN)`, `setVisited(날짜#순서, 1, 사용자, PIN)`. Apps Script가 PIN을 확인함 (`Settings.js` `authUser_`)
+
+## 방식
+
+| 방식 | 내용 | 장점 | 대가 |
+|---|---|---|---|
+| **A. trip-api가 Dawarich 조회 (고름)** | 30초마다 trip-api가 Dawarich API로 OES 최근 위치를 받아 판정 | 폰·Dawarich 그대로. trip-api가 죽어도 위치는 Dawarich에 남아서 재시작 뒤 따라잡음 | 최대 30초 늦음 |
+| B. OwnTracks 중계 | OwnTracks 보낼 주소를 trip-api로 바꾸고 trip-api가 Dawarich로 넘김 | 즉시 | trip-api 장애·버그 때 Dawarich 기록 손실. 폰 설정 변경 |
+
+뺀 것:
+- OwnTracks 지역(region) 기능: 이벤트가 Dawarich로 가므로 결국 중계가 필요하고, 폰에 장소 등록이 번거로움
+- Dawarich 방문(visit) 감지: 백그라운드 작업이라 늦음
+
+사용자가 방식 선택을 Claude에게 맡겼고, A로 정함.
+
+## 동작
+
+1. **조회**: 30초마다 `GET {DAWARICH_URL}/api/v1/points?start_at=<15분 전 ISO>&order=asc&per_page=1000`, 헤더 `Authorization: Bearer {DAWARICH_API_KEY}`
+   - 받는 값: `latitude`, `longitude`, `timestamp`(유닉스 초), `accuracy`(m, 없을 수 있음)
+   - 15분 되돌아보기: 재시작이나 Dawarich 잠깐 장애 뒤에도 따라잡게
+   - 시간 제한 5초. 실패하면 로그만 남기고 다음 차례에 다시. trip-api의 다른 기능에 영향 없게
+2. **언제 돌리나**: 지금이 OES 여행 기간(`users`의 `from`~`to`) 안의 여행 날짜일 때만. 그 밖엔 조회도 안 함
+3. **판정 규칙** (앱의 "근처 오면 도착 물어보기"와 같은 기준)
+   - 정확도 60m 이하인 점만. 정확도 없는 점은 버림
+   - 그날(점 시각 기준 여행 시간대 날짜) 일정 장소 중 반경 80m 안
+   - 계획 도착 시각(그날 지연 반영, 서버 `dayDelay`)의 2시간 전 ~ 1시간 반 뒤인 장소만
+   - 머묾: 반경 안에 들어온 첫 점 뒤 60초 동안 반경 밖 점이 없고, 그 60초가 지금 기준으로 이미 지남. (점이 자주 오든 가만히 있어서 안 오든 같은 규칙으로 판정)
+   - 이미 도착 기록이 있는 장소는 건너뜀. 손으로 찍은 것을 덮지 않음
+   - 후보가 여럿이면 계획 시각·거리 둘 다 가장 가까운 하나 (앱과 같은 점수)
+4. **기록**
+   - 도착 시각 = 반경 안에 처음 들어온 점의 시각 (여행 시간대 `HH:MM`). 늦게 판정돼도 시각은 정확
+   - 도장이 없으면 `setVisited` 먼저, 그다음 `setArrived`. 사용자 `AUTO_ARRIVE_USER`, PIN `AUTO_ARRIVE_PIN`으로 Apps Script 호출 (기존 `gas()`)
+   - 결과로 캐시 고치고 친구 화면에 바로 알림 (기존 `patchRecords`, `broadcast`)
+   - 같은 장소를 두 번 안 찍게 서버 메모리에 처리한 키 기록 (재시작 뒤엔 "이미 도착 기록 있음"으로 걸러짐)
+5. **알림**: OES가 푸시 구독 중이면 "○○ 도착 10:32 자동 기록" 보냄. 틀렸으면 앱의 기존 버튼(되돌리기, 시각 고치기)으로 고침
+6. **로그**: 자동 기록 한 건마다 한 줄 (장소, 시각, 거리, 정확도). 좌표 자체는 로그에 안 남김
+
+## 설정 (trip-api Secret `trip-api`에 추가)
+
+- `DAWARICH_URL`: 예 `http://dawarich.dawarich.svc:3000`. 비우면 기능 꺼짐
+- `DAWARICH_API_KEY`: OES의 Dawarich API 키 (Dawarich 설정 화면에서 발급)
+- `AUTO_ARRIVE_USER`: `OES`
+- `AUTO_ARRIVE_PIN`: OES의 PIN. 시트에서 PIN을 바꾸면 여기도 바꿔야 함. 틀리면 로그 남기고 기능 멈춤 (PIN 잠금 피하려고 다시 안 보냄)
+
+## 확인 필요 (만들기 전에)
+
+- dawarich 네임스페이스에 istio 강제 암호화(STRICT mTLS)가 있는지: trip 네임스페이스에서 접속 시험. 막히면 dawarich 쪽에 3000 포트 예외 설정이 필요함
+- OwnTracks 실제 모드: iOS 기본 "Significant" 모드면 수백 m·몇 분 단위로만 보냄. 위 머묾 규칙은 그래도 동작하지만 판정이 늦어질 수 있음. "Move" 모드면 빠름
+
+## 만드는 사람에게 맡긴 것
+
+- 판정 로직은 순수 함수로 떼서 `node:test`로 테스트 (점 목록 + 일정 + 지금 → 기록할 장소·시각)
+- 웹 `geofence.js`는 웹 빌드 안에 있어 api가 못 가져옴. api 쪽에 같은 규칙으로 작게 다시 씀
+- 자정 넘김 일정 시각(`25:10` 같은 것) 처리는 기존 `toMin`·`dayStart` 규칙을 따름
