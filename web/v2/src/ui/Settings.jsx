@@ -8,7 +8,7 @@ import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep,
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
 import { autoArrive, autoBusy, readAutoArrive, setAutoArriveOn } from '../data/autoArrive.js';
-import { autoVisible, lastText } from '../lib/autoArrive.js';
+import { autoVisible, lastText, stopText } from '../lib/autoArrive.js';
 import { soundOn, setSoundOn, hapticOn, setHapticOn, chimeTheme, setChimeTheme, CHIME_THEMES, boardSkin, setBoardSkin, BOARD_SKINS, haptic, playSound, withViewTransition } from '../lib/fx.js';
 import { theme, setTheme, THEME_MODES, citySync, setCitySync, fontScale, setFontScale, FONT_SCALES } from '../lib/theme.js';
 import { liteMode, setLiteMode, LITE_MODES, liteOn, liteNote, slowNet, netNote } from '../lib/power.js';
@@ -237,10 +237,10 @@ function AutoArriveSet() {
   useEffect(() => { readAutoArrive(); }, []);
   const a = autoArrive.value, u = user.value;
   if (!autoVisible(a, u)) return null;
-  const last = lastText(a.last);
+  const last = lastText(a.last), stop = stopText(a);
   return (
     <section class="set" aria-labelledby="set-auto">
-      <h3 id="set-auto" class="set-h">자동 도착 기록 {a.on && <em class="tag tag-ok">켜짐</em>}</h3>
+      <h3 id="set-auto" class="set-h">자동 도착 기록 {a.on && !stop && <em class="tag tag-ok">켜짐</em>}</h3>
       <p class="set-note">폰 위치 기록(Dawarich)으로 일정 장소에 3분 넘게 머물면 도착과 도장을 자동으로 찍음. 차례를 건너뛴 곳은 10분. 앱을 안 열어도 됨. 틀리게 찍히면 끄고 그 기록은 되돌리기</p>
       <div class="set-btns">
         <label class="switch">
@@ -248,6 +248,7 @@ function AutoArriveSet() {
           <span>자동으로 도착 찍기</span>
         </label>
       </div>
+      {stop && <p class="set-warn">{stop}</p>}
       {last && <p class="set-note" role="status">{last}</p>}
     </section>
   );

@@ -11,3 +11,8 @@ export function lastText(last) {
   const m = String(last.key || '').match(/^\d{4}-(\d{2})-(\d{2})#/);
   return '마지막 자동 기록: ' + (m ? Number(m[1]) + '/' + Number(m[2]) + ' ' : '') + last.name + ' ' + last.hhmm;
 }
+
+/** 서버가 PIN이 안 맞아 자동 기록을 멈췄으면 안내 (스위치는 켜져 있어도 안 찍힘) */
+export function stopText(state) {
+  return state && state.stopped ? 'PIN이 안 맞아 멈춤. 서버의 AUTO_ARRIVE_PIN을 고치고 trip-api를 다시 시작해야 함' : '';
+}

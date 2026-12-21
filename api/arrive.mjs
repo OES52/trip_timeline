@@ -84,7 +84,10 @@ export function pickArrivals(data, user, stays) {
     for (const d of [today, yesterday]) {
       if (!tripDay(d)) continue;
       const m = (s.start - dayStart(d, tz)) / 60000;   // 그 여행 날짜 0시부터 몇 분 (전날이면 1440 넘음)
-      const day = (data.points || []).filter(p => p.date === d && p.lat != null && p.lng != null).sort((a, b) => a.order - b.order);
+      // 그날 첫 장소는 "일정 시작"(전날 숙소 등): 이미 거기 있는 거라 도착으로 안 찍음 (찍으면 그날 지연 예측이 몇 시간 당겨짐)
+      const all = (data.points || []).filter(p => p.date === d);
+      const startOrder = all.reduce((mn, p) => Math.min(mn, p.order), Infinity);
+      const day = all.filter(p => p.order !== startOrder && p.lat != null && p.lng != null).sort((a, b) => a.order - b.order);
       const done = p => !!arrived[d + '#' + p.order];
       const lastDone = day.reduce((mx, p) => (done(p) ? Math.max(mx, p.order) : mx), -Infinity);
       const next = day.find(p => !done(p) && p.order > lastDone);

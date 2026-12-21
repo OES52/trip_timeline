@@ -10,7 +10,7 @@
 //                                  일정 경로 주변 타일은 미리 받아둠 (prewarm). 화면은 transformRequest로 이리로 보냄
 //  GET  /api/push/key             VAPID 공개키
 //  POST /api/push/subscribe|unsubscribe|test   출발 알림 구독
-//  GET  /api/auto-arrive          자동 도착 상태 {ready, user, on, last}
+//  GET  /api/auto-arrive          자동 도착 상태 {ready, user, on, last, stopped}
 //  POST /api/auto-arrive {user, pin, on}   자동 도착 켜고 끄기 (AUTO_ARRIVE_USER만, PIN 확인)
 //  POST /api/login  {code}        접속 코드 확인 → 세션 쿠키 (ACCESS_CODE 있을 때)
 //  GET  /api/session              세션 있는지 {need, ok}
@@ -773,7 +773,8 @@ function saveAuto() {
   const tmp = AUTO_FILE + '.tmp';
   fsp.writeFile(tmp, JSON.stringify(autoState)).then(() => fsp.rename(tmp, AUTO_FILE)).catch(e => log('자동 도착 상태 저장 실패', e.message));
 }
-const autoView = () => ({ ready: AUTO.ready, user: AUTO.ready ? AUTO.user : '', on: AUTO.ready && !!autoState.on, last: autoState.last });
+let auto = null;   // 아래 createAutoArrive (설정 안 됐으면 null)
+const autoView = () => ({ ready: AUTO.ready, user: AUTO.ready ? AUTO.user : '', on: AUTO.ready && !!autoState.on, last: autoState.last, stopped: !!(auto && auto.stopped()) });
 async function apiAutoArrive(req, res) {
   if (req.method === 'GET') return ok(req, res, autoView());
   if (!AUTO.ready) return fail(req, res, 404, '자동 도착이 설정 안 됨');
@@ -824,7 +825,7 @@ function autoNotify(a) {
   }
 }
 if (AUTO.ready) {
-  const auto = createAutoArrive({
+  auto = createAutoArrive({
     user: AUTO.user,
     getData: () => cache.data,
     onSince: () => (autoState.on ? autoState.since : null),
