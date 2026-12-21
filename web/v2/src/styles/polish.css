@@ -1,47 +1,11 @@
-/* ── 전역 시각·촉감 폴리시: T1 도시 자동 싱크 · C2 실물 질감 · C3 스크롤 모션 · C4 글래스 바 · C5 시간대 하늘빛 · C6 스프링 촉감 · C7 블러업 ── */
-
-/* ── C5: 시간대별 하늘 앰비언트 광원 (@property로 부드러운 색상 전환) ── */
-@property --sky-a {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(110, 186, 255, 0.14);
-}
-@property --sky-b {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(190, 228, 255, 0.04);
-}
+/* ── 전역 시각·촉감 폴리시: T1 도시 자동 싱크 · C2 실물 질감 · C6 누름 촉감 · C7 사진 나타나기 · D1 개폐 · D2 화면 전환 · D7 컨테이너 쿼리 ──
+ *  뺀 것 (UX 검토): C3 스크롤 진행 막대·카드 리빌, C4 블러 유리 머리줄·탭·시트, C5 시간대 하늘빛,
+ *  D3 회전 광택 테두리, D5 떠 있는 유리 알약 탭. 장식만 하고 글을 덜 읽히게 하거나 탭이 내용을 가림 */
 
 :root {
-  --sky-a: rgba(110, 186, 255, .14);
-  --sky-b: rgba(190, 228, 255, .04);
   /* C2: 0KB 인라인 SVG 종이·법랑 미세 질감 (feTurbulence) */
   --grain-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.048'/%3E%3C/svg%3E");
   --grain-enamel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.028'/%3E%3C/svg%3E");
-  transition: --sky-a 1.2s ease, --sky-b 1.2s ease;
-}
-
-:root[data-sky="dawn"] {
-  --sky-a: rgba(255, 162, 122, .20);
-  --sky-b: rgba(255, 214, 156, .07);
-}
-:root[data-sky="day"] {
-  --sky-a: rgba(98, 178, 255, .15);
-  --sky-b: rgba(188, 226, 255, .05);
-}
-:root[data-sky="golden"] {
-  --sky-a: rgba(255, 134, 64, .22);
-  --sky-b: rgba(255, 198, 92, .08);
-}
-:root[data-sky="night"] {
-  --sky-a: rgba(74, 114, 224, .18);
-  --sky-b: rgba(132, 96, 232, .06);
-}
-
-/* 오늘·일정·장소·기록 배경 상단에 시간대 하늘빛 은은하게 투영 */
-.screen > .scroll {
-  background-image: radial-gradient(115% 230px at 50% -70px, var(--sky-a), var(--sky-b) 56%, transparent 100%);
-  background-repeat: no-repeat;
 }
 
 /* ── T1: 도시 자동 싱크 (Dynamic City) ── */
@@ -70,9 +34,6 @@
   background: linear-gradient(90deg, var(--city-accent), color-mix(in srgb, var(--city-accent) 32%, transparent));
   opacity: .85;
 }
-:root[data-city-sync="on"] .tab[aria-current="page"]::before {
-  background: linear-gradient(90deg, var(--exit), color-mix(in srgb, var(--city-accent) 60%, var(--exit)));
-}
 
 /* ── C2: 실물 재질 마이크로 텍스처 (종이 승차권·영수증·여권 · 법랑 표지판) ── */
 .ticket, .rc, .msum, .ycalc-out {
@@ -86,81 +47,16 @@
   background-image: var(--grain-enamel);
 }
 
-/* ── C4: 플로팅 글래스 헤더·탭바·시트 + 가로 스크롤 페이드 마스크 ── */
-@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
-  .top {
-    background: color-mix(in srgb, var(--plate) 82%, transparent);
-    backdrop-filter: blur(16px) saturate(165%);
-    -webkit-backdrop-filter: blur(16px) saturate(165%);
-    box-shadow: var(--shadow-1);
-  }
-  .tabs {
-    background: color-mix(in srgb, var(--panel) 88%, transparent);
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
-  }
-  .sheet {
-    background: color-mix(in srgb, var(--plate) 92%, transparent);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), var(--shadow-up);
-  }
-  .plan-handle {
-    background: color-mix(in srgb, var(--plate) 88%, transparent);
-    backdrop-filter: blur(14px) saturate(150%);
-    -webkit-backdrop-filter: blur(14px) saturate(150%);
-  }
-}
-
-/* 가로 스크롤 띠 양끝/우측 부드러운 페이드 마스크 통일 */
+/* ── 가로 스크롤 띠: 오른쪽 끝을 흐리게 (더 넘길 게 있다는 표시) ── */
 .rlegs, .mapall-l, .rdiag {
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
           mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
 }
 
-/* ── C3: CSS Scroll-Driven Animations (JS 0줄 스크롤 진행 게이지 + 카드 리빌) ── */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .screen > .scroll::before {
-      content: "";
-      display: block;
-      position: sticky;
-      top: 0;
-      z-index: 4;
-      width: 100%;
-      height: 2.5px;
-      margin-bottom: -2.5px;
-      pointer-events: none;
-      transform-origin: left center;
-      background: linear-gradient(90deg, var(--city-accent, var(--info)), var(--exit));
-      animation: scroll-rail linear both;
-      animation-timeline: scroll(nearest block);
-    }
-
-    @keyframes scroll-rail {
-      from { transform: scaleX(0); opacity: .25; }
-      4% { opacity: 1; }
-      to { transform: scaleX(1); opacity: 1; }
-    }
-
-    .ppage, .mday, .pcity, .dayrow {
-      animation: scroll-reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 20%;
-    }
-
-    @keyframes scroll-reveal {
-      from { opacity: .72; transform: translateY(10px) scale(.988); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-  }
-}
-
-/* ── C6: 스프링 프레스 & 광택 호버 마이크로 인터랙션 ── */
+/* ── C6: 누름 촉감 (살짝 작아짐, 튀지 않음) & 호버 테두리 ── */
 .btn, .chip, .tab, .dock-tile, .rleg, .mday, .slot > button, .who-row, .dayrow, .prow {
   transition:
-    transform 210ms var(--ease-spring),
+    transform var(--t-fast) var(--ease),
     background-color var(--t-fast) var(--ease),
     box-shadow var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease);
@@ -170,15 +66,6 @@
 }
 .dock-tile:active:not(:disabled), .rleg:active, .mday:active, .slot > button:active, .who-row:active {
   transform: scale(.98);
-}
-
-.tab[aria-current="page"] .ic {
-  animation: tab-pop 280ms var(--ease-spring);
-}
-@keyframes tab-pop {
-  0% { transform: scale(.86); }
-  60% { transform: scale(1.14); }
-  100% { transform: scale(1); }
 }
 
 @media (hover: hover) {
@@ -193,7 +80,7 @@
   }
 }
 
-/* ── C7: 이미지 블러업 트랜지션 & 스켈레톤 쉬머 ── */
+/* ── C7: 사진 자리 반짝임(받는 중) & 받으면 나타나기 (투명도만) ── */
 .img-skel {
   background-color: var(--plate-2);
   background-image: linear-gradient(
@@ -218,37 +105,24 @@
 
 .img-fade {
   opacity: 0;
-  filter: blur(8px);
-  transform: scale(1.035);
-  transition: opacity 300ms var(--ease), filter 380ms var(--ease), transform 380ms var(--ease);
+  transition: opacity var(--t-base) var(--ease);
 }
-.img-fade.is-loaded {
-  opacity: 1;
-  filter: blur(0);
-  transform: scale(1);
-}
+.img-fade.is-loaded { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .img-skel, .tab[aria-current="page"] .ic { animation: none; }
-  .img-fade { opacity: 1; filter: none; transform: none; transition: none; }
+  .img-skel { animation: none; }
+  .img-fade { opacity: 1; transition: none; }
 }
 
-/* ── D1: 아코디언·시트 실크 개폐 (interpolate-size + @starting-style) ── */
-:root { interpolate-size: allow-keywords; }
-
+/* ── D1: 접었다 펴기 (투명도만, @starting-style) ── */
 details::details-content {
-  block-size: 0;
   opacity: 0;
-  overflow: clip;
-  transition: block-size 240ms var(--ease), opacity 200ms var(--ease), content-visibility 240ms allow-discrete;
+  transition: opacity var(--t-base) var(--ease), content-visibility var(--t-base) allow-discrete;
 }
-details[open]::details-content {
-  block-size: auto;
-  opacity: 1;
-}
+details[open]::details-content { opacity: 1; }
 
 .stop-more, .move-more, .ycalc-body, .sim, .mapmenu {
-  transition: opacity 220ms var(--ease), transform 240ms var(--ease);
+  transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease);
 }
 @starting-style {
   .stop-more, .move-more, .ycalc-body, .sim, .mapmenu {
@@ -257,20 +131,7 @@ details[open]::details-content {
   }
 }
 
-/* ── D2: 테마 전환 원형 파동 리플 + 탭 방향 슬라이드 (View Transitions) ── */
-html[data-vt="ripple"]::view-transition-old(root) {
-  animation: none;
-  z-index: 1;
-}
-html[data-vt="ripple"]::view-transition-new(root) {
-  animation: vt-ripple 440ms cubic-bezier(.22, 1, .36, 1) both;
-  z-index: 2;
-}
-@keyframes vt-ripple {
-  from { clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%)); }
-  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%)); }
-}
-
+/* ── D2: 탭 방향 슬라이드 (View Transitions). 테마 바꾸기는 base.css 기본 겹쳐 바뀜 ── */
 html[data-vt^="tab-"] .tabs { view-transition-name: trip-tabs; }
 html[data-vt^="tab-"] .top { view-transition-name: trip-top; }
 html[data-vt^="tab-"]::view-transition-old(trip-tabs),
@@ -279,152 +140,19 @@ html[data-vt^="tab-"]::view-transition-old(trip-top),
 html[data-vt^="tab-"]::view-transition-new(trip-top) {
   animation: none;
 }
-html[data-vt="tab-next"]::view-transition-old(root) { animation: vt-out-l 200ms var(--ease) both; }
-html[data-vt="tab-next"]::view-transition-new(root) { animation: vt-in-r 220ms var(--ease) both; }
-html[data-vt="tab-prev"]::view-transition-old(root) { animation: vt-out-r 200ms var(--ease) both; }
-html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l 220ms var(--ease) both; }
+html[data-vt="tab-next"]::view-transition-old(root) { animation: vt-out-l var(--t-base) var(--ease) both; }
+html[data-vt="tab-next"]::view-transition-new(root) { animation: vt-in-r var(--t-base) var(--ease) both; }
+html[data-vt="tab-prev"]::view-transition-old(root) { animation: vt-out-r var(--t-base) var(--ease) both; }
+html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l var(--t-base) var(--ease) both; }
 @keyframes vt-out-l { to { opacity: 0; transform: translateX(-18px); } }
 @keyframes vt-in-r { from { opacity: 0; transform: translateX(24px); } }
 @keyframes vt-out-r { to { opacity: 0; transform: translateX(18px); } }
 @keyframes vt-in-l { from { opacity: 0; transform: translateX(-24px); } }
 
-/* ── D3: 회전 광택 보더 (진행 중·다음 행동·여권 표지·결산 타일 전용) ── */
-@property --glow-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes glow-spin { to { --glow-angle: 360deg; } }
-
+/* 안쪽 절대 위치 요소의 기준점 */
 .nextup, .pcover, .dock-tile.is-wrap, .stop.is-now { position: relative; }
-.nextup::before, .pcover::before, .dock-tile.is-wrap::before, .stop.is-now::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  z-index: 2;
-  background: conic-gradient(
-    from var(--glow-angle),
-    transparent 0deg,
-    transparent 210deg,
-    var(--glow-c1, var(--exit)) 268deg,
-    var(--glow-c2, var(--city-accent, var(--info))) 318deg,
-    transparent 360deg
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          mask-composite: exclude;
-  animation: glow-spin 7.5s linear infinite;
-  opacity: .82;
-}
-.pcover::before, .dock-tile.is-wrap::before {
-  --glow-c1: #F7E49E;
-  --glow-c2: #E3B54A;
-  animation-duration: 9s;
-}
-.stop.is-now::before {
-  --glow-c1: var(--exit);
-  --glow-c2: var(--ok);
-  animation-duration: 6s;
-}
-.nextup::before {
-  --glow-c1: var(--city-accent, var(--info));
-  --glow-c2: var(--exit);
-}
 
-/* ── D5: Liquid Glass 플로팅 탭바 (모바일 유리 알약 독 + 데스크톱 캡슐 레일) ── */
-@media (max-width: 1023px) {
-  .app, .app:has(.minib) { grid-template-rows: minmax(0, 1fr); }
-
-  .tabs {
-    position: fixed;
-    z-index: 25;
-    left: var(--s3);
-    right: var(--s3);
-    bottom: calc(var(--safe-b) + 10px);
-    max-width: 440px;
-    margin-inline: auto;
-    padding: 5px 6px;
-    border-radius: 999px;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--panel) 76%, transparent);
-    backdrop-filter: blur(22px) saturate(195%);
-    -webkit-backdrop-filter: blur(22px) saturate(195%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, .36),
-      inset 0 -1px 0 rgba(255, 255, 255, .08),
-      var(--shadow-3),
-      0 0 0 1px rgba(255, 255, 255, .16);
-  }
-  .tabs::before {
-    content: "";
-    position: absolute;
-    left: 10%;
-    right: 10%;
-    top: 0;
-    height: 46%;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent);
-    pointer-events: none;
-  }
-  .tab {
-    min-height: 52px;
-    border-radius: 999px;
-    z-index: 1;
-  }
-  .tab[aria-current="page"] {
-    background: rgba(255, 255, 255, .15);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
-  }
-  .tab[aria-current="page"]::before {
-    top: auto;
-    bottom: 4px;
-    width: 18px;
-    height: 3px;
-    margin-left: -9px;
-    border-radius: 999px;
-  }
-
-  /* 플로팅 유리 알약 독 뒤로 자연스럽게 스크롤되도록 하단 여백 확보 */
-  .today-in, .places-in, .rec-in {
-    padding-bottom: calc(var(--s6) + 84px + var(--safe-b));
-  }
-  .app[data-tab="plan"] .plan-split,
-  .app[data-tab="routes"] .plan-split {
-    margin-bottom: calc(74px + var(--safe-b));
-  }
-
-  /* 여행 중 미니 전광판도 유리 알약 독 바로 위에 매칭 플로팅 */
-  .minib {
-    position: fixed;
-    z-index: 24;
-    left: var(--s3);
-    right: var(--s3);
-    bottom: calc(var(--safe-b) + 78px);
-    max-width: 440px;
-    margin-inline: auto;
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, .16);
-    box-shadow: var(--shadow-2);
-  }
-  .app:has(.minib) .today-in,
-  .app:has(.minib) .places-in,
-  .app:has(.minib) .rec-in {
-    padding-bottom: calc(var(--s6) + 132px + var(--safe-b));
-  }
-  .app:has(.minib)[data-tab="plan"] .plan-split,
-  .app:has(.minib)[data-tab="routes"] .plan-split {
-    margin-bottom: calc(126px + var(--safe-b));
-  }
-  .toast-wrap, .ask-wrap { bottom: calc(var(--safe-b) + 82px); }
-  .ask-wrap + .toast-wrap { bottom: calc(var(--safe-b) + 162px); }
-  .app:has(.minib) .toast-wrap, .app:has(.minib) .ask-wrap { bottom: calc(var(--safe-b) + 132px); }
-  .app:has(.minib) .ask-wrap + .toast-wrap { bottom: calc(var(--safe-b) + 212px); }
-}
-
+/* ── 넓은 화면 왼쪽 탭: 고른 탭은 둥근 판 ── */
 @media (min-width: 1024px) {
   .tab { margin: 2px 8px; border-radius: 16px; }
   .tab[aria-current="page"] {
@@ -452,6 +180,3 @@ html[data-vt="tab-prev"]::view-transition-new(root) { animation: vt-in-l 220ms v
   .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .nextup::before, .pcover::before, .dock-tile.is-wrap::before, .stop.is-now::before { animation: none; }
-}

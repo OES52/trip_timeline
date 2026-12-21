@@ -281,7 +281,7 @@ function LiveEta({ live }) {
       {sub}
       {live.progress != null && live.progress > 0 && (
         <div class="live-prog" aria-label={'이동 진행률 ' + live.progress + '%'}>
-          <i class="live-bar"><b style={{ width: live.progress + '%' }} /></i>
+          <i class="live-bar"><b style={{ transform: 'scaleX(' + Math.min(1, Math.max(0, live.progress / 100)) + ')' }} /></i>
           <span class="num">{live.progress}%</span>
         </div>
       )}

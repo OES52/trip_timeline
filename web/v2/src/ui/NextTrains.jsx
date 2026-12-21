@@ -53,7 +53,7 @@ export function NextTrains({ date, order, useGps }) {
     <div class="nt is-open" aria-live="polite">
       <div class="nt-top">
         <span class="nt-title">다음 차량{srcText && <small> · {srcText}</small>}</span>
-        <button type="button" class="nt-ref" disabled={st.busy} onClick={() => load(true)} aria-label="다음 차량 새로고침">
+        <button type="button" class="nt-ref" disabled={st.busy} onClick={() => load(true)} aria-label="다음 차량 새로고침" data-tip="새로고침" data-tip-end>
           <Icon name={st.busy ? 'hourglass' : 'reload'} />
         </button>
       </div>

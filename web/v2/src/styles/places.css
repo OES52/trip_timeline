@@ -20,7 +20,7 @@
   background: var(--plate); border: 1.5px solid var(--hair-2); border-radius: var(--r-plate);
 }
 .pfind-q input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.pfind-x { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--ink-2); border-radius: var(--r-round); }
+.pfind-x { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--ink-2); border-radius: var(--r-round); }
 .pfind-x:hover { color: var(--ink); }
 .chips {
   display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--s4) * -1); padding: 0 var(--s6) 0 var(--s4);
@@ -29,7 +29,7 @@
 }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--s3);
   font-size: var(--fs-sub); font-weight: 700; white-space: nowrap; color: var(--ink-2);
   background: var(--plate); border-radius: var(--r-round); box-shadow: inset 0 0 0 1.5px var(--hair-2);
 }

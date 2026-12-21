@@ -444,8 +444,8 @@ export function MapView({ date, active, snap = 'wide', occludedBottom = 0 }) {
             <Icon name="right" />
           </button>
           <div class="mapcard-act">
-            <button type="button" class="btn btn-plate btn-icon" disabled={!prev} onClick={() => prev && pick(vk(prev), 'card')} aria-label="앞 장소" title="앞 장소"><Icon name="left" /></button>
-            <button type="button" class="btn btn-plate btn-icon" disabled={!next} onClick={() => next && pick(vk(next), 'card')} aria-label="다음 장소" title="다음 장소"><Icon name="right" /></button>
+            <button type="button" class="btn btn-plate btn-icon" disabled={!prev} onClick={() => prev && pick(vk(prev), 'card')} aria-label="앞 장소" data-tip="앞 장소"><Icon name="left" /></button>
+            <button type="button" class="btn btn-plate btn-icon" disabled={!next} onClick={() => next && pick(vk(next), 'card')} aria-label="다음 장소" data-tip="다음 장소"><Icon name="right" /></button>
             <a class="btn btn-exit" href={navUrl(cur.lat, cur.lng)} target="_blank" rel="noopener"><Icon name="nav" />길찾기</a>
           </div>
         </section>

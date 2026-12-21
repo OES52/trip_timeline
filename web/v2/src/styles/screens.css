@@ -192,7 +192,7 @@
 /* ── 실시간 GPS 예상·진행률 ── */
 .live-on {
   display: inline-flex; align-items: center; gap: 6px;
-  margin-top: var(--s2); min-height: 36px; padding: 0 var(--s3);
+  margin-top: var(--s2); min-height: 44px; padding: 0 var(--s3);
   font-size: var(--fs-sub); font-weight: 700; color: var(--info);
   background: var(--plate-2); border-radius: var(--r-plate);
   box-shadow: inset 0 0 0 1px var(--hair-2);
@@ -211,7 +211,7 @@
 .live-sub { font-size: var(--fs-meta); color: var(--ink-2); }
 .live-prog { display: flex; align-items: center; gap: var(--s2); margin-top: 2px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); }
 .live-bar { flex: 1; height: 6px; overflow: hidden; background: var(--hair); border-radius: var(--r-round); }
-.live-bar b { display: block; height: 100%; background: var(--ok); border-radius: var(--r-round); transition: width var(--t-base) var(--ease); }
+.live-bar b { display: block; width: 100%; height: 100%; background: var(--ok); transform-origin: left center; transition: transform var(--t-base) var(--ease); }   /* 진행은 scaleX (폭을 움직이지 않음) */
 .live.is-late .live-bar b { background: var(--late); }
 
 /* ── 실시간 다음 차량 목록 (N분 뒤, N+M분 뒤 …) ── */
@@ -224,7 +224,7 @@
 .nt-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding-bottom: 6px; border-bottom: 1px solid var(--hair); }
 .nt-title { font-size: var(--fs-meta); font-weight: 700; color: var(--ink); }
 .nt-title small { font-size: var(--fs-meta); font-weight: 400; color: var(--ink-2); }
-.nt-ref { display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px -4px 0; color: var(--ink-2); border-radius: var(--r-plate); }
+.nt-ref { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -12px -10px -6px; color: var(--ink-2); border-radius: var(--r-plate); }
 .nt-ref:hover { color: var(--ink); background: var(--hair); }
 .nt-ref .ic { width: 15px; height: 15px; }
 .nt-msg { padding-top: var(--s2); font-size: var(--fs-sub); color: var(--ink-2); }

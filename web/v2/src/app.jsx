@@ -3,7 +3,7 @@ import { failed } from './data/records.js';
 import { myTodos, badgeCount } from './lib/extras.js';
 import { dayPoints, dayCity } from './lib/trip.js';
 import { setSunPlace, setCityAccent } from './lib/theme.js';
-import { TabBar, FirstWho, Booting, LoadError, Locked } from './ui/Shell.jsx';
+import { TabBar, SettingsHost, FirstWho, Booting, LoadError, Locked } from './ui/Shell.jsx';
 import { Today } from './screens/Today.jsx';
 import { Plan } from './screens/Plan.jsx';
 import { Routes } from './screens/Routes.jsx';
@@ -19,7 +19,7 @@ import { WrappedModal } from './ui/Wrapped.jsx';
 import { CompassHud } from './ui/CompassHud.jsx';
 import { PriceScanner } from './ui/PriceScanner.jsx';
 
-// 해 지면 어둡게 + 시간대 하늘빛 + T1 도시 컬러 자동 싱크
+// 해 지면 어둡게 + T1 도시 컬러 자동 싱크
 //  일정·경로 탭에서는 지금 보는 날짜의 도시색을, 나머지 탭은 오늘(없으면 첫날) 도시색을 반영
 effect(() => {
   const v = view.value;
@@ -65,6 +65,7 @@ export function App() {
       <MiniBoard />
       <TabBar />
       <PocketHub />
+      <SettingsHost />
       <WrappedModal />
       <CompassHud />
       <Dialogs />

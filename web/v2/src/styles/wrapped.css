@@ -3,8 +3,7 @@
 .wr-wrap {
   position: fixed; inset: 0; z-index: 60;
   display: grid; place-items: center;
-  background: rgba(8, 12, 18, .92);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: #080C12;
   animation: fade var(--t-base) var(--ease);
 }
 
@@ -61,7 +60,7 @@
 .wr-body {
   position: relative; flex: 1; min-height: 0;
   display: flex; flex-direction: column;
-  animation: wr-in 240ms var(--ease);
+  animation: wr-in var(--t-base) var(--ease);
 }
 @keyframes wr-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 
@@ -71,7 +70,7 @@
   padding: var(--s3) var(--s4) var(--s4);
 }
 .wr-eyebrow { font-size: var(--fs-meta); font-weight: 700; letter-spacing: .08em; }
-.wr-title { font-size: 26px; font-weight: 700; line-height: 1.22; letter-spacing: -.02em; }
+.wr-title { font-size: 24px; font-weight: 700; line-height: 1.22; letter-spacing: -.02em; }
 .wr-sub { margin-top: calc(var(--s2) * -1); font-size: var(--fs-sub); opacity: .8; }
 
 /* Slide 0: Cover (여권 표지 네이비 + 기요셰) */
@@ -83,7 +82,7 @@
 }
 .wr-hero { font-size: 64px; font-weight: 700; line-height: .94; letter-spacing: -.01em; margin-top: var(--s1); }
 .wr-hero b { color: var(--pass-gold); }
-.wr-who { display: grid; gap: 2px; font-size: 20px; }
+.wr-who { display: grid; gap: 2px; font-size: 18px; }
 .wr-who span { font-size: var(--fs-sub); color: rgba(255, 255, 255, .74); }
 .wr-cities { display: flex; flex-wrap: wrap; gap: 8px; }
 .wr-cities li {
@@ -113,7 +112,7 @@
 .wr-s1 .wr-eyebrow { color: #6BFFB0; }
 .wr-giant { display: flex; align-items: baseline; gap: 8px; line-height: .95; }
 .wr-giant b { font-size: 80px; color: #6BFFB0; }
-.wr-giant span { font-size: 28px; color: rgba(255, 255, 255, .85); }
+.wr-giant span { font-size: 24px; color: rgba(255, 255, 255, .85); }
 .wr-comp {
   padding: var(--s3); font-size: var(--fs-body); font-weight: 700; color: #E8FFF2;
   background: rgba(107, 255, 176, .14); border: 1px solid rgba(107, 255, 176, .4); border-radius: var(--r-plate);
@@ -124,7 +123,7 @@
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .15); border-radius: var(--r-plate);
 }
 .wr-card span { font-size: var(--fs-meta); font-weight: 700; color: rgba(255, 255, 255, .7); }
-.wr-card b { font-size: 30px; line-height: 1.15; }
+.wr-card b { font-size: 32px; line-height: 1.15; }
 .wr-card small { font-size: var(--fs-sub); color: rgba(255, 255, 255, .82); }
 
 /* Slide 2: Top Lines (야간 역 전광판) */
@@ -150,7 +149,7 @@
   background: #07090D; border: 1px solid rgba(245, 196, 81, .35); border-radius: var(--r-plate);
 }
 .wr-led span { font-size: var(--fs-meta); color: rgba(255, 255, 255, .66); }
-.wr-led b { font-size: 30px; color: #F5C451; line-height: 1.1; }
+.wr-led b { font-size: 32px; color: #F5C451; line-height: 1.1; }
 
 /* Slide 3: Money DNA (종이 영수증 라이트) */
 .wr-s3 { color: #2A2620; background: linear-gradient(180deg, #F8F3E6 0%, #EBE2CC 100%); }
@@ -160,7 +159,7 @@
   background: #FFFDF8; border: 1.5px solid rgba(42, 38, 32, .14); border-radius: var(--r-plate);
 }
 .wr-rcbox-k { font-size: var(--fs-meta); font-weight: 700; color: #6B6253; }
-.wr-rcbox-v { font-size: 46px; line-height: 1.05; color: #1B2536; }
+.wr-rcbox-v { font-size: 48px; line-height: 1.05; color: #1B2536; }
 .wr-rcbox-w { font-size: var(--fs-sub); font-weight: 700; color: #6B6253; }
 .wr-hanko {
   position: absolute; right: 16px; top: 18px; display: grid; place-items: center;
@@ -180,7 +179,7 @@
   padding: var(--s3); background: rgba(42, 38, 32, .06); border-radius: var(--r-plate);
   font-size: var(--fs-sub); color: #524B3F;
 }
-.wr-peak b { font-size: 20px; color: #1B2536; }
+.wr-peak b { font-size: 18px; color: #1B2536; }
 
 /* Slide 4: Passport Stamps Finale */
 .wr-s4 { padding: 0; gap: 0; background: #F5EFDF; color: #2A2620; }

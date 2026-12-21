@@ -15,10 +15,18 @@ import { openLightbox } from './lightbox.js';
 import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 
-/** 글 속 주소(https://…)는 누를 수 있게 */
+/** 글 속 주소(https://…)는 날 주소 대신 "사이트 이름 열기" 버튼으로 (끝에 붙은 문장부호는 주소에서 뺌) */
 function Linkify({ text }) {
   const parts = String(text || '').split(/(https?:\/\/[^\s]+)/g);
-  return <>{parts.map((s, i) => (i % 2 ? <a key={i} href={s} target="_blank" rel="noopener">{s.replace(/^https?:\/\//, '').slice(0, 40)}</a> : s))}</>;
+  return <>{parts.map((s, i) => {
+    if (!(i % 2)) return s;
+    const tail = (s.match(/[.,;:!?)\]」』、。]+$/) || [''])[0];
+    const url = tail ? s.slice(0, -tail.length) : s;
+    let host = url.replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+    try { host = new URL(url).hostname; } catch (e) { /* 주소 꼴이 이상하면 앞부분 그대로 */ }
+    host = host.replace(/^www\./, '');
+    return [<a key={i} class="memo-link" href={url} target="_blank" rel="noopener" aria-label={host + ' 열기 (새 창)'}><Icon name="out" />{host} 열기</a>, tail];
+  })}</>;
 }
 
 /* ── 할 일 ── */

@@ -225,7 +225,7 @@ function Passport({ v }) {
               {doneAll && <em class="ppage-done mono">COMPLETE</em>}
               <span class="num ppage-n">{got} / {d.slots.length}</span>
               <button type="button" class="ppage-save" disabled={savingDay === d.date} onClick={() => saveDay(d.date)}
-                aria-label={dayLabel(d.date) + ' 여권 그림 저장'} title="이 날 여권 그림 저장">
+                aria-label={dayLabel(d.date) + ' 여권 그림 저장'} data-tip="이 날 여권 그림 저장" data-tip-end>
                 <Icon name="down" />
               </button>
             </div>

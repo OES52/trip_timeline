@@ -34,6 +34,26 @@ img, svg { display: block; max-width: 100%; }
 .ja { font-size: var(--fs-meta); color: var(--ink-2); font-weight: 400; margin-left: var(--s1); }
 .nw { white-space: nowrap; }   /* 이 안에서는 줄을 안 바꿈 */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 아이콘만 있는 버튼의 말풍선 (title 대신): 마우스를 올리거나 키보드로 오면 이름이 뜸.
+   기본은 버튼 위 가운데. data-tip-end = 오른쪽 끝 맞춤, data-tip-start = 왼쪽 끝 맞춤, data-tip-below = 버튼 아래 (머리줄) */
+[data-tip] { position: relative; --tip-x: -50%; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 10;
+  padding: 4px var(--s2); font-size: var(--fs-meta); font-weight: 700; line-height: 1.4; white-space: nowrap;
+  color: var(--panel-ink); background: var(--panel); border-radius: 4px; box-shadow: var(--shadow-2);
+  opacity: 0; transform: translate(var(--tip-x), 2px); pointer-events: none;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+[data-tip][data-tip-end] { --tip-x: 0%; }
+[data-tip][data-tip-end]::after { left: auto; right: 0; }
+[data-tip][data-tip-start] { --tip-x: 0%; }
+[data-tip][data-tip-start]::after { left: 0; }
+[data-tip][data-tip-below]::after { top: calc(100% + 6px); bottom: auto; }
+@media (hover: hover) { [data-tip]:hover::after { opacity: 1; transform: translate(var(--tip-x), 0); } }
+[data-tip]:focus-visible::after { opacity: 1; transform: translate(var(--tip-x), 0); }
+[data-tip]:disabled::after { display: none; }
+/* 입력 칸 위 보이는 이름표 (안내 문구는 예시만) */
+.flabel { display: block; margin-bottom: var(--s1); font-size: var(--fs-sub); font-weight: 700; color: var(--ink-2); }
 
 /* ── 아이콘 ── */
 .ic { display: inline-flex; width: 1.25em; height: 1.25em; flex: none; }
