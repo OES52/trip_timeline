@@ -55,3 +55,27 @@ test('parsePlaceInput_: 구글 지도 공유 글 여러 모양', () => {
   assert.deepEqual(J(g.parsePlaceInput_('  라멘 쿠루무  ')), { url: '', name: '라멘 쿠루무' });
   assert.deepEqual(J(g.parsePlaceInput_('   ')), { url: '', name: '' });
 });
+
+test('cleanEditValue_: 기본값과 범위 검사', () => {
+  assert.deepEqual(J(g.cleanEditValue_({})), { stay: 60, mode: '대중교통', amount: null, activity: '' });
+  assert.deepEqual(J(g.cleanEditValue_({ stay: 0, mode: '도보', amount: '3000', activity: '  간식 ' })), { stay: 0, mode: '도보', amount: 3000, activity: '간식' });
+  assert.throws(() => g.cleanEditValue_({ stay: 601 }), /체류는 0~600분/);
+  assert.throws(() => g.cleanEditValue_({ stay: 1.5 }), /체류는 0~600분/);
+  assert.throws(() => g.cleanEditValue_({ mode: '비행기' }), /이동수단/);
+  assert.throws(() => g.cleanEditValue_({ amount: 0 }), /금액은 1~1,000,000엔/);
+  assert.throws(() => g.cleanEditValue_({ amount: 1000001 }), /금액은 1~1,000,000엔/);
+});
+
+test('dateProblem_: 지난 날짜·여행 아닌 날짜', () => {
+  const days = ['2026-12-25', '2026-12-26', '2026-12-27'];
+  assert.equal(g.dateProblem_('2026-12-26', days, '2026-12-26'), '');
+  assert.equal(g.dateProblem_('2026-12-25', days, '2026-12-26'), '지난 날짜는 바꿀 수 없음');
+  assert.equal(g.dateProblem_('2026-12-28', days, '2026-12-26'), '여행 날짜가 아님');
+  assert.equal(g.dateProblem_('엉뚱', days, '2026-12-26'), '여행 날짜가 아님');
+});
+
+test('unskipAfter_: 되돌릴 자리 = 원래 번호보다 작은 것 중 가장 큰 번호, 없으면 첫 장소', () => {
+  assert.equal(g.unskipAfter_(L(1, 2, 4), 3), 2);
+  assert.equal(g.unskipAfter_(L(2, 4), 1), 2);
+  assert.equal(g.unskipAfter_([], 3), null);
+});

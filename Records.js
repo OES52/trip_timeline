@@ -146,24 +146,21 @@ function getArrivedBy_() {
 //  op = 'skip'  : 그 장소 건너뛰기 (일자를 비우고 메모에 표시, 경로 다시 계산)
 //  op = 'unskip': 건너뛴 장소 되돌리기
 //  op = 'taxi'  : value 1 = 다음 구간을 택시로 (이동수단 차 + 메모 [택시 · …]), 0 = 원래 수단으로
+//  op = 'add'   : key 장소 뒤에 새 장소. value = { place: { key } | { text }, activity, stay, mode, amount } (Reorder.js)
+//  op = 'move'  : value = { date, after: 순서 | null(맨 끝) }. 그날(들) 번호를 다시 매기고 기록(지출·도장·도착)을 새 번호로
+//  op = 'remove': 추가 되돌리기 (그 행 지움)
+//  add·move는 결과에 edit = { key: 새 키, found?, undo: { key, op, value } }를 붙여 돌려줌
 function editPlan(key, op, value, user, pin) {
   authUser_(user, pin, 'edit');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  let edit = null;
   try {
     const ss = SpreadsheetApp.getActive();
     const plan = ss.getSheetByName(CONFIG.PLAN_SHEET);
     const tag = '[건너뜀 ' + key + ']';
-    if (op === 'unskip') {
-      const last = lastDataRow_(plan);
-      const memos = plan.getRange(2, P.MEMO, Math.max(1, last - 1), 1).getValues();
-      const i = memos.findIndex(v => String(v[0]).indexOf(tag) === 0);
-      if (i === -1) throw new Error('되돌릴 장소를 못 찾음');
-      const parts = key.split('#');
-      plan.getRange(i + 2, P.DATE).setValue(parts[0]);
-      plan.getRange(i + 2, P.ORDER).setValue(Number(parts[1]));
-      plan.getRange(i + 2, P.MEMO).setValue(String(memos[i][0]).slice(tag.length).trim());
-      runCalc_(false, { quick: true });
+    if (op === 'add' || op === 'move' || op === 'remove' || op === 'unskip') {
+      edit = reorderEdit_(plan, ss, op, key, value);
     } else {
       const r = readPlanRows_(plan, ss.getSpreadsheetTimeZone()).find(x => x.date + '#' + x.order === key);
       if (!r) throw new Error('일정에서 이 장소를 못 찾음 (' + key + ')');
@@ -189,6 +186,14 @@ function editPlan(key, op, value, user, pin) {
       } else if (op === 'skip') {
         plan.getRange(r.sheetRow, P.DATE).setValue('');
         plan.getRange(r.sheetRow, P.MEMO).setValue((tag + ' ' + r.memo).trim());
+        // 기록을 건너뜀 키로 옮겨 둠: 나중에 그 번호로 끼워 넣은 장소에 이 장소 기록이 붙지 않게 (되돌리면 다시 옮김)
+        try {
+          migrateRecordKeys_({ [key]: parkKey_(key) });
+        } catch (e) {
+          plan.getRange(r.sheetRow, P.DATE).setValue(r.date);
+          plan.getRange(r.sheetRow, P.MEMO).setValue(r.memo);
+          throw e;
+        }
         runCalc_(false, { quick: true });   // 앞뒤 장소가 바로 이어지게 경로 다시 (배차 점검은 생략)
       } else {
         throw new Error('알 수 없는 수정: ' + op);
@@ -199,5 +204,6 @@ function editPlan(key, op, value, user, pin) {
   } finally {
     lock.releaseLock();
   }
-  return getMapData();
+  const data = getMapData();
+  return edit ? Object.assign({}, data, { edit: edit }) : data;
 }
