@@ -2,6 +2,8 @@
 //  - 걸어서 지나가기만 한 곳이 찍히지 않게 "멈춤"(50m 안에 모인 점들)과 "일정 순서"로 판정
 //  - 설계: docs/superpowers/specs/2026-12-21-dawarich-auto-arrival-design.md
 
+import { toMin, dayStart, dayDelay } from './trip.mjs';
+
 export const RULE = {
   ACC_M: 60,           // 이보다 정확도 나쁜 점은 버림
   STAY_R_M: 50,        // 멈춤 묶음 반경
@@ -57,5 +59,54 @@ export function findStays(pts) {
     run = []; miss = [];
   }
   if (run.length) close(run);
+  return out;
+}
+
+const ymd = ms => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * 멈춘 곳을 일정 장소에 맞춤
+ * @param data /api/data 결과 (users, dates, points, arrivedBy, tzOffsetMin)
+ * @param stays findStays 결과
+ * @returns { key:'날짜#순서', date, order, hhmm, point, dist, stayMs }[] 멈춘 시각 순
+ */
+export function pickArrivals(data, user, stays) {
+  const u = data && (data.users || []).find(x => x.id === user);
+  if (!u) return [];
+  const tz = data.tzOffsetMin != null ? data.tzOffsetMin : 540;
+  const arrived = Object.assign({}, data.arrivedBy && data.arrivedBy[user]);   // 앞 멈춤으로 찍은 것을 뒤 멈춤 판정에 반영
+  const tripDay = d => (data.dates || []).includes(d) && (!u.from || d >= u.from) && (!u.to || d <= u.to);
+  const out = [];
+  for (const s of stays.slice().sort((a, b) => a.start - b.start)) {
+    const today = ymd(s.start + tz * 60000);
+    const yesterday = ymd(Date.parse(today + 'T00:00:00Z') - 86400000);
+    let best = null;
+    for (const d of [today, yesterday]) {
+      if (!tripDay(d)) continue;
+      const m = (s.start - dayStart(d, tz)) / 60000;   // 그 여행 날짜 0시부터 몇 분 (전날이면 1440 넘음)
+      const day = (data.points || []).filter(p => p.date === d && p.lat != null && p.lng != null).sort((a, b) => a.order - b.order);
+      const done = p => !!arrived[d + '#' + p.order];
+      const lastDone = day.reduce((mx, p) => (done(p) ? Math.max(mx, p.order) : mx), -Infinity);
+      const next = day.find(p => !done(p) && p.order > lastDone);
+      const ref = dayDelay(data.points || [], arrived, d);
+      for (const p of day) {
+        if (done(p)) continue;
+        const base = toMin(p.arrive);
+        if (d === yesterday && base == null) continue;   // 전날 것은 자정 넘긴 계획 시각이 있는 곳만
+        const plan = base == null ? null : base + (ref && p.order > ref.order ? ref.delay : 0);
+        if (plan != null && (m < plan - RULE.BEFORE_MIN || m > plan + RULE.AFTER_MIN)) continue;
+        const dist = haversine(s.lat, s.lng, p.lat, p.lng);
+        if (dist > RULE.NEAR_M) continue;
+        const isNext = p === next;
+        if (s.end - s.start < (isNext ? RULE.NEXT_MS : RULE.SKIP_MS)) continue;
+        const score = (isNext ? 0 : 1e6) + (plan == null ? 0 : Math.abs(plan - m)) + dist / 10;
+        if (!best || score < best.score) best = { score, d, p, dist };
+      }
+    }
+    if (!best) continue;
+    const key = best.d + '#' + best.p.order, hhmm = new Date(s.start + tz * 60000).toISOString().slice(11, 16);
+    arrived[key] = hhmm;   // 뒤 멈춤의 지연 계산에도 씀
+    out.push({ key, date: best.d, order: best.p.order, hhmm, point: best.p, dist: best.dist, stayMs: s.end - s.start });
+  }
   return out;
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULE, haversine, findStays } from './arrive.mjs';
+import { RULE, haversine, findStays, pickArrivals } from './arrive.mjs';
 
 /* ── 테스트 도우미: 도톤보리 근처 기준점에서 동쪽 x m, 북쪽 y m ── */
 const BASE = { lat: 34.6687, lng: 135.5013 };
@@ -46,4 +46,76 @@ test('정확도 60m 넘거나 없는 점은 버림', () => {
 
 test('점 2개뿐이면 멈춤 아님', () => {
   assert.deepEqual(findStays([pt(0, 0, T0), pt(1, 1, T0 + 240000)]), []);
+});
+
+/* ── 도착 장소 고르기 ── */
+// 순서 A → B → C. C는 A·B 사이 길가 (걸어가다 지나침)
+const A = at(0, 0), B = at(300, 0), C = at(150, 0), D = at(600, 0);
+const jst = (date, hm) => Date.parse(date + 'T' + hm + ':00+09:00');
+const dayData = (arrived, extra = {}) => Object.assign({
+  tzOffsetMin: 540,
+  dates: ['2026-12-25', '2026-12-26', '2026-12-27'],
+  users: [{ id: 'OES', from: '2026-12-26', to: '2026-12-31' }],
+  points: [
+    Object.assign({ date: '2026-12-25', order: 1, arrive: '10:20', place: '전날 B' }, B),
+    Object.assign({ date: '2026-12-26', order: 1, arrive: '10:00', depart: '10:10', place: 'A' }, A),
+    Object.assign({ date: '2026-12-26', order: 2, arrive: '10:20', place: 'B' }, B),
+    Object.assign({ date: '2026-12-26', order: 3, arrive: '11:00', place: 'C' }, C),
+    Object.assign({ date: '2026-12-26', order: 4, arrive: '25:10', place: 'D 심야' }, D),
+  ],
+  arrivedBy: { OES: arrived },
+}, extra);
+const stay = (pos, date, hm, min) => ({ lat: pos.lat, lng: pos.lng, start: jst(date, hm), end: jst(date, hm) + min * 60000, n: min * 12 });
+const keys = list => list.map(a => [a.key, a.hhmm]);
+
+test('다음 차례에 3분 멈추면 찍음, 시각은 멈춘 시작', () => {
+  const out = pickArrivals(dayData({ '2026-12-26#1': '10:00' }), 'OES', [stay(B, '2026-12-26', '10:18', 3)]);
+  assert.deepEqual(keys(out), [['2026-12-26#2', '10:18']]);
+  assert.equal(out[0].point.place, 'B');
+  assert.ok(out[0].dist < 1);
+  assert.equal(out[0].stayMs, 180000);
+});
+
+test('차례 아닌 곳은 3분이면 안 찍고 10분이면 찍음', () => {
+  const d = dayData({ '2026-12-26#1': '10:00' });
+  assert.deepEqual(pickArrivals(d, 'OES', [stay(C, '2026-12-26', '10:15', 3)]), []);
+  assert.deepEqual(keys(pickArrivals(d, 'OES', [stay(C, '2026-12-26', '10:15', 10)])), [['2026-12-26#3', '10:15']]);
+});
+
+test('이미 도착 기록 있으면 안 찍음', () => {
+  const d = dayData({ '2026-12-26#1': '10:00', '2026-12-26#2': '10:25' });
+  assert.deepEqual(pickArrivals(d, 'OES', [stay(B, '2026-12-26', '10:18', 30)]), []);
+});
+
+test('계획 시각 창 밖이면 안 찍음', () => {
+  const d = dayData({ '2026-12-26#1': '10:00' });
+  assert.deepEqual(pickArrivals(d, 'OES', [stay(B, '2026-12-26', '12:30', 30)]), []);
+  assert.deepEqual(pickArrivals(d, 'OES', [stay(B, '2026-12-26', '08:00', 30)]), []);
+});
+
+test('80m 밖이면 안 찍음', () => {
+  const d = dayData({ '2026-12-26#1': '10:00' });
+  assert.deepEqual(pickArrivals(d, 'OES', [stay(at(400, 0), '2026-12-26', '10:18', 30)]), []);
+});
+
+test('그날 기록 없으면 첫 장소가 다음 차례', () => {
+  assert.deepEqual(keys(pickArrivals(dayData({}), 'OES', [stay(A, '2026-12-26', '09:58', 3)])), [['2026-12-26#1', '09:58']]);
+});
+
+test('멈춤 여럿이면 시간순으로 차례가 넘어감', () => {
+  const out = pickArrivals(dayData({}), 'OES', [stay(B, '2026-12-26', '10:18', 4), stay(A, '2026-12-26', '09:58', 4)]);
+  assert.deepEqual(out.map(a => a.key), ['2026-12-26#1', '2026-12-26#2']);
+});
+
+test('여행 기간 밖 날짜는 없음', () => {
+  assert.deepEqual(pickArrivals(dayData({}), 'OES', [stay(B, '2026-12-25', '10:18', 30)]), []);
+});
+
+test('없는 사용자는 없음', () => {
+  assert.deepEqual(pickArrivals(dayData({}), 'Guest', [stay(A, '2026-12-26', '09:58', 30)]), []);
+});
+
+test('자정 넘긴 일정(25:10)은 그 여행 날짜로, 시각은 실제 시계로', () => {
+  const d = dayData({ '2026-12-26#1': '10:00', '2026-12-26#2': '10:20', '2026-12-26#3': '11:00' });
+  assert.deepEqual(keys(pickArrivals(d, 'OES', [stay(D, '2026-12-27', '01:08', 3)])), [['2026-12-26#4', '01:08']]);
 });
