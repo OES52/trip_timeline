@@ -17,6 +17,7 @@
 //  환경변수: APPS_SCRIPT_URL, PROXY_KEY (필수) / VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (알림)
 //           ACCESS_CODE (일정 보기 접속 코드, 비우면 잠금 없음), SESSION_DAYS(90), ADMIN_KEY (관리용 시트 읽기·쓰기, 비우면 꺼짐)
 //           DATA_DIR(/data), PORT(8080), PHOTO_CACHE_MB(500), XFF_HOPS(2), FRESH_SEC(30)
+//           DAWARICH_URL, DAWARICH_API_KEY, AUTO_ARRIVE_USER, AUTO_ARRIVE_PIN: 넷 다 있으면 30초마다 Dawarich 위치로 도착 자동 기록 (arrive.mjs)
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -28,6 +29,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import webpush from 'web-push';
 import { toMin, dayStart, dayDelay } from './trip.mjs';
+import { fetchPoints, createAutoArrive } from './arrive.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -754,6 +756,45 @@ setInterval(() => {
   refresh('주기').catch(e => log('주기 갱신 실패', e.message));
 }, 30000).unref();
 setInterval(() => pushTick().catch(e => log('알림 처리 오류', e.message)), 30000).unref();
+
+/* ── 자동 도착 기록 (Dawarich 위치) ── */
+const AUTO = {
+  url: String(ENV.DAWARICH_URL || ''), key: String(ENV.DAWARICH_API_KEY || ''),
+  user: String(ENV.AUTO_ARRIVE_USER || ''), pin: String(ENV.AUTO_ARRIVE_PIN || ''),
+};
+AUTO.ready = !!(AUTO.url && AUTO.key && AUTO.user && AUTO.pin);
+async function autoWrite(a) {
+  const { user, pin } = AUTO;
+  const visited = cache.data && cache.data.visitedBy && cache.data.visitedBy[user];
+  if (!(visited && visited[a.key])) {
+    patchRecords('setVisited', user, await gas('POST', null, { fn: 'setVisited', args: [a.key, 1, user, pin], key: PROXY_KEY }));
+  }
+  patchRecords('setArrived', user, await gas('POST', null, { fn: 'setArrived', args: [a.key, a.hhmm, user, pin], key: PROXY_KEY }));
+  refreshSoon('자동 도착');
+  log('자동 도착', user, a.key, placeName(cache.data, a.point), a.hhmm, Math.round(a.dist) + 'm', Math.round(a.stayMs / 60000) + '분');
+}
+function autoNotify(a) {
+  if (!PUSH_ON) return;
+  const name = placeName(cache.data, a.point);
+  for (const [id, s] of Object.entries(push.subs)) {
+    if (s.user !== AUTO.user) continue;
+    sendPush(id, { title: name + ' 도착 ' + a.hhmm + ' 자동 기록', body: '틀렸으면 앱에서 되돌리기', tag: 'arr-' + a.key, url: '/v2/#today' })
+      .catch(e => log('알림 실패', s.user, e.statusCode || e.message));
+  }
+}
+if (AUTO.ready) {
+  const auto = createAutoArrive({
+    user: AUTO.user,
+    getData: () => cache.data,
+    onSince: () => 0,
+    fetchPoints: since => fetchPoints({ url: AUTO.url, key: AUTO.key, since }),
+    write: autoWrite,
+    notify: autoNotify,
+    log,
+  });
+  setInterval(() => auto.tick().catch(e => log('자동 도착 오류', e.message)), 30000).unref();
+  log('자동 도착 켜짐', AUTO.user);
+}
 
 async function apiLogin(req, res) {
   const ip = clientIp(req);
