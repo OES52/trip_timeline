@@ -299,7 +299,7 @@ function Money({ v }) {
   const cat = spendByCategory(v);
   const [open, setOpen] = useState(null);
   const total = m.spent + m.fare;
-  const max = Math.max(1, ...m.days.map(d => Math.max(d.spent + d.fare, d.plan))) * 1.08;
+  const max = Math.max(1, ...m.days.map(d => Math.max(d.spent + d.fare, d.eff))) * 1.08;
   const today = tn.value.date;
   return (
     <div class="rec-in">
@@ -313,6 +313,7 @@ function Money({ v }) {
           <div><dt>쓴 돈 (기록 {m.n}건)</dt><dd class="num">{YEN(m.spent)}</dd></div>
           <div><dt>교통비</dt><dd class="num">{YEN(m.fare)}</dd></div>
           {m.plan > 0 && <div><dt>예산 (일정표 금액)</dt><dd class="num">{YEN(m.plan)}</dd></div>}
+          {m.n > 0 && <div><dt>예상 최종 (실제 반영)</dt><dd class="num">{YEN(m.eff + m.fare)}</dd></div>}
         </dl>
         {cat.items.length > 0 && (
           <div class="mcat" aria-label="종류별 지출 비율">
@@ -346,9 +347,9 @@ function Money({ v }) {
                   <span class="mday-d"><b>{i + 1}일차</b><span>{dayLabel(d.date)}</span></span>
                   <span class="mday-bar" aria-hidden="true">
                     <i style={{ width: (sum / max) * 100 + '%' }} />
-                    {d.plan > 0 && <u style={{ left: (d.plan / max) * 100 + '%' }} />}
+                    {d.eff > 0 && <u style={{ left: (d.eff / max) * 100 + '%' }} />}
                   </span>
-                  <span class="mday-n"><b class="num">{sum ? YEN(sum) : '–'}</b>{d.plan > 0 && <span class="num">예산 {YEN(d.plan)}</span>}</span>
+                  <span class="mday-n"><b class="num">{sum ? YEN(sum) : '–'}</b>{d.eff > 0 && <span class="num">예산 {YEN(d.eff)}</span>}</span>
                   <Icon name="right" />
                 </button>
               </li>

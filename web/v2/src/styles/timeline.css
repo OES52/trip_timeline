@@ -204,6 +204,7 @@
 }
 .adj-h { grid-column: 1 / -1; font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); }
 .adj .btn-sm { padding: 0 var(--s1); font-size: var(--fs-meta); min-height: 44px; }
+.adj-wide { grid-column: 1 / -1; }   /* 뒤에 장소 추가: 한 줄 다 씀 (줄 수가 바뀌어도 맨 아래에 고정) */
 .adj-busy { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--ink-2); }
 .adj-busy .ic { width: 16px; height: 16px; animation: blink 1.2s steps(2) infinite; }
 

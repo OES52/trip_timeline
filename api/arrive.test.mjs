@@ -241,3 +241,14 @@ test('toggleState: 켜면 켠 시각 기록, 끄면 꺼짐, 같은 값이면 그
   assert.deepEqual(toggleState(off, true, 9), { on: true, since: 9, last: null });
   assert.equal(toggleState(DEFAULT_STATE, true, 9), DEFAULT_STATE);
 });
+
+test('forget 하면 그날 처리 목록만 지워서 다시 찍을 수 있음', async () => {
+  const r = rig();
+  await r.a.tick();
+  r.a.forget(['2026-12-25']);
+  await r.a.tick();
+  assert.equal(r.writes.length, 1);
+  r.a.forget(['2026-12-26']);
+  await r.a.tick();
+  assert.equal(r.writes.length, 2);
+});

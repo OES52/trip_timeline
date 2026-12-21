@@ -215,8 +215,9 @@ function runCalc_(force, opts) {
   if (oldLast >= 2) routeSh.getRange(2, 1, oldLast - 1, ROUTE_HEADERS.length).clearContent();
   if (routeRows.length) routeSh.getRange(2, 1, routeRows.length, ROUTE_HEADERS.length).setValues(routeRows);
 
-  // 5. 교통비 예산 행 맞추기
+  // 5. 교통비 예산 행 맞추기 + 실제 지출 반영 칸 (지출 시트 계획 칸, 예산 시트 요약표 옆)
   const tr = syncTransportBudget_(ss);
+  try { refreshSpendSummary_(ss); } catch (e) { errors.push('실제 지출 반영 칸을 못 채움: ' + (e.message || e)); }
 
   // 6. 일정 점검 (시트 함수가 새 이동 시간으로 도착·출발을 다시 계산한 뒤)
   SpreadsheetApp.flush();

@@ -477,6 +477,50 @@ export function daySpend(v, date) {
   return { total, paid, left: total - paid };
 }
 
+/** 장소 없는 기타 지출: 날짜마다 한 칸, 키 "날짜#기타" */
+export const ETC = '기타';
+export const etcKey = date => date + '#' + ETC;
+/** 기타 지출 입력 창·저장에 쓰는 가짜 장소 (vk가 etcKey와 같음) */
+export const etcPoint = date => ({ date, order: ETC, place: '기타', placeKey: '' });
+
+/**
+ * 그날 예산 (실제 지출 반영). 장소를 예산 번호(없으면 장소 키)로 묶은 단위마다
+ *  기록이 있으면 실제, 없으면 계획. 계획 없던 지출·기타 지출은 더함. 기록한 단위는 결제한 것으로 봄
+ * @returns {{ planYen, planWon, actualYen, deltaYen, effYen, effWon, paidWon, leftWon, has }}
+ */
+export function dayBudget(v, date) {
+  const rate = v.rate || 0;
+  const units = new Map();
+  dayPoints(v, date).forEach(p => {
+    const id = p.budgetId || vk(p);
+    if (!units.has(id)) {
+      const won = p.per != null && !isNaN(p.per) ? p.per : (p.yen != null && !isNaN(p.yen) && rate ? p.yen * rate : 0);
+      const yen = planPerYen(p, v.rate);
+      units.set(id, { won: won || 0, yen: yen != null ? yen : 0, paid: !!p.paid, actual: 0, rec: false });
+    }
+    const sp = v.spend[vk(p)];
+    if (sp) { const u = units.get(id); u.actual += Number(sp.amount) || 0; u.rec = true; }
+  });
+  const etc = v.spend[etcKey(date)];
+  if (etc) units.set(etcKey(date), { won: 0, yen: 0, paid: false, actual: Number(etc.amount) || 0, rec: true });
+  let planYen = 0, planWon = 0, actualYen = 0, deltaYen = 0, paid = 0, has = false;
+  units.forEach(u => {
+    planYen += u.yen;
+    planWon += u.won;
+    if (u.rec) {
+      has = true;
+      actualYen += u.actual;
+      deltaYen += u.actual - u.yen;
+      paid += u.won + (u.actual - u.yen) * rate;
+    } else if (u.paid) {
+      paid += u.won;
+    }
+  });
+  const effWon = Math.round(planWon + deltaYen * rate);
+  const paidWon = Math.round(paid);
+  return { planYen, planWon, actualYen, deltaYen, effYen: planYen + deltaYen, effWon, paidWon, leftWon: effWon - paidWon, has };
+}
+
 /** 그날 교통비 1인 합계(엔)와 요금 미입력 구간 수 */
 export function dayFare(v, date) {
   let sum = 0, missing = 0;

@@ -1,5 +1,5 @@
 // 기록 화면 로직 (순수): 여권 도장, 금박, 하루 영수증, 여행 전체 돈 요약
-import { vk, isVisited, arrivedAt, pname, placeOf, dayPoints, dayRoute, dayFare, dayWalk, planPerYen } from './trip.js';
+import { vk, isVisited, arrivedAt, pname, placeOf, dayPoints, dayRoute, dayFare, dayWalk, planPerYen, dayBudget, etcKey } from './trip.js';
 
 /** 장소 종류별 도장 잉크 (여권 종이 위에서 4.5:1 이상) */
 export const INK = { '숙소': '#5B3FA8', '식당': '#B23A0E', '카페': '#6E4E3C', '관광지': '#1D4ED8', '쇼핑': '#B0185A', '교통': '#3F4B5E', '기타': '#5A606B' };
@@ -145,18 +145,12 @@ export function receipt(v, date, nt, userId) {
  */
 export function moneySummary(v) {
   const days = v.dates.map(d => {
-    let spent = 0, n = 0, plan = 0;
-    const seen = {};
-    dayPoints(v, d).forEach(p => {
-      const sp = v.spend[vk(p)];
-      if (sp) { spent += Number(sp.amount) || 0; n++; }
-      const y = planPerYen(p, v.rate);
-      if (y != null) { const k = p.budgetId || vk(p); if (!seen[k]) { seen[k] = 1; plan += y; } }
-    });
-    return { date: d, spent, fare: dayFare(v, d).sum, plan, n };
+    const b = dayBudget(v, d);
+    const n = dayPoints(v, d).filter(p => v.spend[vk(p)]).length + (v.spend[etcKey(d)] ? 1 : 0);
+    return { date: d, spent: b.actualYen, fare: dayFare(v, d).sum, plan: b.planYen, eff: b.effYen, n };
   });
   const sum = k => days.reduce((a, d) => a + d[k], 0);
-  return { days, spent: sum('spent'), fare: sum('fare'), plan: sum('plan'), n: sum('n') };
+  return { days, spent: sum('spent'), fare: sum('fare'), plan: sum('plan'), eff: sum('eff'), n: sum('n') };
 }
 
 const CAT_META = {

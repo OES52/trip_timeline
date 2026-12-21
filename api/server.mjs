@@ -30,7 +30,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import webpush from 'web-push';
-import { toMin, dayStart, dayDelay } from './trip.mjs';
+import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 
 const ENV = process.env;
@@ -257,6 +257,7 @@ async function apiCall(req, res) {
     if (spec[2]) {
       // 결과로 바로 캐시를 고쳐서 친구 화면에 즉시 알림 → 그 뒤 Apps Script에서 한 번 더 받아 맞춤
       if ((body.fn === 'editPlan' || body.fn === 'replanDay') && result && result.points) setData(result);
+      if (body.fn === 'editPlan') forgetDays(editDates(args));
       else {
         patchRecords(body.fn, user, result);
         refreshSoon(body.fn);
@@ -633,6 +634,18 @@ async function prewarm(reason) {
 let push = { subs: {}, sent: {} };   // subs: 엔드포인트 해시 → { sub, user, lead, at } / sent: 보낸 알림 키 → 시각
 try { push = Object.assign(push, JSON.parse(fs.readFileSync(PUSH_FILE, 'utf8'))); } catch (e) { /* 처음 */ }
 let pushSaveTimer = null;
+// 일정 번호가 바뀐 날: 옛 번호로 기억한 자동 도착·출발 알림을 지움 (알림 키 = 구독id|날짜#순서)
+function forgetDays(dates) {
+  if (!dates.length) return;
+  if (auto) auto.forget(dates);
+  let changed = false;
+  for (const k of Object.keys(push.sent)) {
+    const seg = k.split('|')[1] || '';
+    if (dates.some(d => seg.startsWith(d + '#'))) { delete push.sent[k]; changed = true; }
+  }
+  if (changed) savePush();
+}
+
 function savePush() {
   clearTimeout(pushSaveTimer);
   pushSaveTimer = setTimeout(() => {

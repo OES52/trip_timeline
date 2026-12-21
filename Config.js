@@ -163,8 +163,12 @@ const PLACE_HEADERS = [
 const PLACE_TYPES = ['숙소', '식당', '카페', '관광지', '쇼핑', '교통', '기타'];
 
 // 지출 시트 열 번호 (1부터)
-const X = { KEY: 1, DATE: 2, ORDER: 3, PLACE: 4, AMOUNT: 5, MEMO: 6, AT: 7 };
-const SPEND_HEADERS = ['키', '일자', '순서', '장소', '실제 지출(¥)', '메모', '기록 시각'];
+const X = { KEY: 1, DATE: 2, ORDER: 3, PLACE: 4, AMOUNT: 5, MEMO: 6, AT: 7, PLAN: 8 };
+const SPEND_HEADERS = ['키', '일자', '순서', '장소', '실제 지출(¥)', '메모', '기록 시각', '계획 1인(¥)'];
+// 계획 1인(¥): 그 기록 장소의 1인당 계획 (서버가 채움, SpendSummary.js). 예산 시트 요약표 옆 칸 계산에 씀
+
+// 예산 시트 날짜별 요약표(J1 수식이 J~O로 펼쳐짐) 날짜 열과, 그 오른쪽 실제 반영 칸 시작 열 (P)
+const BUDGET_SUMMARY = { LABEL: 10, OUT: 16 };
 
 const MODE_MAP = {
   '대중교통': Maps.DirectionFinder.Mode.TRANSIT,
