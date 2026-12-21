@@ -6,7 +6,7 @@ import { writeCache } from './cache.js';
 import { call, ApiError } from './api.js';
 import { getPin, previewBlocks, flush } from './records.js';
 import { vk } from '../lib/trip.js';
-import { pendingBlocks } from '../lib/reorder.js';
+import { pendingBlocks, renumbers } from '../lib/reorder.js';
 
 /** 지금 다시 계산 중인 조정 { key, label } 또는 null. 그동안 다른 조정 버튼은 막음 */
 export const editing = signal(null);
@@ -44,7 +44,8 @@ async function serverEdit(fn, args, key, label, action, fail) {
  * @param key 일정 점 키  @param op 'stay' | 'skip' | 'unskip' | 'taxi'
  * @param label 끝나고 알림에 띄울 글  @param undo 되돌리기로 할 조정 { op, value, label } (없으면 버튼 없음)
  */
-export function editPlan(key, op, value, label, undo) {
+export async function editPlan(key, op, value, label, undo) {
+  if (renumbers(op) && !(await readyToReorder())) return false;   // 건너뛰기·되돌리기도 번호가 바뀜
   return serverEdit('editPlan', [key, op, value], key, label,
     undo ? { label: '되돌리기', fn: () => editPlan(key, undo.op, undo.value, undo.label) } : null, '일정 조정 못 함');
 }
@@ -73,7 +74,7 @@ async function readyToReorder() {
 /** 서버가 준 되돌리기(edit.undo)로 알림 버튼 */
 const undoButton = doneLabel => data => {
   const u = data && data.edit && data.edit.undo;
-  return u ? { label: '되돌리기', fn: () => serverEdit('editPlan', [u.key, u.op, u.value], u.key, doneLabel, null, '되돌리지 못 함') } : null;
+  return u ? { label: '되돌리기', fn: () => editPlan(u.key, u.op, u.value, doneLabel) } : null;
 };
 
 /**

@@ -49,3 +49,7 @@ export function placeChoices(v, q, limit = 6) {
 
 /** 안 보낸 기록이 있으면 일정 조정을 막음 (옛 번호로 나중에 도착해 엉뚱한 장소에 붙지 않게) */
 export const pendingBlocks = opsList => opsList.length > 0;
+
+/** 서버가 그날 번호를 다시 매기는 조정 (건너뛰기·되돌리기 포함). 이때는 안 보낸 기록을 먼저 보내야 함 */
+const RENUMBER_OPS = ['add', 'move', 'remove', 'skip', 'unskip'];
+export const renumbers = op => RENUMBER_OPS.includes(op);

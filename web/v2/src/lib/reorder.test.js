@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView } from './trip.js';
-import { reorderLimits, upTarget, downTarget, moveDays, hasMapUrl, placeChoices, pendingBlocks } from './reorder.js';
+import { reorderLimits, upTarget, downTarget, moveDays, hasMapUrl, placeChoices, pendingBlocks, renumbers } from './reorder.js';
 
 const A = '2026-12-30', B = '2026-12-31';
 const v = buildView({
@@ -44,4 +44,9 @@ test('placeChoices: 일본어 이름도 찾고, 일정에 안 쓴 곳 먼저', (
 test('pendingBlocks: 안 보낸 기록 있으면 막음', () => {
   assert.equal(pendingBlocks([]), false);
   assert.equal(pendingBlocks([{ kind: 'spend' }]), true);
+});
+
+test('renumbers: 번호가 바뀌는 조정(건너뛰기·되돌리기·추가 되돌리기 포함)은 안 보낸 기록을 먼저 보내야 함', () => {
+  ['add', 'move', 'remove', 'skip', 'unskip'].forEach(op => assert.equal(renumbers(op), true, op));
+  ['stay', 'taxi'].forEach(op => assert.equal(renumbers(op), false, op));
 });
