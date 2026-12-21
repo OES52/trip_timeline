@@ -11,6 +11,7 @@ import { haptic } from '../lib/fx.js';
 import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 import { RollingNum } from './RollingNum.jsx';
+import { AddStopSheet, MoveDaySheet } from './ReorderSheets.jsx';
 
 /** 4칸 숫자 입력 (PIN · 접속 코드 공용). 4자리 채우면 즉시 onComplete, 일반 코드 전환 가능 */
 export function PinSlots({ label, value, onChange, onComplete, disabled, invalid, errId, inputRef }) {
@@ -335,5 +336,9 @@ export function Dialogs() {
     ? etcPoint(d.key.slice(0, -etcSuffix.length))
     : v.points.find(x => vk(x) === d.key);
   if (!p) return null;
+  if (d.kind === 'addStop' || d.kind === 'moveDay') {
+    if (!canEdit()) return null;
+    return d.kind === 'addStop' ? <AddStopSheet key={d.key} v={v} p={p} /> : <MoveDaySheet key={d.key} v={v} p={p} />;
+  }
   return d.kind === 'spend' ? <SpendSheet key={d.key + ':' + (d.prefillYen || '')} v={v} p={p} prefillYen={d.prefillYen} /> : <ArriveSheet key={d.key} v={v} p={p} />;
 }

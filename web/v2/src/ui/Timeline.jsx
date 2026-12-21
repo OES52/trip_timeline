@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, tn, picked, pick, user, openDialog, askConfirm, go } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow, undoArrival, toggleVisit } from '../data/records.js';
-import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey } from '../data/edit.js';
+import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey, moveStop } from '../data/edit.js';
+import { reorderLimits, upTarget, downTarget } from '../lib/reorder.js';
 import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
 import {
   vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, replanCue, replanAnchor,
@@ -227,6 +228,18 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
               <button type="button" class="btn btn-plate btn-sm" disabled={!!busy || !p.stay} onClick={() => changeStay(p, name, -15)} aria-label="체류 15분 줄이기">체류 −15분</button>
               <button type="button" class="btn btn-plate btn-sm" disabled={!!busy} onClick={() => changeStay(p, name, 15)} aria-label="체류 15분 늘리기">체류 +15분</button>
               <button type="button" class="btn btn-quiet btn-sm btn-danger" disabled={!!busy} onClick={() => askConfirm({ title: '일정 건너뛰기: ' + name, body: '모두의 일정에서 ' + name + '을(를) 빼고 뒤 일정을 당김. 바로 되돌리기 가능', ok: '건너뛰기', onOk: () => skipStop(p, name) })}>건너뛰기</button>
+              {(() => {
+                const lim = reorderLimits(v, p, tn.value.date);
+                if (!lim.addAfter) return null;
+                return (
+                  <>
+                    {lim.up && <button type="button" class="btn btn-plate btn-sm" disabled={!!busy} onClick={() => moveStop(p, upTarget(v, p), name)} aria-label={name + ' 한 칸 위로'}>위로</button>}
+                    {lim.down && <button type="button" class="btn btn-plate btn-sm" disabled={!!busy} onClick={() => moveStop(p, downTarget(v, p), name)} aria-label={name + ' 한 칸 아래로'}>아래로</button>}
+                    {lim.move && <button type="button" class="btn btn-plate btn-sm" disabled={!!busy} onClick={() => openDialog({ kind: 'moveDay', key })}>다른 날로</button>}
+                    <button type="button" class="btn btn-plate btn-sm adj-wide" disabled={!!busy} onClick={() => openDialog({ kind: 'addStop', key })}>뒤에 장소 추가</button>
+                  </>
+                );
+              })()}
               {busy && busy.key === key && <p class="adj-busy" role="status"><Icon name="hourglass" />경로 다시 계산 중. 10~30초 걸림</p>}
             </div>
           )}
