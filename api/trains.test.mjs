@@ -1,7 +1,7 @@
 // node --test api/trains.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseList, parseDetail, classify, matchLine, tripLines, yParts, text } from './trains.mjs';
+import { parseList, parseDetail, classify, matchLine, tripLines, yParts, text, detailIds, trainStore } from './trains.mjs';
 
 // Yahoo!路線情報 지역 목록 표와 같은 모양 (2026-12 기준)
 const row = (id, name, st, d) => `<tr><td><a href="/diainfo/${id}">${name}</a></td><td>${st}</td><td>${d}</td></tr>`;
@@ -105,4 +105,100 @@ test('tripLines: 단계마다 지역 골라 맞춤, 수동 구간은 모양 이�
   assert.equal(r.seg['2026-12-29>1'], undefined);
   assert.equal(r.seg['2026-12-25>1'], undefined);
   assert.deepEqual([...r.byDate['2026-12-25']].sort(), ['300/0', '321/0', '339/0', '340/0']);
+});
+
+/* ── 노선 맞춤: 회사 구분 (JR 접두어) ── */
+const SAME_NAME = parseList('<table><tbody>' +
+  row('263/0', 'ＪＲ京都線', '平常運転', '事故・遅延情報はありません') +
+  row('306/0', '阪急京都線', '運転見合わせ', '人身事故の影響で...') +
+  '</tbody></table>');
+
+test('matchLine: 운영 회사가 JR이 아니면 JR 접두어 노선은 뺌 (이름이 같은 사철)', () => {
+  assert.deepEqual(matchLine(SAME_NAME, '京都線', '', '', false), ['306/0']);
+  assert.deepEqual(matchLine(SAME_NAME, '京都線', '', '', true), ['263/0']);
+  assert.deepEqual(matchLine(SAME_NAME, '京都線'), ['263/0']);   // 회사를 모르면 예전대로
+});
+
+test('tripLines: 단계의 운영 회사(ag)로 JR·사철 구분', () => {
+  const seg = (order, ag) => ({ date: '2026-12-25', fromOrder: order, mode: '대중교통',
+    steps: [{ t: 'transit', jline: '京都線', ag, fromLL: [34.70, 135.50] }] });
+  const r = tripLines({ segments: [seg(1, '한큐 전철'), seg(2, '서일본여객철도'), seg(3, 'JR West'), seg(4, '')] }, { kansai: SAME_NAME, kanto: [] });
+  assert.deepEqual(r.seg['2026-12-25>1'], [{ i: 0, ids: ['306/0'] }]);
+  assert.deepEqual(r.seg['2026-12-25>2'], [{ i: 0, ids: ['263/0'] }]);
+  assert.deepEqual(r.seg['2026-12-25>3'], [{ i: 0, ids: ['263/0'] }]);
+  assert.deepEqual(r.seg['2026-12-25>4'], [{ i: 0, ids: ['263/0'] }]);
+});
+
+/* ── 상세 받을 노선 ── */
+test('detailIds: 목록에 없는 신칸센은 한도에 안 잘림', () => {
+  const many = parseList('<table><tbody>' +
+    Array.from({ length: 12 }, (_, k) => row((400 + k) + '/0', '線' + k, '列車遅延', '...')).join('') + '</tbody></table>');
+  const all = new Map(many.map(l => [l.id, l]));
+  const near = new Set([...many.map(l => l.id), '7/0', '8/0']);
+  const r = detailIds(near, all);
+  assert.equal(r.length, 10);
+  assert.ok(r.includes('7/0') && r.includes('8/0'));
+  assert.deepEqual(detailIds(new Set(['21/0']), new Map([['21/0', { id: '21/0', status: '平常運転' }]])), []);
+});
+
+/* ── 캐시 (trainStore): 가짜 가져오기로 ── */
+const NOW = Date.parse('2026-12-25T01:00:00Z');   // 일본 12/25 10:00
+const TOKAIDO = '<h1 class="title">東海道新幹線</h1><div id="mdServiceStatus"><dl><dt>列車遅延</dt><dd class="trouble"><p>遅れが出ています。<span>（12月25日 9時50分掲載）</span></p></dd></dl></div>';
+const PAGES = { '/diainfo/area/6': KANSAI, '/diainfo/area/4': KANTO, '/diainfo/7/0': TOKAIDO };
+const manualTokaido = order => ({ date: '2026-12-25', fromOrder: order, mode: '수동', steps: [], summary: '수동 입력 128분 · 모양: 도카이도 신칸센 Central Japan Railway' });
+const yamanote = order => ({ date: '2026-12-25', fromOrder: order, mode: '대중교통', steps: [{ t: 'transit', jline: '山手線', fromLL: [35.69, 139.77] }] });
+const negishi = order => ({ date: '2026-12-25', fromOrder: order, mode: '대중교통', steps: [{ t: 'transit', jline: '根岸線', fromLL: [35.45, 139.63] }] });
+const settle = () => new Promise(r => setTimeout(r, 0));
+function fakeStore(getData, hold) {
+  const asked = [];
+  const store = trainStore({
+    getData, now: () => NOW,
+    fetchPage: async p => {
+      asked.push(p);
+      if (hold && hold.path === p) { hold.onHold(); await hold.gate; }
+      if (PAGES[p] == null) throw new Error('운행정보 404');
+      return PAGES[p];
+    },
+  });
+  return { store, asked };
+}
+
+test('trainStore: 받는 도중 일정이 바뀌면 다시 맞춤 (시작할 때 일정 버전으로 기록)', async () => {
+  let cur = { v: 'a', data: { segments: [manualTokaido(2)] } };
+  let release, reached;
+  const atDetail = new Promise(r => { reached = r; });
+  const hold = { path: '/diainfo/7/0', gate: new Promise(r => { release = r; }), onHold: () => reached() };
+  const { store } = fakeStore(() => cur, hold);
+  const p = store.get();
+  await atDetail;   // 신칸센 상세를 받는 중에 일정이 바뀜
+  cur = { v: 'b', data: { segments: [yamanote(7)] } };
+  release();
+  const r = await p;
+  assert.deepEqual(r.seg['2026-12-25>7'], [{ i: 0, ids: ['21/0'] }]);
+  assert.equal(r.seg['2026-12-25>2'], undefined);
+});
+
+test('trainStore: 일정이 바뀌어 새로 탈 노선은 목록 상태로 바로 보이고, 이상 있으면 상세를 다시 받음', async () => {
+  let cur = { v: 'a', data: { segments: [yamanote(1)] } };
+  const { store, asked } = fakeStore(() => cur);
+  const r1 = await store.get();
+  assert.equal(r1.lines['22/0'], undefined);
+  cur = { v: 'b', data: { segments: [yamanote(1), negishi(2)] } };
+  const r2 = await store.get();
+  assert.deepEqual(r2.seg['2026-12-25>2'], [{ i: 0, ids: ['22/0'] }]);
+  assert.equal(r2.lines['22/0'].level, 'delay');
+  await settle();   // get()이 스스로 시작한 갱신이 끝날 때까지
+  assert.ok(asked.includes('/diainfo/22/0'));
+});
+
+test('trainStore: 오늘 신칸센이 새로 들어오면 상세를 받아 둠', async () => {
+  let cur = { v: 'a', data: { segments: [yamanote(1)] } };
+  const { store } = fakeStore(() => cur);
+  await store.get();
+  cur = { v: 'b', data: { segments: [yamanote(1), manualTokaido(2)] } };
+  await store.get();
+  await settle();
+  const r = await store.get();
+  assert.equal(r.lines['7/0'].level, 'delay');
+  assert.equal(r.lines['7/0'].posted, '12月25日 9時50分掲載');
 });
