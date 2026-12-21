@@ -2,6 +2,7 @@
 //  GET  /api/data            일정 전체
 //  POST /api/call {fn,args}  쓰기 (도장·도착·지출·일정 조정)
 //  GET  /api/departures      지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …)
+//  GET  /api/trains          일정 노선 운행정보 (지연·운행 중지)
 //  POST /api/login {code}    접속 코드
 //  GET  /api/events          SSE: 데이터가 바뀌면 { v } 알림
 const API = '/api';
@@ -36,6 +37,14 @@ export async function fetchDepartures(date, order, coords, fresh) {
   if (fresh) q.set('fresh', '1');
   let res;
   try { res = await fetch(API + '/departures?' + q.toString(), { cache: 'no-store', credentials: 'same-origin' }); }
+  catch (e) { throw new ApiError('오프라인이거나 연결이 안 됨', 0); }
+  return read(res);
+}
+
+/** 일정 노선 운행정보 (지연·운행 중지). 서버가 3분마다 Yahoo!路線情報에서 받아 둠 */
+export async function fetchTrains() {
+  let res;
+  try { res = await fetch(API + '/trains', { cache: 'no-store', credentials: 'same-origin' }); }
   catch (e) { throw new ApiError('오프라인이거나 연결이 안 됨', 0); }
   return read(res);
 }
