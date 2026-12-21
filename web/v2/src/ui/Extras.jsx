@@ -9,24 +9,18 @@ import { pname, vk } from '../lib/trip.js';
 import { dayLabel, fmtHM } from '../lib/time.js';
 import { navUrl, photoUrl } from '../lib/geo.js';
 import { placeName } from '../lib/places.js';
+import { splitLinks } from '../lib/links.js';
 import { haptic, speakJa } from '../lib/fx.js';
 import { useAutoAnimate, useWakeLock } from './hooks.js';
 import { openLightbox } from './lightbox.js';
 import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 
-/** 글 속 주소(https://…)는 날 주소 대신 "사이트 이름 열기" 버튼으로 (끝에 붙은 문장부호는 주소에서 뺌) */
+/** 글 속 주소(https://…)는 날 주소 대신 "사이트 이름 열기" 버튼으로 (나누는 규칙은 lib/links.js) */
 function Linkify({ text }) {
-  const parts = String(text || '').split(/(https?:\/\/[^\s]+)/g);
-  return <>{parts.map((s, i) => {
-    if (!(i % 2)) return s;
-    const tail = (s.match(/[.,;:!?)\]」』、。]+$/) || [''])[0];
-    const url = tail ? s.slice(0, -tail.length) : s;
-    let host = url.replace(/^https?:\/\//, '').split(/[/?#]/)[0];
-    try { host = new URL(url).hostname; } catch (e) { /* 주소 꼴이 이상하면 앞부분 그대로 */ }
-    host = host.replace(/^www\./, '');
-    return [<a key={i} class="memo-link" href={url} target="_blank" rel="noopener" aria-label={host + ' 열기 (새 창)'}><Icon name="out" />{host} 열기</a>, tail];
-  })}</>;
+  return <>{splitLinks(text).map((p, i) => (p.url
+    ? [<a key={i} class="memo-link" href={p.url} target="_blank" rel="noopener" aria-label={p.label + ' 열기 (새 창)'}><Icon name="out" />{p.label} 열기</a>, p.tail]
+    : p.text))}</>;
 }
 
 /* ── 할 일 ── */

@@ -1,8 +1,7 @@
 // 하루 타임라인. 오늘 화면(남은 일정)과 일정 화면이 같은 부품을 씀
 //  장소 줄 하나 = 시각 | 선 위의 점 | 이름·한 줄 설명 | 행동 하나. 누르면 펼쳐서 사진·영업시간·메모
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { view, tn, nowMs, picked, pick, user, openDialog, askConfirm, go } from '../data/store.js';
-import { trainInfo } from '../data/trains.js';
+import { view, tn, picked, pick, user, openDialog, askConfirm, go } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow, undoArrival, toggleVisit } from '../data/records.js';
 import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey } from '../data/edit.js';
 import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
@@ -24,8 +23,6 @@ import { Icon } from './Icon.jsx';
 import { TipIcon } from './TipIcon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
-import { TrainAlerts } from './TrainAlert.jsx';
-import { segTrains } from '../lib/trains.js';
 import { useAutoAnimate } from './hooks.js';
 import { openLightbox } from './lightbox.js';
 import { SmoothImg } from './SmoothImg.jsx';
@@ -247,8 +244,6 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg 
   const transfers = s.transfers !== '' && Number(s.transfers) > 0 ? '환승 ' + s.transfers + '회' : '';
   const key = s.date + '>' + s.fromOrder;
   const summary = String(s.summary || '').replace('[같은 요일 시간표 기준]', '').trim();
-  // 운행정보(지연·운행 중지)는 실시간이라 오늘 아직 안 지난 이동에만
-  const trains = !past && !tail && !taxiOn && now && s.date === now.date ? segTrains(trainInfo.value, s, nowMs.value) : [];
   return (
     <>
       <li class={'move k-' + k + (ln.dash ? ' is-dash' : '') + (past ? ' is-past' : '') + (open ? ' is-open' : '')} style={{ '--c': ln.c }}>
@@ -262,9 +257,8 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg 
           {transfers && <span class="move-x">{transfers}</span>}
           <Icon name="down" class="move-caret" />
         </button>
-        {(s.warn || (lt && lt.level !== 'info') || simSeg || trains.length > 0) && (
+        {(s.warn || (lt && lt.level !== 'info') || simSeg) && (
           <div class="move-alert">
-            {trains.length > 0 && <TrainAlerts seg={s} />}
             {s.warn && <p><Icon name="warn" label="주의" /><span>{s.warn}</span></p>}
             {lt && lt.level !== 'info' && <p><Icon name="moon" label="막차" /><span>{lt.text}</span></p>}
             {simSeg && <p class={'move-sim-a is-' + simSeg.level}><Icon name="moon" label="지연 막차 경고" /><span>지연 시: {simSeg.text}</span></p>}

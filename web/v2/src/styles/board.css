@@ -94,22 +94,22 @@
 .sf-anim { position: absolute; inset: 0; z-index: 3; transform-style: preserve-3d; pointer-events: none; }
 .sf-f-t { transform-origin: 50% 100%; animation: sf-top var(--t-quick) var(--ease-in) forwards; }
 .sf-f-b { transform-origin: 50% 0%; transform: rotateX(90deg); animation: sf-bot var(--t-quick) var(--ease) var(--t-quick) forwards; }
-/* 넘어가는 판이 어두워지는 건 투명도로 (filter는 움직이지 않음) */
-@keyframes sf-top {
-  from { transform: rotateX(0deg); opacity: 1; }
-  to { transform: rotateX(-90deg); opacity: .4; }
-}
-@keyframes sf-bot {
-  from { transform: rotateX(90deg); opacity: .55; }
-  to { transform: rotateX(0deg); opacity: 1; }
-}
+@keyframes sf-top { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
+@keyframes sf-bot { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+/* 넘어가는 판이 어두워지는 건 판 위 검은 덮개의 투명도로 (판 자체는 불투명: 뒤 글자가 비쳐 겹쳐 보이지 않게, filter는 움직이지 않음) */
+.sf-f-t::after, .sf-f-b::after { content: ""; position: absolute; inset: 0; z-index: 1; background: #000; border-radius: inherit; pointer-events: none; }
+.sf-f-t::after { opacity: 0; animation: sf-shade-t var(--t-quick) var(--ease-in) forwards; }
+.sf-f-b::after { opacity: .45; animation: sf-shade-b var(--t-quick) var(--ease) var(--t-quick) both; }
+@keyframes sf-shade-t { to { opacity: .6; } }
+@keyframes sf-shade-b { from { opacity: .45; } to { opacity: 0; } }
 /* 행선지 줄에서는 솔라리 타일을 콤팩트하게 */
 .drow .sf, .brow .sf { height: 1.3em; line-height: 1.3em; }
 .drow .sf-bg-t i, .drow .sf-bg-b i, .drow .sf-f-t i, .drow .sf-f-b i,
 .brow .sf-bg-t i, .brow .sf-bg-b i, .brow .sf-f-t i, .brow .sf-f-b i { line-height: 1.3em; }
 @media (prefers-reduced-motion: reduce) {
-  .sf-f-t, .sf-f-b { animation: none; }
+  .sf-f-t, .sf-f-b, .sf-f-t::after, .sf-f-b::after { animation: none; }
   .sf-f-b { transform: none; }
+  .sf-f-t::after, .sf-f-b::after { opacity: 0; }
 }
 
 /* 지금·다음 줄 */

@@ -7,8 +7,7 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
-    "vapid": "web-push generate-vapid-keys --json",
-    "test": "node --test"
+    "vapid": "web-push generate-vapid-keys --json"
   },
   "engines": {
     "node": ">=22"
