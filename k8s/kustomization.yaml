@@ -9,4 +9,4 @@ images:
   - name: ghcr.io/oes52/trip-web
     newTag: 735ebe976b09d66f9df2f51f8945262d74e39ac9
   - name: ghcr.io/oes52/trip-api
-    newTag: 735ebe976b09d66f9df2f51f8945262d74e39ac9
+    newTag: 956dfefaee592e333b5fe0d8a265f015a156f46a
