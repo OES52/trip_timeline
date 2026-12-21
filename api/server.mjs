@@ -868,8 +868,6 @@ async function apiDepartures(req, res, sp) {
  *  Yahoo!路線情報 운행정보 페이지(근기·간토 목록 + 이상 있는 노선 상세)를 읽어 일정 노선에 맞춤 (trains.mjs)
  *  화면이 부를 때만 받음 (3분 캐시). 상세는 어제~내일 일정 노선 중 목록에서 이상 있는 것 + 목록에 없는 신칸센만
  *  응답 { at, age, lines: { id: { id, name, status, level, ko, text, posted, url } }, seg: { "날짜>출발순서": [{ i, ids }] }, err } */
-const TRAIN_TTL = 180000;
-const trainCache = { at: 0, lists: null, lines: null, seg: null, dataV: '', inflight: null, err: '', failAt: 0 };
 async function yahoo(p) {
   const r = await fetch(trains.BASE + p, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; trip-api/1)', 'Accept-Language': 'ja' },
@@ -878,68 +876,16 @@ async function yahoo(p) {
   if (!r.ok) throw new Error('운행정보 ' + r.status);
   return r.text();
 }
-const jstDate = (ms, addDays) => new Date(ms + 9 * 3600000 + (addDays || 0) * 86400000).toISOString().slice(0, 10);
-function trainsRefresh() {
-  if (trainCache.inflight) return trainCache.inflight;
-  trainCache.inflight = (async () => {
-    try {
-      const [kansai, kanto] = await Promise.all([yahoo('/diainfo/area/' + trains.AREAS.kansai), yahoo('/diainfo/area/' + trains.AREAS.kanto)]);
-      const lists = { kansai: trains.parseList(kansai), kanto: trains.parseList(kanto) };
-      if (!lists.kansai.length && !lists.kanto.length) throw new Error('운행정보 페이지 형식이 바뀜 (노선 목록 없음)');
-      const tl = trains.tripLines(cache.data, lists);
-      const all = new Map([...lists.kansai, ...lists.kanto].map(l => [l.id, l]));
-      const now = Date.now();
-      const near = new Set();
-      [-1, 0, 1].forEach(a => (tl.byDate[jstDate(now, a)] || []).forEach(id => near.add(id)));
-      const need = [...near].filter(id => !all.has(id) || trains.classify(all.get(id).status).level !== 'ok').slice(0, 10);
-      const details = new Map();
-      await Promise.all(need.map(async id => {
-        try { const d = trains.parseDetail(await yahoo('/diainfo/' + id)); if (d) details.set(id, d); }
-        catch (e) { log('운행정보 상세 실패', id, e.message); }
-      }));
-      const lines = {};
-      const ids = new Set();
-      Object.values(tl.byDate).forEach(set => set.forEach(id => ids.add(id)));
-      for (const id of ids) {
-        const l = all.get(id), d = details.get(id);
-        if (!l && !d) continue;   // 목록에 없는 신칸센은 그날 근처에만 받음
-        const status = d ? d.status : l.status;
-        const c = trains.classify(status);
-        lines[id] = {
-          id, name: (l && l.name) || d.name, status, level: c.level, ko: c.ko,
-          text: d ? d.text : c.level === 'ok' ? '' : l.short, posted: d ? d.posted : '', url: trains.detailUrl(id),
-        };
-      }
-      Object.assign(trainCache, { at: Date.now(), lists, lines, seg: tl.seg, dataV: cache.v, err: '', failAt: 0 });
-      const bad = Object.values(lines).filter(x => x.level !== 'ok').map(x => x.name + ' ' + x.status);
-      log('운행정보 갱신', Object.keys(lines).length + '개 노선', bad.length ? '이상: ' + bad.join(', ') : '이상 없음');
-    } catch (e) {
-      trainCache.err = e.message;
-      trainCache.failAt = Date.now();
-      log('운행정보 실패', e.message);
-    } finally {
-      trainCache.inflight = null;
-    }
-  })();
-  return trainCache.inflight;
-}
+// 캐시·노선 맞춤은 trains.mjs trainStore (일정은 부를 때마다 지금 것을 넘김)
+const trainInfo = trains.trainStore({ fetchPage: yahoo, getData: () => ({ data: cache.data, v: cache.v }), log });
 async function apiTrains(req, res) {
   if (limited('trains|' + clientIp(req), 30, 60000)) return fail(req, res, 429, '요청이 너무 많음');
   if (!cache.data) {
     try { await refresh('운행정보'); } catch (e) { return fail(req, res, 502, 'Apps Script 연결 실패: ' + e.message); }
   }
-  const age = Date.now() - trainCache.at;
-  if (age > TRAIN_TTL && Date.now() - trainCache.failAt > 60000) {
-    const p = trainsRefresh();
-    if (!trainCache.lines || age > 5 * TRAIN_TTL) await p;   // 너무 오래된 저장본은 새로 받은 뒤에 줌
-  }
-  if (!trainCache.lines) return fail(req, res, 502, trainCache.err || '운행정보를 못 받음');
-  if (trainCache.dataV !== cache.v) {   // 일정이 바뀌면 노선 맞춤만 다시 (상태는 다음 갱신 때)
-    trainCache.seg = trains.tripLines(cache.data, trainCache.lists).seg;
-    trainCache.dataV = cache.v;
-  }
-  // age: 받은 지 몇 ms. 화면은 기기 시계(미리보기 시각일 수도) 대신 이걸로 오래됐는지 봄
-  ok(req, res, { at: trainCache.at, age: Date.now() - trainCache.at, lines: trainCache.lines, seg: trainCache.seg, err: trainCache.err });
+  let info;
+  try { info = await trainInfo.get(); } catch (e) { return fail(req, res, 502, e.message); }
+  ok(req, res, info);
 }
 
 // 세션이 있어야 하는 주소 (지도 타일·healthz·hook·login·admin(자체 키)은 제외)
