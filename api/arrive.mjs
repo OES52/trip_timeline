@@ -110,3 +110,68 @@ export function pickArrivals(data, user, stays) {
   }
   return out;
 }
+
+/**
+ * Dawarich에서 since(ms) 뒤 위치를 받음 (내부 주소는 https로 돌려보내서 X-Forwarded-Proto 필요)
+ * @returns { lat, lng, t(ms), acc }[] 시각 오름차순
+ */
+const num = v => (v == null || v === '' ? NaN : Number(v));   // Number(null)은 0이라 따로
+
+export async function fetchPoints({ url, key, since, fetchImpl = fetch, timeoutMs = 5000 }) {
+  const q = new URLSearchParams({ start_at: new Date(since).toISOString(), order: 'asc', per_page: '1000' });
+  const res = await fetchImpl(url.replace(/\/+$/, '') + '/api/v1/points?' + q.toString(), {
+    headers: { Authorization: 'Bearer ' + key, 'X-Forwarded-Proto': 'https', Accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error('Dawarich ' + res.status);
+  const list = await res.json();
+  return (Array.isArray(list) ? list : [])
+    .map(p => ({ lat: num(p.latitude), lng: num(p.longitude), t: num(p.timestamp) * 1000, acc: p.accuracy == null ? null : num(p.accuracy) }))
+    .filter(p => isFinite(p.lat) && isFinite(p.lng) && isFinite(p.t) && p.t > 0);
+}
+
+/**
+ * 30초마다 부르는 자동 도착 작업
+ * @param onSince () => 켠 시각(ms, 기본 켜짐은 0) 또는 null(꺼짐)
+ * @param write 도착·도장 기록 (실패하면 throw. 메시지에 PIN이 있으면 멈춤)
+ */
+export function createAutoArrive({ user, getData, onSince, fetchPoints, write, notify, log, now = Date.now }) {
+  const done = new Set();   // 이 서버가 처리한 "날짜#순서" (되돌린 기록을 다시 찍지 않게)
+  let stop = false, busy = false;
+  const isTripDay = (data, d) => {
+    const u = (data.users || []).find(x => x.id === user);
+    return !!u && (data.dates || []).includes(d) && (!u.from || d >= u.from) && (!u.to || d <= u.to);
+  };
+  async function tick() {
+    const on = onSince();
+    if (stop || busy || on == null) return;
+    const data = getData();
+    if (!data) return;
+    const t = now(), tz = data.tzOffsetMin != null ? data.tzOffsetMin : 540;
+    const today = new Date(t + tz * 60000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    if (!isTripDay(data, today) && !isTripDay(data, yesterday)) return;   // 자정 넘긴 마지막 날 일정도 보게 전날까지
+    busy = true;
+    try {
+      const since = Math.max(t - RULE.LOOKBACK_MS, on);
+      let pts;
+      try { pts = await fetchPoints(since); }
+      catch (e) { log('자동 도착: 위치 못 받음', e.message); return; }
+      const list = pickArrivals(data, user, findStays(pts.filter(p => p.t >= since))).filter(a => !done.has(a.key));
+      for (const a of list) {
+        done.add(a.key);
+        try {
+          await write(a);
+          notify(a);
+        } catch (e) {
+          if (/PIN/.test(e.message)) { stop = true; log('자동 도착 멈춤: PIN이 안 맞음. AUTO_ARRIVE_PIN 확인 후 재시작'); return; }
+          done.delete(a.key);
+          log('자동 도착 기록 실패', a.key, e.message);
+        }
+      }
+    } finally {
+      busy = false;
+    }
+  }
+  return { tick, stopped: () => stop };
+}

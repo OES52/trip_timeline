@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULE, haversine, findStays, pickArrivals } from './arrive.mjs';
+import { RULE, haversine, findStays, pickArrivals, fetchPoints, createAutoArrive } from './arrive.mjs';
 
 /* ── 테스트 도우미: 도톤보리 근처 기준점에서 동쪽 x m, 북쪽 y m ── */
 const BASE = { lat: 34.6687, lng: 135.5013 };
@@ -118,4 +118,113 @@ test('없는 사용자는 없음', () => {
 test('자정 넘긴 일정(25:10)은 그 여행 날짜로, 시각은 실제 시계로', () => {
   const d = dayData({ '2026-12-26#1': '10:00', '2026-12-26#2': '10:20', '2026-12-26#3': '11:00' });
   assert.deepEqual(keys(pickArrivals(d, 'OES', [stay(D, '2026-12-27', '01:08', 3)])), [['2026-12-26#4', '01:08']]);
+});
+
+/* ── Dawarich 조회 ── */
+test('fetchPoints: 주소·헤더·변환', async () => {
+  let seenUrl = '', seenOpts = null;
+  const fetchImpl = async (u, o) => {
+    seenUrl = String(u); seenOpts = o;
+    return { ok: true, status: 200, json: async () => [{ latitude: '34.6', longitude: 135.5, timestamp: 1798000000, accuracy: 12 }, { latitude: null, longitude: 1, timestamp: 1 }] };
+  };
+  const out = await fetchPoints({ url: 'http://d:3000', key: 'k', since: Date.parse('2026-12-26T01:00:00Z'), fetchImpl });
+  assert.equal(seenUrl, 'http://d:3000/api/v1/points?start_at=2026-12-26T01%3A00%3A00.000Z&order=asc&per_page=1000');
+  assert.equal(seenOpts.headers.Authorization, 'Bearer k');
+  assert.equal(seenOpts.headers['X-Forwarded-Proto'], 'https');
+  assert.ok(seenOpts.signal);
+  assert.deepEqual(out, [{ lat: 34.6, lng: 135.5, t: 1798000000000, acc: 12 }]);
+});
+
+test('fetchPoints: 200 아니면 에러', async () => {
+  const fetchImpl = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  await assert.rejects(() => fetchPoints({ url: 'http://d:3000', key: 'k', since: 0, fetchImpl }), /401/);
+});
+
+/* ── 반복 작업 ── */
+// B에 10:18부터 4분 서 있음, A는 10:00 도착 기록 있음 → B가 다음 차례
+const standAtB = () => stand(jst('2026-12-26', '10:18'), 300, 0, 240, 5);
+function rig(over = {}) {
+  const r = { calls: [], writes: [], notes: [], logs: [], pts: standAtB(), nowMs: jst('2026-12-26', '10:23'), onAt: 0, data: dayData({ '2026-12-26#1': '10:00' }) };
+  Object.assign(r, over);
+  r.a = createAutoArrive({
+    user: 'OES',
+    getData: () => r.data,
+    onSince: () => r.onAt,
+    fetchPoints: async since => { r.calls.push(since); if (r.fetchFail) { const e = r.fetchFail; r.fetchFail = null; throw e; } return r.pts; },
+    write: async a => { if (r.writeFail) { const e = r.writeFail; r.writeFail = null; throw e; } r.writes.push(a); },
+    notify: a => r.notes.push(a),
+    log: (...m) => r.logs.push(m.join(' ')),
+    now: () => r.nowMs,
+  });
+  return r;
+}
+
+test('여행 날짜가 아니면 Dawarich 안 부름', async () => {
+  const r = rig({ nowMs: jst('2026-12-20', '10:23') });
+  await r.a.tick();
+  assert.equal(r.calls.length, 0);
+});
+
+test('찍은 장소는 같은 서버에서 다시 안 찍음', async () => {
+  const r = rig();
+  await r.a.tick();
+  await r.a.tick();
+  assert.equal(r.calls.length, 2);
+  assert.equal(r.writes.length, 1);
+  assert.equal(r.writes[0].key, '2026-12-26#2');
+  assert.equal(r.writes[0].hhmm, '10:18');
+  assert.equal(r.notes.length, 1);
+  assert.equal(r.calls[0], r.nowMs - RULE.LOOKBACK_MS);
+});
+
+test('Dawarich 실패해도 다음에 다시', async () => {
+  const r = rig({ fetchFail: new Error('Dawarich 502') });
+  await r.a.tick();
+  assert.equal(r.writes.length, 0);
+  assert.equal(r.logs.length, 1);
+  await r.a.tick();
+  assert.equal(r.writes.length, 1);
+});
+
+test('꺼져 있으면 Dawarich 안 부름', async () => {
+  const r = rig({ onAt: null });
+  await r.a.tick();
+  assert.equal(r.calls.length, 0);
+});
+
+test('켠 시각 이전 위치는 안 봄', async () => {
+  const onAt = jst('2026-12-26', '10:20');
+  const r = rig({ onAt });
+  await r.a.tick();
+  assert.equal(r.calls[0], onAt);
+  assert.equal(r.writes.length, 0);   // 10:20 뒤로는 2분 남짓이라 아직 안 찍음
+});
+
+test('PIN 틀리면 멈추고 다시 안 부름', async () => {
+  const r = rig({ writeFail: new Error('PIN이 틀림') });
+  await r.a.tick();
+  assert.equal(r.a.stopped(), true);
+  await r.a.tick();
+  assert.equal(r.calls.length, 1);
+  assert.equal(r.writes.length, 0);
+});
+
+test('다른 이유로 쓰기 실패하면 다음에 다시 찍음', async () => {
+  const r = rig({ writeFail: new Error('Apps Script 오류') });
+  await r.a.tick();
+  assert.equal(r.writes.length, 0);
+  await r.a.tick();
+  assert.deepEqual(r.writes.map(a => a.key), ['2026-12-26#2']);
+});
+
+test('앞 차례가 끝나기 전엔 겹쳐 돌지 않음', async () => {
+  const r = rig();
+  await Promise.all([r.a.tick(), r.a.tick()]);
+  assert.equal(r.calls.length, 1);
+});
+
+test('마지막 날 자정 넘어서도 전날 일정은 봄', async () => {
+  const r = rig({ nowMs: jst('2026-12-28', '00:30'), pts: [] });   // 12-27이 마지막 여행 날짜, 12-28은 아님
+  await r.a.tick();
+  assert.equal(r.calls.length, 1);
 });
