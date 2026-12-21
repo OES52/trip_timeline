@@ -175,3 +175,12 @@ export function createAutoArrive({ user, getData, onSince, fetchPoints, write, n
   }
   return { tick, stopped: () => stop };
 }
+
+/** 켜고 끄기 상태 (DATA_DIR/auto-arrive.json). Secret을 넣으면 기본 켜짐 */
+export const DEFAULT_STATE = { on: true, since: 0, last: null };
+
+/** 켜면 켠 시각부터 위치를 봄 (끈 동안의 멈춤을 나중에 찍지 않게). 같은 값이면 그대로 */
+export function toggleState(state, on, now) {
+  if (!!state.on === !!on) return state;
+  return on ? Object.assign({}, state, { on: true, since: now }) : Object.assign({}, state, { on: false });
+}

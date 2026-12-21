@@ -4,6 +4,7 @@
 //  GET  /api/departures      지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …)
 //  POST /api/login {code}    접속 코드
 //  GET  /api/events          SSE: 데이터가 바뀌면 { v } 알림
+//  GET|POST /api/auto-arrive 자동 도착 기록 상태·켜고 끄기
 const API = '/api';
 
 /** status: 0 연결 안 됨 / 401 접속 코드 필요 / 4xx 요청 문제 / 5xx 서버 쪽 */
@@ -47,6 +48,27 @@ export async function call(fn, args) {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fn, args }),
+    });
+  } catch (e) { throw new ApiError('연결 안 됨', 0); }
+  return read(res);
+}
+
+/** 자동 도착 기록 상태 { ready, user, on, last } */
+export async function fetchAutoArrive() {
+  let res;
+  try { res = await fetch(API + '/auto-arrive', { cache: 'no-store', credentials: 'same-origin' }); }
+  catch (e) { throw new ApiError('연결 안 됨', 0); }
+  return read(res);
+}
+
+/** 자동 도착 기록 켜고 끄기 (그 사람 PIN 필요). 바뀐 상태를 돌려줌 */
+export async function postAutoArrive(user, pin, on) {
+  let res;
+  try {
+    res = await fetch(API + '/auto-arrive', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user, pin, on: !!on }),
     });
   } catch (e) { throw new ApiError('연결 안 됨', 0); }
   return read(res);

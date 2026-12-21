@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULE, haversine, findStays, pickArrivals, fetchPoints, createAutoArrive } from './arrive.mjs';
+import { RULE, haversine, findStays, pickArrivals, fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 
 /* ── 테스트 도우미: 도톤보리 근처 기준점에서 동쪽 x m, 북쪽 y m ── */
 const BASE = { lat: 34.6687, lng: 135.5013 };
@@ -227,4 +227,12 @@ test('마지막 날 자정 넘어서도 전날 일정은 봄', async () => {
   const r = rig({ nowMs: jst('2026-12-28', '00:30'), pts: [] });   // 12-27이 마지막 여행 날짜, 12-28은 아님
   await r.a.tick();
   assert.equal(r.calls.length, 1);
+});
+
+/* ── 켜고 끄기 ── */
+test('toggleState: 켜면 켠 시각 기록, 끄면 꺼짐, 같은 값이면 그대로', () => {
+  const off = toggleState(DEFAULT_STATE, false, 5);
+  assert.deepEqual(off, { on: false, since: 0, last: null });
+  assert.deepEqual(toggleState(off, true, 9), { on: true, since: 9, last: null });
+  assert.equal(toggleState(DEFAULT_STATE, true, 9), DEFAULT_STATE);
 });

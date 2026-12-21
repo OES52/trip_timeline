@@ -10,10 +10,12 @@
 //                                  일정 경로 주변 타일은 미리 받아둠 (prewarm). 화면은 transformRequest로 이리로 보냄
 //  GET  /api/push/key             VAPID 공개키
 //  POST /api/push/subscribe|unsubscribe|test   출발 알림 구독
+//  GET  /api/auto-arrive          자동 도착 상태 {ready, user, on, last}
+//  POST /api/auto-arrive {user, pin, on}   자동 도착 켜고 끄기 (AUTO_ARRIVE_USER만, PIN 확인)
 //  POST /api/login  {code}        접속 코드 확인 → 세션 쿠키 (ACCESS_CODE 있을 때)
 //  GET  /api/session              세션 있는지 {need, ok}
 //  GET  /healthz
-//  ACCESS_CODE가 있으면 data·events·call·departures·photo·push는 세션 쿠키 없으면 401. 지도 타일은 그대로 공개
+//  ACCESS_CODE가 있으면 data·events·call·departures·photo·push·auto-arrive는 세션 쿠키 없으면 401. 지도 타일은 그대로 공개
 //  환경변수: APPS_SCRIPT_URL, PROXY_KEY (필수) / VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (알림)
 //           ACCESS_CODE (일정 보기 접속 코드, 비우면 잠금 없음), SESSION_DAYS(90), ADMIN_KEY (관리용 시트 읽기·쓰기, 비우면 꺼짐)
 //           DATA_DIR(/data), PORT(8080), PHOTO_CACHE_MB(500), XFF_HOPS(2), FRESH_SEC(30)
@@ -29,7 +31,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import webpush from 'web-push';
 import { toMin, dayStart, dayDelay } from './trip.mjs';
-import { fetchPoints, createAutoArrive } from './arrive.mjs';
+import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -763,6 +765,42 @@ const AUTO = {
   user: String(ENV.AUTO_ARRIVE_USER || ''), pin: String(ENV.AUTO_ARRIVE_PIN || ''),
 };
 AUTO.ready = !!(AUTO.url && AUTO.key && AUTO.user && AUTO.pin);
+// 켜고 끄기 (앱 설정). 재시작해도 남게 디스크에
+const AUTO_FILE = path.join(DATA_DIR, 'auto-arrive.json');
+let autoState = DEFAULT_STATE;
+try { autoState = Object.assign({}, DEFAULT_STATE, JSON.parse(fs.readFileSync(AUTO_FILE, 'utf8'))); } catch (e) { /* 처음 */ }
+function saveAuto() {
+  const tmp = AUTO_FILE + '.tmp';
+  fsp.writeFile(tmp, JSON.stringify(autoState)).then(() => fsp.rename(tmp, AUTO_FILE)).catch(e => log('자동 도착 상태 저장 실패', e.message));
+}
+const autoView = () => ({ ready: AUTO.ready, user: AUTO.ready ? AUTO.user : '', on: AUTO.ready && !!autoState.on, last: autoState.last });
+async function apiAutoArrive(req, res) {
+  if (req.method === 'GET') return ok(req, res, autoView());
+  if (!AUTO.ready) return fail(req, res, 404, '자동 도착이 설정 안 됨');
+  const ip = clientIp(req);
+  const wait = limited('auto|' + ip, 20, 60000);
+  if (wait) return fail(req, res, 429, '요청이 너무 많음. ' + wait + '초 뒤 다시', { 'Retry-After': String(wait) });
+  const body = await readBody(req, 4096);
+  const user = String(body.user || '');
+  if (user !== AUTO.user) return fail(req, res, 403, (user || '이 사용자') + '는 자동 도착을 바꿀 수 없음');
+  const lock = pinLocked(ip, user);
+  if (lock) return fail(req, res, 429, 'PIN 시도가 너무 많음. ' + lock + '분 뒤 다시');
+  const bad = await checkUserPin(user, body.pin);
+  if (bad) {
+    if (/PIN/.test(bad)) pinFailed(ip, user);
+    return fail(req, res, 403, bad);
+  }
+  if (bad === null) {   // PIN 해시를 아직 못 받았으면 Apps Script에 확인
+    try { await gas('POST', null, { fn: 'checkPin', args: [user, body.pin], key: PROXY_KEY }); }
+    catch (e) {
+      if (/PIN/.test(e.message)) pinFailed(ip, user);
+      return fail(req, res, /PIN|없는 사용자/.test(e.message) ? 403 : 502, e.message);
+    }
+  }
+  const next = toggleState(autoState, !!body.on, Date.now());
+  if (next !== autoState) { autoState = next; saveAuto(); log('자동 도착', autoState.on ? '켬' : '끔', user); }
+  ok(req, res, autoView());
+}
 async function autoWrite(a) {
   const { user, pin } = AUTO;
   const visited = cache.data && cache.data.visitedBy && cache.data.visitedBy[user];
@@ -771,7 +809,10 @@ async function autoWrite(a) {
   }
   patchRecords('setArrived', user, await gas('POST', null, { fn: 'setArrived', args: [a.key, a.hhmm, user, pin], key: PROXY_KEY }));
   refreshSoon('자동 도착');
-  log('자동 도착', user, a.key, placeName(cache.data, a.point), a.hhmm, Math.round(a.dist) + 'm', Math.round(a.stayMs / 60000) + '분');
+  const name = placeName(cache.data, a.point);
+  autoState = Object.assign({}, autoState, { last: { key: a.key, name, hhmm: a.hhmm, at: Date.now() } });
+  saveAuto();
+  log('자동 도착', user, a.key, name, a.hhmm, Math.round(a.dist) + 'm', Math.round(a.stayMs / 60000) + '분');
 }
 function autoNotify(a) {
   if (!PUSH_ON) return;
@@ -786,7 +827,7 @@ if (AUTO.ready) {
   const auto = createAutoArrive({
     user: AUTO.user,
     getData: () => cache.data,
-    onSince: () => 0,
+    onSince: () => (autoState.on ? autoState.since : null),
     fetchPoints: since => fetchPoints({ url: AUTO.url, key: AUTO.key, since }),
     write: autoWrite,
     notify: autoNotify,
@@ -883,7 +924,7 @@ async function apiDepartures(req, res, sp) {
 }
 
 // 세션이 있어야 하는 주소 (지도 타일·healthz·hook·login·admin(자체 키)은 제외)
-const NEED_SESSION = /^\/api\/(data|events|call|departures|photo|push\/(key|subscribe|unsubscribe|test))$/;
+const NEED_SESSION = /^\/api\/(data|events|call|departures|photo|auto-arrive|push\/(key|subscribe|unsubscribe|test))$/;
 
 /* ── 서버 ── */
 const server = http.createServer(async (req, res) => {
@@ -901,6 +942,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/photo' && req.method === 'GET') return await apiPhoto(req, res, url.searchParams);
     if (p.indexOf('/api/map/ofm/') === 0 && req.method === 'GET') return await apiMap(req, res, p.slice('/api/map/ofm/'.length));
     if (p === '/api/admin' && req.method === 'POST') return await apiAdmin(req, res);
+    if (p === '/api/auto-arrive' && (req.method === 'GET' || req.method === 'POST')) return await apiAutoArrive(req, res);
     if (p === '/api/hook/invalidate' && req.method === 'POST') {
       const k = String(req.headers['x-trip-key'] || '');
       if (k.length !== PROXY_KEY.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(PROXY_KEY))) return fail(req, res, 403, '키가 틀림');
