@@ -6,11 +6,14 @@ import { segTrains, translateUrl } from '../lib/trains.js';
 import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
 
-export function TrainAlerts({ seg }) {
+/**
+ * @param live 바뀌면 화면 낭독기가 읽어 줄지 (오늘 화면 다음 이동 한 곳만. 타임라인 줄마다 켜면 같은 지연을 여러 번 읽음)
+ */
+export function TrainAlerts({ seg, live }) {
   const list = segTrains(trainInfo.value, seg, nowMs.value);
   if (!list.length) return null;
   return (
-    <div class="ti-list" role="status" aria-label="운행정보">
+    <div class="ti-list" role={live ? 'status' : 'group'} aria-label="운행정보">
       {list.map(a => (
         <div class={'ti is-' + a.level} key={a.id}>
           <p class="ti-h">

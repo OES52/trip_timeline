@@ -121,7 +121,7 @@ function NextUp({ v, now, weather }) {
               {segRides(seg).slice(0, 2).map((r, i) => <span class="line" key={i} style={r.color ? { '--lc': r.color, '--lt': onColor(r.color) } : undefined}>{r.line}</span>)}
             </p>
           )}
-          {seg && isToday && !(seg.taxi && seg.taxi.on) && !arr && <TrainAlerts seg={seg} />}
+          {seg && isToday && !(seg.taxi && seg.taxi.on) && !arr && <TrainAlerts seg={seg} live />}
           {seg && isToday && <StepNow seg={seg} now={now} step={live && live.gpsStep} />}
           {isToday && !arr && <LiveEta live={live} />}
           {arr && <p class="nextup-s note-ok">실제 <span class="num">{arr}</span> 도착 기록함</p>}

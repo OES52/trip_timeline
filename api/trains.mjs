@@ -24,7 +24,10 @@ export function text(html) {
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]+>/g, '')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-      if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
+      if (e[0] === '#') {
+        const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+        return n <= 0x10FFFF ? String.fromCodePoint(n) : m;   // 깨진 엔티티는 그대로 (RangeError로 갱신 전체가 실패하지 않게)
+      }
       return ENT[e.toLowerCase()] != null ? ENT[e.toLowerCase()] : m;
     })
     .replace(/\s+/g, ' ')
@@ -34,7 +37,7 @@ export function text(html) {
 /** 지역 목록 페이지 → [{ id: "321/0", name, status, short }] (같은 노선이 표 여러 곳에 나와도 하나) */
 export function parseList(html) {
   const out = new Map();
-  const rows = String(html || '').match(/<tr>[\s\S]*?<\/tr>/g) || [];
+  const rows = String(html || '').match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) || [];   // <tr class="…"> 같은 속성이 붙어도
   for (const r of rows) {
     const tds = r.match(/<td[^>]*>[\s\S]*?<\/td>/g);
     if (!tds || tds.length < 2) continue;

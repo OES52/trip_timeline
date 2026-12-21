@@ -202,3 +202,15 @@ test('trainStore: 오늘 신칸센이 새로 들어오면 상세를 받아 둠',
   assert.equal(r.lines['7/0'].level, 'delay');
   assert.equal(r.lines['7/0'].posted, '12月25日 9時50分掲載');
 });
+
+/* ── 파서 견고성 ── */
+test('parseList: 행(tr)에 속성이 붙어도 읽음', () => {
+  const html = '<table><tbody><tr class="trouble"><td><a href="/diainfo/321/0">大阪メトロ御堂筋線</a></td><td>運転見合わせ</td><td>10:02頃...</td></tr>' +
+    '<tr data-x="1"><td><a href="/diainfo/21/0">山手線</a></td><td>平常運転</td><td>事故・遅延情報はありません</td></tr></tbody></table>';
+  assert.deepEqual(parseList(html).map(l => [l.id, l.status]), [['321/0', '運転見合わせ'], ['21/0', '平常運転']]);
+});
+
+test('text: 범위 밖 숫자 엔티티는 그대로 둠 (오류로 갱신 전체가 실패하지 않게)', () => {
+  assert.equal(text('a&#99999999;b&#x110000;c'), 'a&#99999999;b&#x110000;c');
+  assert.equal(text('&#x41;&#66;'), 'AB');
+});
