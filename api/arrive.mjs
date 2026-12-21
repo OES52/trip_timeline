@@ -176,7 +176,11 @@ export function createAutoArrive({ user, getData, onSince, fetchPoints, write, n
       busy = false;
     }
   }
-  return { tick, stopped: () => stop };
+  // 일정 순서가 바뀐 날: 옛 번호로 처리한 기억을 지움 (새 번호의 장소를 다시 찍을 수 있게)
+  function forget(dates) {
+    for (const k of [...done]) if (dates.some(d => k.startsWith(d + '#'))) done.delete(k);
+  }
+  return { tick, forget, stopped: () => stop };
 }
 
 /** 켜고 끄기 상태 (DATA_DIR/auto-arrive.json). Secret을 넣으면 기본 켜짐 */

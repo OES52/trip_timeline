@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toMin, dayStart, dayDelay } from './trip.mjs';
+import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 
 test('toMin: 자정 넘김 포함', () => {
   assert.equal(toMin('25:10'), 1510);
@@ -16,4 +16,10 @@ test('dayDelay: 마지막 기록 기준', () => {
   assert.deepEqual(dayDelay(pts, { 'd#1': '10:00~10:45' }, 'd'), { order: 1, delay: 15 });
   assert.deepEqual(dayDelay(pts, { 'd#1': '10:05' }, 'd'), { order: 1, delay: 5 });
   assert.equal(dayDelay(pts, {}, 'd'), null);
+});
+
+test('editDates: 순서 바꾸는 op만 날짜를 돌려줌', () => {
+  assert.deepEqual(editDates(['2026-12-30#3', 'move', { date: '2026-12-31', after: 2 }, 'OES', '']), ['2026-12-30', '2026-12-31']);
+  assert.deepEqual(editDates(['2026-12-30#3', 'add', { place: { key: 'P1' } }, 'OES', '']), ['2026-12-30']);
+  assert.deepEqual(editDates(['2026-12-30#3', 'stay', 15, 'OES', '']), []);
 });
