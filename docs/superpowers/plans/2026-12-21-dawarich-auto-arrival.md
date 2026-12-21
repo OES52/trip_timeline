@@ -168,7 +168,7 @@ test('여행 기간 밖 날짜는 없음', () => { /* 2026-12-25 멈춤 → [] *
 - Consumes: Task 2 `findStays`, `RULE`; Task 3 `pickArrivals`
 - Produces:
   - `export async function fetchPoints({ url, key, since, fetchImpl = fetch, timeoutMs = 5000 }) => {lat,lng,t,acc}[]`
-  - `export function createAutoArrive({ user, getData, fetchPoints: (since) => Promise<pts>, write: (Arrival) => Promise, notify: (Arrival) => void, log, now = Date.now }) => { tick: () => Promise<void>, stopped: () => boolean }`
+  - `export function createAutoArrive({ user, getData, onSince: () => number | null, fetchPoints: (since) => Promise<pts>, write: (Arrival) => Promise, notify: (Arrival) => void, log, now = Date.now }) => { tick: () => Promise<void>, stopped: () => boolean }` — `onSince()`가 `null`이면 꺼짐, 숫자면 켠 시각(ms, 기본 켜짐은 0)
 
 - [ ] **Step 1: 실패하는 테스트 작성**
 
@@ -186,6 +186,10 @@ test('찍은 장소는 같은 서버에서 다시 안 찍음', async () => {   /
   assert.equal(writes.length, 1); assert.equal(writes[0].key, '2026-12-26#2'); assert.equal(notes.length, 1);
 });
 test('Dawarich 실패해도 다음에 다시', async () => { /* 첫 tick fetch 실패 → 쓰기 0, log 1 / 둘째 tick 성공 → 쓰기 1 */ });
+test('꺼져 있으면 Dawarich 안 부름', async () => { /* onSince() null → fetchPoints 호출 0번 */ });
+test('켠 시각 이전 위치는 안 봄', async () => {   // onSince = B 멈춤 시작 뒤 → fetchPoints가 받은 since가 onSince
+  assert.equal(seenSince, onAt);
+});
 test('PIN 틀리면 멈추고 다시 안 부름', async () => {   // write가 Error('PIN이 틀림')
   assert.equal(a.stopped(), true); /* 다음 tick에서 fetchPoints 호출 안 늘어남 */
 });
@@ -195,7 +199,7 @@ test('다른 이유로 쓰기 실패하면 다음에 다시 찍음', async () =>
 - [ ] **Step 2: 실패 확인**
 - [ ] **Step 3: 구현**
   - `fetchPoints`: `GET {url}/api/v1/points?start_at={since ISO}&order=asc&per_page=1000` (`URLSearchParams`), 위 두 헤더, `AbortSignal.timeout(timeoutMs)`. `!res.ok`면 `Error('Dawarich ' + status)`. 위도·경도·시각이 숫자가 아닌 점은 버림. `timestamp`는 초 → ms
-  - `tick`: 멈췄거나 이전 tick이 도는 중이면 바로 끝. 오늘(여행 시간대)이 `data.dates`에 있고 사용자 기간 안일 때만 `fetchPoints(now - LOOKBACK_MS)`. 결과 → `findStays` → `pickArrivals` → 처리한 key(메모리 `Set`) 뺌 → 하나씩: key를 먼저 `Set`에 넣고 `await write(a)` 뒤 `notify(a)`. 실패: 메시지에 `PIN` 있으면 멈춤 + 로그, 아니면 key를 `Set`에서 빼고 로그. 조회 실패는 로그만
+  - `tick`: 멈췄거나, `onSince()`가 `null`이거나, 이전 tick이 도는 중이면 바로 끝. 조회 시작은 `max(now - LOOKBACK_MS, onSince())`. 오늘(여행 시간대)이 `data.dates`에 있고 사용자 기간 안일 때만 `fetchPoints(now - LOOKBACK_MS)`. 결과 → `findStays` → `pickArrivals` → 처리한 key(메모리 `Set`) 뺌 → 하나씩: key를 먼저 `Set`에 넣고 `await write(a)` 뒤 `notify(a)`. 실패: 메시지에 `PIN` 있으면 멈춤 + 로그, 아니면 key를 `Set`에서 빼고 로그. 조회 실패는 로그만
 - [ ] **Step 4: 통과 확인** — `cd api && npm test`
 - [ ] **Step 5: 커밋**
 
@@ -218,6 +222,40 @@ test('다른 이유로 쓰기 실패하면 다음에 다시 찍음', async () =>
   - `cd api && npm test` 전부 통과, `node --check server.mjs`
   - 연기 시험: `DATA_DIR`을 임시 폴더로, `APPS_SCRIPT_URL=http://127.0.0.1:9 PROXY_KEY=x PORT=18080`으로 띄움 → 네 변수 없으면 로그에 `자동 도착 켜짐` 없음, 넷 다 주면 있음. 둘 다 `/healthz` 200
 - [ ] **Step 3: 커밋** — `api/server.mjs k8s/trip-api.yaml`
+
+---
+
+### Task 6: 켜고 끄기 (서버 상태 + 앱 설정)
+
+**Files:**
+- Modify: `api/server.mjs` (상태 파일·두 주소), `api/arrive.mjs`·`api/arrive.test.mjs` (상태 함수), `web/v2/src/data/api.js`, `web/v2/src/ui/Settings.jsx`
+- Create: `web/v2/src/data/autoArrive.js`
+
+**Interfaces:**
+- Consumes: Task 4 `createAutoArrive`의 `onSince`; Task 5 `write`·`notify`; 기존 `checkUserPin`, `pinLocked`, `pinFailed`, `getPin`, `user`, `showToast`, `dialog`
+- Produces:
+  - `api/arrive.mjs`: `export function toggleState(state, on: boolean, now: number) => state` (`state = { on, since, last }`; 켜면 `since = now`, 끄면 `on = false`, 같은 값이면 그대로), `export const DEFAULT_STATE = { on: true, since: 0, last: null }`
+  - `GET /api/auto-arrive` → `{ ready, user, on, last }` (`ready` = 네 환경변수 다 있음, `last = { key, name, hhmm, at } | null`)
+  - `POST /api/auto-arrive {user, pin, on}` → 같은 모양. `user !== AUTO_ARRIVE_USER`면 403, PIN은 `/api/call`과 같은 확인·잠금
+  - 웹 `api.js`: `fetchAutoArrive()`, `postAutoArrive(user, pin, on)`. `autoArrive.js`: `autoArrive` 신호, `readAutoArrive()`, `setAutoArriveOn(on)`
+
+- [ ] **Step 1: 실패하는 테스트 작성** (`api/arrive.test.mjs`)
+
+```js
+test('toggleState: 켜면 켠 시각 기록, 끄면 꺼짐, 같은 값이면 그대로', () => {
+  const off = toggleState(DEFAULT_STATE, false, 5);
+  assert.deepEqual(off, { on: false, since: 0, last: null });
+  assert.deepEqual(toggleState(off, true, 9), { on: true, since: 9, last: null });
+  assert.equal(toggleState(DEFAULT_STATE, true, 9), DEFAULT_STATE);
+});
+```
+
+- [ ] **Step 2: 실패 확인** — `toggleState` 없음
+- [ ] **Step 3: 구현**
+  - 서버: 시작 때 `auto-arrive.json` 읽음 (없거나 깨지면 `DEFAULT_STATE`). 바뀌면 `push.json`처럼 임시 파일 → 이름 바꾸기로 저장. `onSince = () => state.on ? state.since : null`. 자동 기록 성공 때 `state.last` 갱신·저장. `NEED_SESSION`에 `auto-arrive` 추가. 맨 위 주석에 두 주소 추가
+  - 웹 설정 "위치" 칸 아래 `AutoArriveSet`: 열 때 `readAutoArrive()`. `ready`이고 지금 사용자 id가 `user`와 같을 때만 보임. 제목 "자동 도착 기록" (켜져 있으면 `tag-ok` "켜짐"), 설명 "폰 위치 기록(Dawarich)으로 일정 장소에 3분 넘게 머물면 도착과 도장을 자동으로 찍음. 차례를 건너뛴 곳은 10분. 앱을 안 열어도 됨. 틀리게 찍히면 끄고 그 기록은 되돌리기", 스위치 "자동으로 도착 찍기", `last`가 있으면 "마지막 자동 기록: {name} {hhmm}". PIN 틀림(403)이면 PIN 창(`dialog.value = { kind: 'pin', id, error }`) 띄우고 토스트, 그 밖 실패는 토스트
+- [ ] **Step 4: 확인** — `cd api && npm test`, `cd web/v2 && npm test && npm run build`, 서버 연기 시험에서 `GET /api/auto-arrive`가 `{ ready: false, ... }`(변수 없음)·`{ ready: true, on: true }`(변수 있음), 잘못된 사용자 `POST` 403. 설정 화면은 Playwright로 가짜 응답 주고 OES일 때만 칸이 보이는지 스크린샷
+- [ ] **Step 5: 커밋**
 
 ---
 
