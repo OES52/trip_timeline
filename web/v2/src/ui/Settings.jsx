@@ -48,7 +48,7 @@ function ThemeSet() {
       <div class="chips" role="group" aria-label="화면 테마">
         {THEME_MODES.map(m => (
           <button type="button" key={m.id} class="chip" aria-pressed={theme.value === m.id}
-            onClick={e => { haptic('tap'); withViewTransition(() => setTheme(m.id), { kind: 'ripple', event: e }); }}>
+            onClick={e => { haptic('tap'); withViewTransition(() => setTheme(m.id)); }}>
             {m.id === 'sun' && <Icon name="sunset" />}
             {m.id === 'light' && <Icon name="sun" />}
             {(m.id === 'dark' || m.id === 'oled') && <Icon name="moon" />}
@@ -253,7 +253,7 @@ function OfflineSet() {
       </dl>
       {p ? (
         <div class="off-run" role="status">
-          <div class="off-bar" aria-hidden="true"><i style={{ width: Math.round((p.done / Math.max(1, p.total)) * 100) + '%' }} /></div>
+          <div class="off-bar" aria-hidden="true"><i style={{ transform: 'scaleX(' + Math.min(1, p.done / Math.max(1, p.total)) + ')' }} /></div>
           <span class="num">{p.done} / {p.total}{p.fail ? ' · 못 받음 ' + p.fail : ''}</span>
           <button type="button" class="btn btn-plate btn-sm" disabled={p.stop} onClick={stopPrep}>{p.stop ? '멈추는 중' : '멈추기'}</button>
         </div>

@@ -34,19 +34,19 @@ export function YenCalc({ rate, defaultOpen = false }) {
               {dir === 'jpy2krw' ? '¥ → ₩' : '₩ → ¥'}
             </button>
             <label class="ycalc-field">
-              <span class="sr">금액 입력</span>
-              <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder={dir === 'jpy2krw' ? '엔화 입력 (예: 1500)' : '원화 입력 (예: 20000)'}
+              <span class="flabel">{dir === 'jpy2krw' ? '엔화 금액' : '원화 금액'}</span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder={dir === 'jpy2krw' ? '예: 1500' : '예: 20000'}
                 value={val ? String(val) : ''}
                 onInput={e => { const d = e.currentTarget.value.replace(/[^\d]/g, ''); setVal(d ? Number(d) : 0); }} />
             </label>
             <button type="button" class="ycalc-scan" onClick={() => {
               haptic('tap');
               ocrOpen.value = { onPick: yen => { setDir('jpy2krw'); setVal(yen); setOpen(true); } };
-            }} aria-label="가격표·영수증 숫자를 카메라로 스캔">
+            }} aria-label="가격표·영수증 숫자를 카메라로 스캔" data-tip="카메라로 스캔" data-tip-end>
               <Icon name="scan" />
             </button>
             {val > 0 && (
-              <button type="button" class="ycalc-clr" onClick={() => { haptic('tap'); setVal(0); }} aria-label="금액 지우기">
+              <button type="button" class="ycalc-clr" onClick={() => { haptic('tap'); setVal(0); }} aria-label="금액 지우기" data-tip="금액 지우기" data-tip-end>
                 <Icon name="close" />
               </button>
             )}

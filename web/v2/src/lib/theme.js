@@ -50,23 +50,7 @@ export function isNight(now, lat, lng, tz = 540) {
   return now.min < rise || now.min >= set;
 }
 
-/**
- * 시간대별 하늘 단계 ('dawn' 여명 | 'day' 낮 | 'golden' 노을 | 'night' 밤)
- * @param now { date, min } (tokyoNow)
- */
-export function skyPhaseOf(now, lat, lng, tz = 540) {
-  if (!now || now.min == null) return 'day';
-  const m = ((now.min % 1440) + 1440) % 1440;
-  const rise = sunriseMin(now.date, lat, lng, tz) ?? 390;
-  const set = sunsetMin(now.date, lat, lng, tz) ?? 1050;
-  if (m >= rise - 40 && m <= rise + 45) return 'dawn';
-  if (m > rise + 45 && m < set - 55) return 'day';
-  if (m >= set - 55 && m <= set + 25) return 'golden';
-  return 'night';
-}
-
 const sunDark = computed(() => isNight(clock.value, place.value.lat, place.value.lng));
-export const skyPhase = computed(() => skyPhaseOf(clock.value, place.value.lat, place.value.lng));
 
 /** 오늘 있는 곳 알려 주기 (app.jsx가 일정이 바뀔 때 부름) */
 export function setSunPlace(lat, lng) {
@@ -112,9 +96,6 @@ export function syncDomTheme() {
   if (mode === 'system') root.removeAttribute('data-theme');
   else if (mode === 'oled') root.setAttribute('data-theme', 'oled');
   else root.setAttribute('data-theme', darkTheme.value ? 'dark' : 'light');
-
-  // C5: 시간대 하늘 광원
-  root.setAttribute('data-sky', skyPhase.value);
 
   // T1: 도시 자동 싱크
   if (citySync.value && cityAccent.value) {

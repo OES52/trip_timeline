@@ -35,7 +35,7 @@
 }
 .stop-time { grid-column: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .stop-time b { font-size: var(--fs-time); font-weight: 600; line-height: 28px; white-space: nowrap; }
-.stop-time > span.num { font-size: var(--fs-sub); font-weight: 500; line-height: 1.2; color: var(--ink-2); }
+.stop-time > span.num { font-size: var(--fs-sub); font-weight: 400; line-height: 1.2; color: var(--ink-2); }
 .stop-real { font-size: var(--fs-meta); font-weight: 700; line-height: 1.3; text-align: right; }
 .stop-time > .nd { margin: 0; }   /* 익일: 그 시각 바로 위에 (도착이면 큰 시각 위, 출발이면 ~시각 위) */
 .stop-body { grid-column: 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: var(--s5); }
@@ -151,12 +151,12 @@
 .move-alert p, .move-i { display: flex; gap: 6px; }
 .move-alert .ic, .move-i .ic { width: 16px; height: 16px; margin-top: 2px; }
 .move-more { grid-column: 3 / 5; grid-row: 3; display: grid; justify-items: start; gap: var(--s2); padding-bottom: var(--s3); font-size: var(--fs-sub); color: var(--ink-2); }
-.move-t { font-size: var(--fs-body); font-weight: 500; color: var(--ink); }
+.move-t { font-size: var(--fs-body); font-weight: 400; color: var(--ink); }
 
 /* ── 환승 단계 줄 ── */
 .step { font-size: var(--fs-sub); }
 .step-time { grid-column: 1; padding: 4px 0; font-size: var(--fs-body); font-weight: 600; line-height: 24px; text-align: right; }
-.step-time small { display: block; font-size: var(--fs-meta); font-weight: 500; line-height: 1.2; color: var(--ink-2); }
+.step-time small { display: block; font-size: var(--fs-meta); font-weight: 400; line-height: 1.2; color: var(--ink-2); }
 .step-time > .nd { display: table; margin: 0 0 2px auto; }
 .step-rail { grid-column: 2; position: relative; }
 .step-rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: var(--c); }
@@ -182,7 +182,7 @@
 
 /* ── 일몰 선 ── */
 .sunline { font-size: var(--fs-meta); color: var(--ink-2); }
-.sunline > .num { grid-column: 1; grid-row: 1; font-size: var(--fs-sub); font-weight: 500; text-align: right; }
+.sunline > .num { grid-column: 1; grid-row: 1; font-size: var(--fs-sub); font-weight: 400; text-align: right; }
 .sun-l { grid-column: 3 / 5; grid-row: 1; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sun-l .ic { width: 16px; height: 16px; }
 .sun-l::after { content: ""; flex: 1; height: 1px; background: var(--hair-2); }
@@ -209,7 +209,7 @@
 
 /* ── 남은 일정 다시 계산 (도착 기록 기준, Replan.jsx) ── */
 .replan {
-  display: grid; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s3);
+  display: grid; gap: var(--s2); margin: 0 var(--s4) var(--s3); padding: var(--s3);
   background: var(--plate); border-radius: var(--r-plate);
   box-shadow: inset 4px 0 0 var(--info), 0 0 0 1px var(--hair-2);
 }
@@ -235,18 +235,18 @@
 /* ── "+N분 밀리면?" 지연 시뮬레이터 ── */
 .sim-toggle {
   display: flex; align-items: center; gap: var(--s2);
-  width: 100%; min-height: 44px; margin: 0 0 var(--s3); padding: 0 var(--s3);
+  width: calc(100% - var(--s4) * 2); min-height: 48px; margin: 0 var(--s4) var(--s3); padding: 0 var(--s3);
   font-size: var(--fs-sub); color: var(--ink);
   background: var(--plate); border-radius: var(--r-plate);
   box-shadow: inset 0 0 0 1px var(--hair-2);
 }
 .sim-toggle:hover { background: var(--plate-2); }
 .sim-toggle > .ic:first-child { width: 18px; height: 18px; color: var(--info); }
-.sim-toggle > span { flex: 1; text-align: left; }
+.sim-toggle > span:not(.ic) { flex: 1; text-align: left; }   /* 아이콘도 span이라 글자 칸만 늘림 */
 .sim-caret { width: 16px; height: 16px; color: var(--ink-3); }
 
 .sim {
-  display: grid; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s3);
+  display: grid; gap: var(--s2); margin: 0 var(--s4) var(--s3); padding: var(--s3);
   background: var(--plate); border-radius: var(--r-plate);
   box-shadow: inset 0 0 0 1.5px var(--hair-2);
 }
@@ -259,10 +259,9 @@
 .sim.is-safe .sim-title .ic { color: var(--ok); }
 .sim-acts { display: inline-flex; align-items: center; gap: 2px; }
 .sim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.sim-chips .chip { min-height: 36px; padding: 0 10px; font-size: var(--fs-meta); }
-@media (pointer: coarse), (max-width: 639px) { .sim-chips .chip { min-height: 44px; } }
+.sim-chips .chip { min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-meta); }
 .sim-slider { display: grid; gap: 2px; }
-.sim-slider input[type="range"] { width: 100%; height: 32px; accent-color: var(--info); }
+.sim-slider input[type="range"] { width: 100%; height: 44px; accent-color: var(--info); }
 .sim.is-risk .sim-slider input[type="range"] { accent-color: var(--late); }
 .sim-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
 .sim-res { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-plate); font-size: var(--fs-sub); }
@@ -299,11 +298,11 @@
 
 /* ── 날짜를 열 때 노선 선이 펜으로 긋듯 한 줄기로 그려짐 (Timeline.jsx가 data-draw, 줄마다 --d 시작·--dur 길이) ──
  *  줄 높이에 맞춘 등속(linear)이라 줄과 줄 사이가 끊기지 않고 이어짐. 선이 정류장에 닿을 때 점이 톡,
- *  줄 내용은 선을 따라 살짝 떠오름. 그리는 시간은 줄 길이로 정해져서 100~300ms 규칙의 예외.
+ *  줄 내용은 선을 따라 살짝 떠오름. 선 그리는 시간만 줄 길이로 정해져서 100~300ms 규칙의 예외 (점·줄은 토큰 시간).
  *  절전·움직임 줄이기면 안 움직임 */
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-lite]) .tl[data-draw] > li {
-    animation: row-in 420ms var(--ease) both;
+    animation: row-in var(--t-slow) var(--ease) both;
     animation-delay: var(--d, 0ms);
   }
   html:not([data-lite]) .tl[data-draw] .stop-rail::before {
@@ -325,10 +324,29 @@
   }
   html:not([data-lite]) .tl[data-draw] .dot,
   html:not([data-lite]) .tl[data-draw] .step-rail > i {
-    animation: dot-pop 320ms var(--ease-spring) both;
+    animation: dot-pop var(--t-base) var(--ease) both;
     animation-delay: calc(var(--d, 0ms) + var(--dur, 0ms) * .2);
   }
 }
 @keyframes rail-draw { from { transform: scaleY(0); } }
 @keyframes dot-pop { from { scale: 0; } }
 @keyframes row-in { from { opacity: 0; translate: 0 8px; } }
+
+/* ── 운행정보 (지연·운행 중지): 이동 줄 경고 칸, 오늘 화면 다음 이동 ──
+ *  운행 중지 = 경고 바탕 / 지연 = 경고 글자 / 안내(재개·계획) = 보통 글자. 원문은 일본어 그대로 */
+.ti-list { display: grid; gap: var(--s2); }
+.ti {
+  padding: var(--s2) var(--s3) 0; font-size: var(--fs-sub); font-weight: 400; color: var(--ink-2);
+  background: var(--plate-2); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair);
+}
+.ti.is-stop { background: var(--late-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--late) 35%, transparent); }
+.ti .ti-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) 6px; color: var(--ink); }
+.ti .ti-h .ic { width: 16px; height: 16px; margin: 0; color: var(--ink-2); }
+.ti .ti-h b { font-weight: 700; }
+.ti.is-stop .ti-h .ic, .ti.is-delay .ti-h .ic, .ti.is-stop .ti-h b, .ti.is-delay .ti-h b { color: var(--late); }
+.ti .ti-h .ja { margin-left: 0; }
+.ti .ti-t { display: block; margin-top: var(--s1); line-height: 1.5; color: var(--ink); word-break: normal; line-break: strict; }   /* 일본어는 띄어쓰기가 없어 낱말 단위(keep-all)면 、에서만 끊김 */
+.ti-p { font-size: var(--fs-meta); color: var(--ink-2); }
+.ti .ti-a { display: flex; flex-wrap: wrap; gap: 0; margin-left: calc(-1 * var(--s2)); }
+.ti .ti-a .btn .ic { width: 16px; height: 16px; margin: 0; }
+.nextup-t .ti-list { margin: var(--s1) 0; }

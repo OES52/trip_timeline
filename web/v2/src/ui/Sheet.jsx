@@ -190,7 +190,7 @@ export function Sheet({ title, onClose, children, locked, full }) {
         <div class="sheet-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {!locked && <i class="sheet-grab" aria-hidden="true" />}
           <h2>{title}</h2>
-          {!locked && <button type="button" class="sheet-x" onClick={requestClose} aria-label="닫기"><Icon name="close" /></button>}
+          {!locked && <button type="button" class="sheet-x" onClick={requestClose} aria-label="닫기" data-tip="닫기" data-tip-end><Icon name="close" /></button>}
         </div>
         <div class="sheet-body" ref={bodyRef}>{children}</div>
       </div>

@@ -21,7 +21,7 @@ const TABS = [
   { id: 'records', label: '기록', icon: 'stamp' },
 ];
 
-/** 남색 안내판 탭. 좁은 화면은 아래(Liquid Glass 플로팅 독), 넓은 화면은 왼쪽 기둥 */
+/** 남색 안내판 탭. 좁은 화면은 아래, 넓은 화면은 왼쪽 기둥 */
 export function TabBar() {
   const cur = route.value.tab;
   const curIdx = TABS.findIndex(x => x.id === cur);
@@ -56,16 +56,20 @@ export function TopBar({ children }) {
     <header class="top">
       <div class="top-main">{children}</div>
       <button type="button" class="top-dock" onClick={() => { haptic('tap'); dockOpen.value = true; }}
-        aria-label="포켓 역무원 (환율 계산기·빠른 지출·숙소 카드·결산)">
+        aria-label="포켓 역무원 (환율 계산기·빠른 지출·숙소 카드·결산)" data-tip="포켓 역무원" data-tip-below data-tip-end>
         <Icon name="dock" />
       </button>
-      <button type="button" class="top-me" onClick={() => { settingsOpen.value = true; }} aria-label={(u ? u.id : '사용자') + ', 설정 (사용자·알림·위치·오프라인)'}>
+      <button type="button" class="top-me" onClick={() => { settingsOpen.value = true; }} aria-label={(u ? u.id : '사용자') + ', 설정 (사용자·알림·위치·오프라인)'} data-tip="설정" data-tip-below data-tip-end>
         <Avatar id={u ? u.id : ''} />
         {(k === 'stale' || k === 'locked' || failed.value.length > 0) && <i class="top-dot" aria-hidden="true" />}
       </button>
-      {settingsOpen.value && <SettingsSheet onClose={() => { settingsOpen.value = false; }} />}
     </header>
   );
+}
+
+/** 설정 시트. 머리줄 안에 그리면 머리줄 쌓임 순서(z 5)에 갇혀 탭이 시트 위로 올라오므로 앱 바로 아래에 둠 */
+export function SettingsHost() {
+  return settingsOpen.value ? <SettingsSheet onClose={() => { settingsOpen.value = false; }} /> : null;
 }
 
 /** 사용자 목록 (고르기) */

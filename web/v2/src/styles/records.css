@@ -28,7 +28,7 @@
 .pcover-save.is-wrap:hover { filter: brightness(1.06); background: linear-gradient(135deg, #F6E299, var(--pass-gold)); }
 .pcover-t { font-family: var(--font-mono); font-size: var(--fs-meta); font-weight: 700; letter-spacing: .1em; color: var(--pass-gold); }
 .pcover-save {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 var(--s3);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 var(--s3);
   font-size: var(--fs-meta); font-weight: 700; color: var(--pass-gold);
   background: rgba(255, 255, 255, .08); border-radius: var(--r-round);
   box-shadow: inset 0 0 0 1px rgba(227, 181, 74, .48);
@@ -156,12 +156,12 @@
 .ycalc-head { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--tap); padding: 0 var(--s3); font-size: var(--fs-sub); color: var(--ink); }
 .ycalc-head:hover { background: var(--plate-2); }
 .ycalc-head > .ic:first-child { width: 18px; height: 18px; color: var(--ink-2); }
-.ycalc-head > span { display: flex; align-items: baseline; gap: var(--s2); flex: 1; min-width: 0; }
+.ycalc-head > span:not(.ic) { display: flex; align-items: baseline; gap: var(--s2); flex: 1; min-width: 0; }
 .ycalc-head small { font-size: var(--fs-meta); color: var(--ink-2); }
 .ycalc-caret { width: 16px; height: 16px; color: var(--ink-3); transition: transform var(--t-fast) var(--ease); }
 .ycalc.is-open .ycalc-caret { transform: rotate(180deg); }
 .ycalc-body { display: grid; gap: var(--s2); padding: var(--s1) var(--s3) var(--s3); border-top: 1px dashed var(--hair); }
-.ycalc-inrow { display: flex; align-items: center; gap: var(--s2); }
+.ycalc-inrow { display: flex; align-items: flex-end; gap: var(--s2); }
 .ycalc-dir {
   flex: none; min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-sub); font-weight: 700;
   color: var(--panel-ink); background: var(--panel); border-radius: var(--r-plate);
@@ -180,10 +180,7 @@
 .ycalc-scan .ic { width: 20px; height: 20px; }
 .ycalc-clr { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); border-radius: var(--r-round); }
 .ycalc-chips, .ycalc-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.ycalc-chips .chip, .ycalc-opts .chip { min-height: 40px; padding: 0 var(--s3); font-size: var(--fs-meta); }
-@media (pointer: coarse), (max-width: 639px) {
-  .pcover-save, .ycalc-chips .chip, .ycalc-opts .chip { min-height: 44px; }
-}
+.ycalc-chips .chip, .ycalc-opts .chip { min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-meta); }
 .ycalc-out { padding: var(--s2) var(--s3); color: var(--paper-ink); background: var(--paper); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--paper-line); }
 .ycalc-res { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); }
 .ycalc-res b { font-size: var(--fs-time); font-weight: 700; }
@@ -219,7 +216,7 @@ number-flow.rnum {
   border-radius: var(--r-plate); box-shadow: inset 0 0 0 1px var(--hair);
 }
 .mchart-tabs button {
-  min-height: 36px; padding: 0 var(--s3); font-size: var(--fs-meta); font-weight: 700;
+  min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-meta); font-weight: 700;
   color: var(--ink-2); border-radius: 4px;
 }
 .mchart-tabs button[aria-pressed="true"] { color: var(--plate); background: var(--ink); }

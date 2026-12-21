@@ -181,11 +181,11 @@ export function Places() {
           <div class="pfind">
             <div class="pfind-q">
               <label>
-                <span class="sr">장소 찾기</span>
-                <input type="search" placeholder="이름·메뉴·구역으로 찾기" value={f.q} onInput={e => setPlaceFilter({ q: e.currentTarget.value })} />
+                <span class="flabel">장소 찾기 (이름·메뉴·구역)</span>
+                <input type="search" placeholder="예: 라멘, 기온" value={f.q} onInput={e => setPlaceFilter({ q: e.currentTarget.value })} />
               </label>
               {f.q && (
-                <button type="button" class="pfind-x" onClick={() => setPlaceFilter({ q: '' })} aria-label="검색어 지우기">
+                <button type="button" class="pfind-x" onClick={() => setPlaceFilter({ q: '' })} aria-label="검색어 지우기" data-tip="검색어 지우기" data-tip-end>
                   <Icon name="close" />
                 </button>
               )}

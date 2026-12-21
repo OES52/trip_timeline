@@ -324,10 +324,10 @@ export function WrappedModal() {
           <span class="wr-brand mono">{w.preview ? 'JAPAN 2026 · PREVIEW' : 'JAPAN 2026 WRAPPED'} · 0{idx + 1}/0{TOTAL}</span>
           <div class="wr-head-r">
             <button type="button" class="wr-icbtn" onClick={() => { haptic('tap'); setPaused(p => !p); }}
-              aria-label={paused ? '자동 넘김 재생' : '자동 넘김 일시정지'}>
+              aria-label={paused ? '자동 넘김 재생' : '자동 넘김 일시정지'} data-tip={paused ? '재생' : '일시정지'} data-tip-below data-tip-end>
               <Icon name={paused ? 'play' : 'pause'} />
             </button>
-            <button type="button" class="wr-icbtn" onClick={close} aria-label="결산 스토리 닫기">
+            <button type="button" class="wr-icbtn" onClick={close} aria-label="결산 스토리 닫기" data-tip="닫기" data-tip-below data-tip-end>
               <Icon name="close" />
             </button>
           </div>
@@ -345,7 +345,7 @@ export function WrappedModal() {
         {/* 하단 조작 및 9:16 PNG 저장 */}
         <div class="wr-foot">
           <button type="button" class="wr-nav" disabled={idx === 0}
-            onClick={() => { haptic('tap'); setIdx(cur => Math.max(0, cur - 1)); }} aria-label="이전 카드">
+            onClick={() => { haptic('tap'); setIdx(cur => Math.max(0, cur - 1)); }} aria-label="이전 카드" data-tip="이전 카드" data-tip-start>
             <Icon name="left" />
           </button>
           <button type="button" class="wr-save" disabled={busy} onClick={saveCard}>
@@ -353,7 +353,7 @@ export function WrappedModal() {
           </button>
           <button type="button" class="wr-nav"
             onClick={() => { haptic('tap'); if (idx < TOTAL - 1) setIdx(cur => cur + 1); else close(); }}
-            aria-label={idx < TOTAL - 1 ? '다음 카드' : '닫기'}>
+            aria-label={idx < TOTAL - 1 ? '다음 카드' : '닫기'} data-tip={idx < TOTAL - 1 ? '다음 카드' : '닫기'} data-tip-end>
             <Icon name={idx < TOTAL - 1 ? 'right' : 'check'} />
           </button>
         </div>

@@ -85,10 +85,10 @@ export function MiniBoard() {
         {!cur && firstLine && <span class="minib-ln">{firstLine.line}</span>}
         <span class="minib-t num">{sub}</span>
       </button>
-      <button type="button" class="minib-btn" onClick={() => { haptic('tap'); dockOpen.value = true; }} aria-label="포켓 역무원 열기">
+      <button type="button" class="minib-btn" onClick={() => { haptic('tap'); dockOpen.value = true; }} aria-label="포켓 역무원 열기" data-tip="포켓 역무원" data-tip-end>
         <Icon name="dock" />
       </button>
-      <button type="button" class="minib-btn" onClick={() => { haptic('tap'); setMiniBoardHidden(true); }} aria-label="미니 전광판 숨기기">
+      <button type="button" class="minib-btn" onClick={() => { haptic('tap'); setMiniBoardHidden(true); }} aria-label="미니 전광판 숨기기" data-tip="미니 전광판 숨기기" data-tip-end>
         <Icon name="close" />
       </button>
     </div>

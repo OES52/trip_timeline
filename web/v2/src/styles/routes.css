@@ -5,7 +5,7 @@
 /* 상단 구간 선택 띠 */
 .rbar { display: grid; gap: var(--s2); padding: 0 var(--s4) var(--s3); }
 .rbar-filter { display: flex; gap: var(--s2); }
-.rbar-filter .chip { min-height: 36px; padding: 0 var(--s3); font-size: var(--fs-meta); }
+.rbar-filter .chip { min-height: 44px; padding: 0 var(--s3); font-size: var(--fs-meta); }
 .rlegs {
   display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none;
   margin: 0 calc(var(--s4) * -1); padding: 2px var(--s6) 2px var(--s4);
@@ -43,7 +43,7 @@
   background: var(--plate); border-radius: var(--r-plate); box-shadow: inset 0 0 0 1.5px var(--hair-2);
 }
 .rhead-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-.rhead-nav .btn-sm { min-height: 36px; padding: 0 var(--s2); font-size: var(--fs-meta); }
+.rhead-nav .btn-sm { padding: 0 var(--s2); font-size: var(--fs-meta); }
 .rhead-pos { font-size: var(--fs-meta); font-weight: 700; color: var(--ink-2); }
 .rhead-title { font-size: var(--fs-name); font-weight: 700; line-height: 1.35; }
 .rhead-title i { font-style: normal; color: var(--ink-3); margin: 0 2px; }
@@ -115,10 +115,10 @@
 .rstep-btn.is-focused, .rstep-card.is-focused { background: color-mix(in srgb, var(--info) 10%, var(--plate)); box-shadow: inset 4px 0 0 var(--info); }
 .rstep-card { position: relative; }
 .rstep-card .rstep-btn { padding-right: 96px; }
-.rstep-ask { position: absolute; right: var(--s3); top: 50%; transform: translateY(-50%); min-height: 36px !important; padding: 0 var(--s2) !important; font-size: var(--fs-meta) !important; }
+.rstep-ask { position: absolute; right: var(--s3); top: 50%; transform: translateY(-50%); min-height: 44px !important; padding: 0 var(--s2) !important; font-size: var(--fs-meta) !important; }
 
 .rstep-time { grid-column: 1; padding: var(--s2) 0; font-size: var(--fs-sub); font-weight: 700; line-height: 1.25; text-align: right; color: var(--ink); }
-.rstep-time small { display: block; font-size: var(--fs-meta); font-weight: 500; color: var(--ink-2); }
+.rstep-time small { display: block; font-size: var(--fs-meta); font-weight: 400; color: var(--ink-2); }
 .rstep-time > .nd { display: table; margin: 0 0 2px auto; }
 
 .rstep-rail { grid-column: 2; position: relative; min-height: 100%; }
@@ -182,7 +182,7 @@
 
 .rmap-reset {
   position: absolute; z-index: 3; left: var(--s3); bottom: calc(var(--s3) + 0px);
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--s3);
   font-size: var(--fs-sub); font-weight: 700; color: var(--panel-ink); background: var(--panel);
   border-radius: var(--r-round); box-shadow: var(--shadow-2);
 }

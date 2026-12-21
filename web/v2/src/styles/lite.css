@@ -1,20 +1,7 @@
 /* 절전 모드 (html[data-lite], lib/power.js)
- *  GPU를 계속 쓰는 효과를 끔: 뒤 화면 블러 유리, 회전 광택 테두리, 스크롤 연동 연출, 종이·법랑 질감,
- *  무한 반복 깜빡임. 정보를 주는 움직임(전광판 긴 행선지 흘리기, 스캔 중 표시)은 그대로 둠.
+ *  GPU를 계속 쓰는 효과를 끔: 종이·법랑 질감, 무한 반복 깜빡임.
+ *  정보를 주는 움직임(전광판 긴 행선지 흘리기, 스캔 중 표시)은 그대로 둠.
  *  화면 전환(View Transitions)과 3D 랜드마크는 JS에서 끔 (fx.js, MapView.jsx) */
-
-/* 블러 유리 → 같은 색의 불투명 판 */
-html[data-lite] *,
-html[data-lite] *::before,
-html[data-lite] *::after {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-html[data-lite] .top,
-html[data-lite] .sheet,
-html[data-lite] .plan-handle { background: var(--plate); }
-html[data-lite] .tabs { background: var(--panel); }
-html[data-lite] .tabs::before { display: none; }
 
 /* 질감 그림 (SVG 잡음 필터) */
 html[data-lite] {
@@ -22,25 +9,7 @@ html[data-lite] {
   --grain-enamel: none;
 }
 
-/* 회전 광택 테두리 */
-html[data-lite] .nextup::before,
-html[data-lite] .pcover::before,
-html[data-lite] .dock-tile.is-wrap::before,
-html[data-lite] .stop.is-now::before { display: none; }
-
-/* 스크롤 연동 진행 막대·카드 나타나기 */
-html[data-lite] .screen > .scroll::before { display: none; }
-html[data-lite] .ppage,
-html[data-lite] .mday,
-html[data-lite] .pcity,
-html[data-lite] .dayrow { animation: none; }
-
 /* 무한 반복 깜빡임·반짝임 */
 html[data-lite] .led-live,
 html[data-lite] .minib-dot,
-html[data-lite] .img-skel,
-html[data-lite] .tab[aria-current="page"] .ic { animation: none; }
-
-/* 시간대 하늘빛은 바뀔 때 천천히 섞지 않고 바로 */
-html[data-lite],
-html[data-lite] body { transition: none; }
+html[data-lite] .img-skel { animation: none; }

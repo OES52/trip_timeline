@@ -294,7 +294,7 @@ export function PriceScanner() {
               <span>{status || '분석 중'}</span>
               <b class="num">{pct}%</b>
             </div>
-            <div class="off-bar"><i style={{ width: pct + '%' }} /></div>
+            <div class="off-bar"><i style={{ transform: 'scaleX(' + Math.min(1, Math.max(0, pct / 100)) + ')' }} /></div>
           </div>
         )}
 
@@ -364,8 +364,8 @@ export function PriceScanner() {
           <div class="ocr-res">
             <div class="ocr-edit">
               <label class="ycalc-field">
-                <span class="sr">인식 금액 직접 수정 (엔)</span>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="엔화 직접 수정"
+                <span class="flabel">금액 (엔, 고칠 수 있음)</span>
+                <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="예: 1200"
                   value={picked ? String(picked) : ''}
                   onInput={e => { const d = e.currentTarget.value.replace(/[^\d]/g, ''); setPicked(d ? Number(d) : 0); }} />
               </label>

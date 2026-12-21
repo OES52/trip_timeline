@@ -68,7 +68,7 @@
     background-clip: content-box;
     border-radius: var(--r-round);
     opacity: .5;
-    transition: width var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+    transition: opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);   /* 폭은 바로 바뀜 (폭은 움직이지 않음) */
   }
   .psheet-ph-btn::scroll-marker:target-current {
     width: 20px;
