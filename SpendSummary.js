@@ -77,3 +77,53 @@ function summaryRows_(labels, byDate, dates, rate) {
     return x ? [x.actual, f, won(x.delta)] : [0, f, 0];
   });
 }
+
+/* ── 시트 읽고 쓰기 ── */
+
+// 지출 시트 "계획 1인(¥)" 칸과 예산 시트 요약표 옆(P~R) 칸을 지금 일정·예산·지출로 다시 채움
+//  부르는 곳: setSpend, runCalc_ (웹앱 일정 조정 포함), onEdit (지출·예산 시트, 일정 금액·예산 번호·일자·순서)
+function refreshSpendSummary_(ss) {
+  const plan = ss.getSheetByName(CONFIG.PLAN_SHEET);
+  const budgetSh = ss.getSheetByName(CONFIG.BUDGET_SHEET);
+  if (!plan) return;
+  const sh = spendSheet_();
+  ensureColumns_(sh, SPEND_HEADERS.length);
+  const head = sh.getRange(1, X.PLAN);
+  if (String(head.getValue()) !== SPEND_HEADERS[X.PLAN - 1]) {
+    head.setValue(SPEND_HEADERS[X.PLAN - 1]).setFontWeight('bold').setFontColor('#ffffff').setBackground(CONFIG.COLOR_HEADER_AUTO);
+  }
+
+  const rate = getRate_(ss);
+  const rows = readPlanRows_(plan, ss.getSpreadsheetTimeZone());
+  const budget = {};
+  if (budgetSh) readBudget_(budgetSh).forEach(b => { if (b.id) budget[b.id] = { per: Number(b.per) || 0, cur: b.cur }; });
+  const spend = readSpend_();
+  const br = spendBreakdown_(rows, budget, spend, rate);
+
+  const last = sh.getLastRow();
+  if (last >= 2) {
+    const keys = sh.getRange(2, X.KEY, last - 1, 1).getValues();
+    sh.getRange(2, X.PLAN, last - 1, 1).setNumberFormat(CONFIG.YEN_FORMAT)
+      .setValues(keys.map(k => { const v = br.planByKey[String(k[0]).trim()]; return [v == null ? '' : Math.round(v)]; }));
+  }
+
+  if (!budgetSh) return;
+  const bLast = budgetSh.getLastRow();
+  if (bLast < 1) return;
+  ensureColumns_(budgetSh, BUDGET_SUMMARY.OUT + 2);
+  const labels = budgetSh.getRange(1, BUDGET_SUMMARY.LABEL, bLast, 1).getDisplayValues().map(r => r[0]);
+  const dates = rows.map(r => r.date).filter((d, i, a) => a.indexOf(d) === i);
+  const out = summaryRows_(labels, br.byDate, dates, rate);
+  const rg = budgetSh.getRange(1, BUDGET_SUMMARY.OUT, out.length, 3);
+  rg.setValues(out);
+  budgetSh.getRange(1, BUDGET_SUMMARY.OUT, 1, 3).setFontWeight('bold');
+  if (out.length > 1) {
+    budgetSh.getRange(2, BUDGET_SUMMARY.OUT, out.length - 1, 1).setNumberFormat(CONFIG.YEN_FORMAT);
+    budgetSh.getRange(2, BUDGET_SUMMARY.OUT + 1, out.length - 1, 2).setNumberFormat(CONFIG.CURRENCY_FORMAT);
+  }
+}
+
+// 실패해도 부른 쪽(지출 저장·시트 편집)은 계속되게
+function refreshSpendSummarySafe_(ss) {
+  try { refreshSpendSummary_(ss); } catch (e) { Logger.log('실제 지출 반영 칸 실패: ' + (e.message || e)); }
+}

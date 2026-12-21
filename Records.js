@@ -10,7 +10,7 @@ function buildSpendSheet_(sh) {
   sh.getRange(2, X.KEY, rows, 1).setNumberFormat('@');
   sh.getRange(2, X.DATE, rows, 1).setNumberFormat('@');
   sh.getRange(2, X.AMOUNT, rows, 1).setNumberFormat(CONFIG.YEN_FORMAT);
-  [110, 95, 50, 200, 100, 220, 140].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  [110, 95, 50, 200, 100, 220, 140, 100].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.getRange(1, 1).setNote('웹앱 타임라인에서 "지출" 버튼으로 입력한 값이 쌓이는 곳. 키 = 일자#순서\n여기서 직접 고쳐도 웹앱에 반영됨');
 }
 
@@ -25,7 +25,7 @@ function readSpend_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.SPEND_SHEET);
   const out = {};
   if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, SPEND_HEADERS.length).getValues().forEach(v => {
+  sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(SPEND_HEADERS.length, sh.getMaxColumns())).getValues().forEach(v => {   // 계획 칸(H)이 아직 없는 옛 시트도 읽게
     const key = String(v[X.KEY - 1]).trim();
     const amt = v[X.AMOUNT - 1];
     if (key && amt !== '' && amt !== null && !isNaN(Number(amt))) {
@@ -55,6 +55,7 @@ function setSpend(key, place, amount, memo, user, pin) {
       if (idx !== -1) sh.getRange(idx + 2, 1, 1, row.length).setValues([row]);
       else sh.appendRow(row);
     }
+    refreshSpendSummarySafe_(SpreadsheetApp.getActive());
   } finally {
     lock.releaseLock();
   }

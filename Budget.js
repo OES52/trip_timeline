@@ -12,6 +12,11 @@ function onEdit(e) {
   } catch (err) {
     e.source.toast(String(err.message || err), '예산 연동 오류', 8);
   }
+  // 지출·예산을 고치거나 일정 금액·예산 번호를 고치면 실제 지출 반영 칸도 다시
+  const c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
+  const planMoney = name === CONFIG.PLAN_SHEET &&
+    ((c1 <= P.AMOUNT && P.AMOUNT <= c2) || (c1 <= P.BUDGET_ID && P.BUDGET_ID <= c2) || (c1 <= P.DATE && P.DATE <= c2) || (c1 <= P.ORDER && P.ORDER <= c2));
+  if (name === CONFIG.SPEND_SHEET || name === CONFIG.BUDGET_SHEET || planMoney) refreshSpendSummarySafe_(e.source);
 }
 
 function onPlanEdit_(plan, range) {
