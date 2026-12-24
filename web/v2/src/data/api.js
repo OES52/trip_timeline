@@ -1,5 +1,5 @@
 // 서버 호출. 홈랩 프록시(/api) 하나만 봄
-//  GET  /api/data            일정 전체
+//  GET  /api/data            일정 전체 (예약은 PIN이 맞는 사람에게만)
 //  POST /api/call {fn,args}  쓰기 (도장·도착·지출·일정 조정)
 //  GET  /api/departures      지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …)
 //  POST /api/login {code}    접속 코드
@@ -21,9 +21,11 @@ async function read(res) {
   return j.result;
 }
 
-export async function fetchData() {
+/** @param user, pin 둘 다 있으면 같이 보냄. PIN이 틀리면 403 */
+export async function fetchData(user, pin) {
+  const headers = user && pin ? { 'X-Trip-User': encodeURIComponent(user), 'X-Trip-Pin': encodeURIComponent(pin) } : {};
   let res;
-  try { res = await fetch(API + '/data', { cache: 'no-cache', credentials: 'same-origin' }); }
+  try { res = await fetch(API + '/data', { cache: 'no-cache', credentials: 'same-origin', headers }); }
   catch (e) { throw new ApiError('연결 안 됨', 0); }
   return read(res);
 }

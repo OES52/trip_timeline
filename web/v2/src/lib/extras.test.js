@@ -41,7 +41,7 @@ test('할 일: 누구가 비었거나 그 사람만, D-day 글', () => {
 });
 
 test('예약: 순서로, 순서가 없으면 장소 이름으로 그날 일정에 붙음', () => {
-  const v = buildView(raw(), { id: 'OES', from: '2026-12-25', to: '2027-01-01' });
+  const v = buildView(raw(), { id: 'OES', from: '2026-12-25', to: '2027-01-01', hasPin: true });
   const r = id => v.bookings.find(b => b.key === id);
   assert.equal(bookingPoint(v, r('R2')).order, 1);
   assert.equal(bookingPoint(v, r('R3')).order, 3);   // 같은 날 첫 "헨나"
@@ -71,7 +71,7 @@ test('여러 날 패스·종일 티켓: 기간 내 매일 상단 고정, 마지�
     { key: 'R6', date: '2026-12-26', dates: ['2026-12-26', '2026-12-27'], order: null, place: '', title: '오사카 주유패스 2일권', no: '', link: 'https://pass.example', images: [], memo: '', who: [] },
     { key: 'R7', date: '2026-12-26', dates: ['2026-12-26', '2026-12-28'], order: null, place: '', title: '떨어진 날 티켓', no: '', link: 'https://t.example', images: [], memo: '', who: ['OES'] },
   );
-  const v = buildView(data, { id: 'OES', from: '2026-12-25', to: '2027-01-01' });
+  const v = buildView(data, { id: 'OES', from: '2026-12-25', to: '2027-01-01', hasPin: true });
   const r = id => v.bookings.find(b => b.key === id);
 
   assert.deepEqual(bookingDates(r('R2')), ['2026-12-25']);
@@ -96,7 +96,7 @@ test('여러 날 패스·종일 티켓: 기간 내 매일 상단 고정, 마지�
   assert.deepEqual(myBookings(v, 'OES', '2026-12-29').map(x => x.b.key), ['R4']);
 
   // 사용자 범위 밖 날짜에는 상단 고정 안 뜸 (Keiz: 12/28~)
-  const vk = buildView(data, { id: 'Keiz', from: '2026-12-28', to: '2027-01-03' });
+  const vk = buildView(data, { id: 'Keiz', from: '2026-12-28', to: '2027-01-03', hasPin: true });
   assert.deepEqual(dayBookings(vk, '2026-12-26', 'Keiz'), []);
 });
 
@@ -110,4 +110,22 @@ test('badgeCount: 안 보낸 기록 + 못 보낸 기록 + 오늘까지인 안 �
   ];
   assert.equal(badgeCount({ pending: 2, failed: 1, todos, today: '2026-12-25' }), 5);
   assert.equal(badgeCount({ todos: [], today: '2026-12-25' }), 0);
+});
+
+test('예약: PIN이 없는 사용자(Guest)와 아직 안 고른 사람에게는 어디에도 안 보임', () => {
+  const guest = { id: 'Guest', from: '2026-12-25', to: '2027-01-03', hasPin: false };
+  for (const u of [guest, null]) {
+    const v = buildView(Object.assign(raw(), { bookingsLocked: true }), u);
+    assert.deepEqual(v.bookings, []);
+    assert.equal(v.bookingsLocked, false);   // "PIN을 넣으면 보임" 안내도 안 함
+    assert.deepEqual(bookingsFor(v, v.points[0], 'Guest'), []);
+    assert.deepEqual(dayBookings(v, '2026-12-25', 'Guest'), []);
+    assert.deepEqual(myBookings(v, 'Guest'), []);
+  }
+});
+
+test('예약: PIN이 있는 사용자인데 서버가 예약을 빼고 보냈으면 PIN을 물어볼 수 있게 알림', () => {
+  const u = { id: 'OES', from: '2026-12-25', to: '2027-01-03', hasPin: true };
+  assert.equal(buildView(Object.assign(raw(), { bookings: [], bookingsLocked: true }), u).bookingsLocked, true);
+  assert.equal(buildView(raw(), u).bookingsLocked, false);
 });

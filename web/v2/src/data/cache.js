@@ -49,3 +49,7 @@ export const local = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 무시 */ } },
 };
+
+/** 사용자별 PIN. 이 폰에만 둠 (v1과 같은 키) */
+export const getPin = id => local.get('trip-pin-' + id) || '';
+export const setPin = (id, v) => local.set('trip-pin-' + id, v || null);

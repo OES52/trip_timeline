@@ -2,9 +2,9 @@
 //  누르면 바로 화면에 반영(ops에 넣음)하고 뒤에서 차례로 서버에 보냄. 연결이 안 되면 폰에 뒀다가 연결되면 보냄
 //  PIN은 폰에만 두고(v1과 같은 키) 보낼 때 붙임. 대기열에는 PIN을 넣지 않음
 import { batch, signal, effect, untracked } from '@preact/signals';
-import { ops, raw, user, users, view, sync, sendState, dialog, showToast, nt, stampFx } from './store.js';
+import { ops, raw, user, users, userId, view, refresh, sync, sendState, dialog, showToast, nt, stampFx } from './store.js';
 import { call, ApiError } from './api.js';
-import { kv, local } from './cache.js';
+import { kv, getPin, setPin } from './cache.js';
 import { nextBatch, applyResult, failureKind, retryDelay, clockNow } from '../lib/ops.js';
 import { vk, pname, isVisited, arrivedRaw, arrivedAt, departedAt } from '../lib/trip.js';
 import { tokyoNow } from '../lib/time.js';
@@ -22,8 +22,7 @@ export const failed = signal([]);
 /** 서버 오류로 다시 보내는 중이면 { status, message } (연결 줄에 이유 표시). 연결이 없는 거면 null */
 export const sendError = signal(null);
 
-export const getPin = id => local.get('trip-pin-' + id) || '';
-export const setPin = (id, v) => local.set('trip-pin-' + id, v || null);
+export { getPin };
 
 /** 지금 사용자가 기록을 남길 수 있는지 (보기 전용이 아닌지) */
 export function canRecord() { const u = user.value; return !!(u && u.canStamp); }
@@ -39,6 +38,7 @@ export function previewBlocks() {
 export async function verifyPin(id, pin) {
   await call('checkPin', [id, pin]);
   setPin(id, pin);
+  if (id === userId.value) refresh();   // 예약은 PIN이 있어야 받음
   return true;
 }
 

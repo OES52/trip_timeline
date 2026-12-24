@@ -1,5 +1,6 @@
 // trip-api: 여행 타임라인 정적 페이지 ↔ Apps Script 사이 프록시 (홈랩 k3s, trip 네임스페이스)
 //  GET  /api/data                 일정 데이터 + 시간별 비·눈·기온(rain.mjs). 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
+//                                  예약(예약번호·티켓)은 X-Trip-User·X-Trip-Pin 이 맞는 사람에게만. 나머지(Guest 등)는 빼고 보냄 (view.mjs)
 //  GET  /api/events               SSE: 데이터가 바뀌면 {v} 알림 → 화면이 다시 받음 (친구 도장·도착 실시간)
 //  POST /api/call   {fn, args}    쓰기·PIN 확인. PIN은 여기서 먼저 확인 (틀리면 Apps Script까지 안 감), 레이트 리밋
 //  GET  /api/departures?date=…&order=…[&lat=…&lng=…]  지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …), 45초 캐시
@@ -33,6 +34,7 @@ import webpush from 'web-push';
 import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 import { createRain } from './rain.mjs';
+import { viewFor, withoutBookings } from './view.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -102,7 +104,16 @@ async function gas(method, params, body) {
 
 /* ── 일정 데이터 캐시 ── */
 let rain = null;   // 아래 createRain
-const cache = { data: null, body: null, gz: null, br: null, etag: '', at: 0, inflight: null, auth: null, v: '' };
+const cache = { data: null, full: null, guest: null, at: 0, inflight: null, auth: null, v: '' };
+/** 보낼 준비가 된 응답 (압축해 둠) */
+function pack(data) {
+  const body = Buffer.from(JSON.stringify({ ok: true, result: data }));
+  return {
+    body, gz: zlib.gzipSync(body, { level: 9 }),
+    br: zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+    etag: '"' + sha256(body).slice(0, 20) + '"',
+  };
+}
 function setData(data) {
   // _v: 내용 지문. 화면이 들고 있는 데이터와 SSE로 받은 값을 비교해서 다르면 다시 받음
   const plain = Object.assign({}, data);
@@ -110,12 +121,9 @@ function setData(data) {
   if (rain) plain.rain = rain.days();   // 시간별 비·눈·기온 (타임라인 비 표시, 장소별 기온)
   const v = sha256(JSON.stringify(plain)).slice(0, 12);
   data = Object.assign(plain, { _v: v });
-  const body = Buffer.from(JSON.stringify({ ok: true, result: data }));
   cache.data = data;
-  cache.body = body;
-  cache.gz = zlib.gzipSync(body, { level: 9 });
-  cache.br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
-  cache.etag = '"' + sha256(body).slice(0, 20) + '"';
+  cache.full = pack(data);
+  cache.guest = pack(withoutBookings(data));   // _v는 같음: 바뀜 알림은 누구에게나 똑같이 감
   cache.at = Date.now();
   if (v !== cache.v) { cache.v = v; broadcast(); }
 }
@@ -148,7 +156,7 @@ function refresh(reason) {
       setData(data);
       if (auth) cache.auth = auth;
       setTimeout(() => prewarm('데이터 갱신'), 5000);
-      log('데이터 갱신', reason || '', (Date.now() - t0) + 'ms', Math.round(cache.body.length / 1024) + 'KB → br ' + Math.round(cache.br.length / 1024) + 'KB');
+      log('데이터 갱신', reason || '', (Date.now() - t0) + 'ms', Math.round(cache.full.body.length / 1024) + 'KB → br ' + Math.round(cache.full.br.length / 1024) + 'KB');
       return data;
     } finally {
       cache.inflight = null;
@@ -167,6 +175,10 @@ function refreshSoon(reason) {
 function clientIp(req) {
   const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
   return xff.length >= XFF_HOPS ? xff[xff.length - XFF_HOPS] : (xff[0] || req.socket.remoteAddress || '?');
+}
+/** 화면이 encodeURIComponent로 넣은 머리글 값 (한글 이름도 되게) */
+function headerText(req, name) {
+  try { return decodeURIComponent(String(req.headers[name] || '')); } catch (e) { return ''; }
 }
 function pickEncoding(req) {
   const ae = String(req.headers['accept-encoding'] || '');
@@ -295,12 +307,22 @@ async function apiData(req, res) {
   } else if (Date.now() - cache.at > FRESH_MS) {
     refresh('오래됨').catch(e => log('뒤에서 갱신 실패', e.message));   // 지금은 있는 것 주고 뒤에서
   }
-  const h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: cache.etag, Vary: 'Accept-Encoding, Cookie',
+  const user = headerText(req, 'x-trip-user'), pin = headerText(req, 'x-trip-pin');
+  if (user && pin) {
+    const lock = pinLocked(ip, user);
+    if (lock) return fail(req, res, 429, 'PIN 시도가 너무 많음. ' + lock + '분 뒤 다시');
+    if (!cache.auth) await refresh('auth 없음').catch(() => null);
+  }
+  const kind = viewFor(cache.auth, user, pin);
+  if (kind === 'bad') { pinFailed(ip, user); return fail(req, res, 403, 'PIN이 틀림'); }
+  if (kind === 'wait') return fail(req, res, 502, 'PIN을 아직 확인 못 함');   // 화면은 저장본을 그대로 씀 (예약이 사라지지 않게)
+  const out = kind === 'full' ? cache.full : cache.guest;
+  const h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: out.etag, Vary: 'Accept-Encoding, Cookie, X-Trip-User, X-Trip-Pin',
     'X-Data-Age': String(Math.round((Date.now() - cache.at) / 1000)) };
-  if (req.headers['if-none-match'] === cache.etag) return send(res, 304, h);
+  if (req.headers['if-none-match'] === out.etag) return send(res, 304, h);
   const enc = pickEncoding(req);
   if (enc) h['Content-Encoding'] = enc;
-  send(res, 200, h, enc === 'br' ? cache.br : enc === 'gzip' ? cache.gz : cache.body);
+  send(res, 200, h, enc === 'br' ? out.br : enc === 'gzip' ? out.gz : out.body);
 }
 
 /* ── 사진 프록시 ── */
