@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deadlines, deadlineLines, deadlineCue } from './deadline.js';
+import { deadlines, deadlineLines, deadlineCue, isUrgent } from './deadline.js';
 
 const brief = memo => deadlines(memo).map(d => [d.m, d.word]);
 
@@ -79,4 +79,24 @@ test('deadlineLines: 도착 기록이 없으면 지금 시각도 따짐', () => 
   assert.deepEqual(at(945, 970), ['', false]);           // 마감이 지났는데 왔는지 모름
   assert.deepEqual(at(965, 900), ['5분 늦음', true]);
   assert.equal(deadlineCue(p('16시 전 마감', '15:45'), { eta: 945, now: 970 }), null);
+});
+
+test('isUrgent: 여유가 1시간 이하이거나 늦을 때만 선을 보임', () => {
+  const at = (arr, o = {}) => isUrgent(deadlineLines(p('20시 마감', '18:05'), Object.assign({ arr }, o))[0], o.past);
+  assert.equal(at(1085), false);                 // 1시간 55분 여유
+  assert.equal(at(1139), false);
+  assert.equal(at(1140), true);                  // 딱 1시간
+  assert.equal(at(1210), true);                  // 늦음
+  assert.equal(at(1085, { now: 1150 }), true);   // 아직 도착을 안 적었고 이제 50분 남음
+  assert.equal(at(1085, { now: 1210 }), false);  // 마감이 지났는데 왔는지 모름
+  assert.equal(at(1190, { done: true }), true);
+  assert.equal(at(1190, { done: true, past: true }), false);   // 이미 떠난 곳
+});
+
+test('deadlineCue: 카드에도 1시간 이하이거나 늦을 때만', () => {
+  const x = p('20시 마감', '18:05');
+  assert.equal(deadlineCue(x, { eta: 1085, now: 1000 }), null);
+  assert.equal(deadlineCue(x, { eta: 1150, now: 1000 }).text, '50분 여유');
+  assert.equal(deadlineCue(x, { here: true, now: 1100, arrived: true }), null);
+  assert.equal(deadlineCue(x, { here: true, now: 1140, arrived: true }).text, '1시간 남음');
 });
