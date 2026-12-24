@@ -2,7 +2,8 @@
 //  전: 전광판 카운트다운 + 날짜별 여정 / 중: 지금·다음 + 길찾기 + 오늘 남은 일정 / 후: 여정 돌아보기
 import { view, tn, nowMs, go, user, compassOpen } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow } from '../data/records.js';
-import { dayLabel, md, fmtDur, fmtMin } from '../lib/time.js';
+import { dayLabel, md, fmtDur, fmtMin, toMin } from '../lib/time.js';
+import { deadlineCue } from '../lib/deadline.js';
 import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, wxLine, wxTempText, wxWetParts, MODE_KEY } from '../lib/trip.js';
 import { money } from '../lib/money.js';
 import { stepNow } from '../lib/steps.js';
@@ -103,6 +104,7 @@ function NextUp({ v, now, weather }) {
               <Icon name="clock" />도착 기록
             </button>
           )}
+          <DueNote d={deadlineCue(cur, { here: true, now: now.min, arrived: !!curArr })} />
         </div>
       )}
       {hasNext && (
@@ -114,6 +116,7 @@ function NextUp({ v, now, weather }) {
               ? <><span class="num">{pr != null ? <Hm min={pr} /> : <Hm s={next.arrive} />}</span> 도착{rm != null && rm > 0 ? ', ' + fmtDur(rm) + ' 남음' : ''}</>
               : <>{dayLabel(next.date)} <span class="num"><Hm s={next.arrive} /></span></>}
           </p>
+          {isToday && !arr && <DueNote d={deadlineCue(next, { now: now.min, eta: live && live.eta != null ? live.eta : pr != null ? pr : toMin(next.arrive) })} />}
           {seg && (
             <p class="nextup-s">
               <Icon name={MODE_ICON[k]} />{segModeName(seg)} {fmtDur(seg.minutes)}
@@ -162,6 +165,17 @@ function NextUp({ v, now, weather }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** 메모에 적은 마감: 가는 곳은 도착 예상 기준 여유, 지금 있는 곳은 남은 시간 */
+function DueNote({ d }) {
+  if (!d) return null;
+  return (
+    <p class={'nextup-due' + (d.late ? ' is-late' : '')}>
+      <Icon name="clock" /><b>{d.word} <span class="num">{fmtMin(d.m)}</span></b><em>{d.text}</em>
+      <span class="nextup-due-n">{d.note}</span>
+    </p>
   );
 }
 

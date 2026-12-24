@@ -7,7 +7,7 @@ import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey, 
 import { reorderLimits, upTarget, downTarget } from '../lib/reorder.js';
 import { toMin, hhmm, fmtDur, hmParts, fmtHM, fmtMin } from '../lib/time.js';
 import {
-  vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, replanCue, replanAnchor,
+  vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, recordDiff, predictedMin, replanCue, replanAnchor,
   MODE_KEY, segModeName, segRides, lastTrain, nightRide, passText, planPerYen,
 } from '../lib/trip.js';
 import { Hm } from './Hm.jsx';
@@ -16,6 +16,7 @@ import { bookingsFor, canShow } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin, sunriseMin } from '../lib/sun.js';
 import { rainEvents } from '../lib/rain.js';
+import { deadlineLines } from '../lib/deadline.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
 import { navUrl, fmtDist, photoUrl, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js';
@@ -390,9 +391,29 @@ function RainLine({ e, where }) {
     <li class="sunline rainline" data-wet={e.strip || undefined} role="separator" aria-label={text + ' ' + fmtMin(e.m) + (e.detail ? ', ' + e.detail : '')}>
       <span class="num">{e.m >= 1440 && <span class="nd">익일</span>}{hhmm(e.m)}</span>
       <span class="sun-l"><Icon name={e.icon} /><span><b>{e.title}</b>{where ? ', ' + where : ''}</span></span>
-      {e.detail && <span class="rain-d">{e.detail}</span>}
+      {e.detail && <span class="mark-d">{e.detail}</span>}
     </li>
   );
+}
+
+/** 마감 선: 메모에 적은 마감 시각과 여유. 못 맞추면 빨강 (글에도 "늦음") */
+function DueLine({ d, wet }) {
+  const text = d.word + (d.text ? ', ' + d.text : '');
+  return (
+    <li class={'sunline dueline' + (d.late ? ' is-late' : '')} data-wet={wet || undefined} role="separator" aria-label={text + ' ' + fmtMin(d.m) + ', ' + d.note}>
+      <span class="num">{d.m >= 1440 && <span class="nd">익일</span>}{hhmm(d.m)}</span>
+      <span class="sun-l"><Icon name="clock" /><span><b>{d.word}</b>{d.text ? <>, <em>{d.text}</em></> : ''}</span></span>
+      <span class="mark-d">{d.note}</span>
+    </li>
+  );
+}
+
+/** 이 장소에 닿는 시각(분): 지연 시뮬레이터 > 실제 기록 > 예상 > 계획 */
+function arriveMin(v, p, simStop) {
+  const plan = toMin(p.arrive);
+  if (simStop) return { arr: toMin(simStop.arrive), done: false };
+  const diff = arrivedAt(v, p) ? recordDiff(p, arrivedAt(v, p)) : null;
+  return diff != null ? { arr: plan + diff, done: true } : { arr: predictedMin(v, p) ?? plan, done: false };
 }
 
 let handledPick = null;
@@ -547,6 +568,10 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     if (pd != null) prevDep = pd;
     // 머무는 중이면 장소 줄과 이동 줄 사이에 지금 선
     if (!nowDone && sOut && pd != null && pd > now.min) { marks.push({ m: now.min, draw: () => <NowLine key="now" min={now.min} wet={wet} /> }); nowDone = true; }
+    // 메모에 적은 마감: 그 장소 줄 바로 아래
+    deadlineLines(p, Object.assign({ past: state === 'past', now: isToday && !simStop ? now.min : null }, arriveMin(v, p, simStop))).forEach(d => {
+      marks.push({ m: d.m, draw: () => <DueLine key={'due' + key + d.m} d={d} wet={wet} /> });
+    });
     // 머무는 동안 비가 시작·바뀜·그침
     if (pa != null) markRain(m => (pd != null && m < pd) || (i === 0 && m <= pa), () => pname(v, p) + '에 있을 때');
     flush();

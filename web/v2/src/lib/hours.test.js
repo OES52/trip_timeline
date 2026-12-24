@@ -46,3 +46,11 @@ test('warnings: 영업 전·마감 직전·머무는 중 종료·휴무', () => 
   // 고정 시각도 오픈 전이면 그대로 경고
   assert.match(warnings(pt('16:00', '17:10', { fixed: '16:30' }), food)[0], /영업 전 도착 \(17:00 오픈\)/);
 });
+
+test('warnings: 메모에 적은 마감보다 늦게 도착하면 알림', () => {
+  const at = (arrive, memo) => warnings({ date: '2026-12-25', order: 1, arrive, depart: '', stay: 60, memo }, null);
+  assert.deepEqual(at('13:20', '13시 50분 넘기면 못들어감'), []);
+  assert.deepEqual(at('14:00', '13시 50분 넘기면 못들어감'), ['입장 마감 13:50 넘김 (14:00 도착)']);
+  assert.deepEqual(at('18:25', '18시 30분 배 / 20분까지 도착'), ['도착 마감 18:20 넘김 (18:25 도착)']);
+  assert.deepEqual(at('22:00', '1시까지'), []);
+});

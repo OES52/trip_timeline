@@ -14,6 +14,11 @@
 .nextup-cur-n { min-width: 0; font-size: var(--fs-body); }
 .nextup-cur-s { font-size: var(--fs-sub); color: var(--ink-2); }
 .nextup-cur .btn { margin-left: auto; }
+.nextup-due { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-block: var(--s1); font-size: var(--fs-sub); color: var(--ink); }
+.nextup-due .ic { width: 16px; height: 16px; }
+.nextup-due em { font-style: normal; font-weight: 700; }
+.nextup-due-n { flex-basis: 100%; padding-left: 22px; font-size: var(--fs-meta); color: var(--ink-2); }
+.nextup-due.is-late :is(b, em, .ic) { color: var(--late); }
 /* 큰 버튼은 하나만, 카드 폭 가득 */
 .nextup-act { display: flex; }
 .nextup-act:empty { display: none; }

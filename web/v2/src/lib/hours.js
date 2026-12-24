@@ -1,5 +1,6 @@
 // 영업시간·휴무·메모 마감 읽기와 경고. v1(App_Records)의 규칙 그대로 (서버 hoursForDate_와 같은 규칙)
 import { toMin, hhmm, dow } from './time.js';
+import { deadlines, missedDeadline } from './deadline.js';
 
 /** "11:00~15:00, 17:00~22:00" → [[660,900],[1020,1320]]. 자정 넘는 종료는 +24h */
 export function parseHours(text) {
@@ -86,20 +87,10 @@ export function closedOn(text, date) {
   return false;
 }
 
-/** 메모 속 마감 시각(분). "15시 전까지", "최종 입장 16:30", "L.O. 19:45" 등. 여러 개면 가장 이른 것 */
+/** 메모 속 마감 시각(분). 여러 개면 가장 이른 것 */
 export function memoDeadline(memo) {
-  const t = String(memo || '');
-  const out = [];
-  [
-    /(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분)?\s*(?:전)?\s*까지/g,
-    /(\d{1,2}):(\d{2})\s*(?:전)?\s*까지/g,
-    /최종\s*(?:입장|탑승|주문|접수)?\s*(\d{1,2}):(\d{2})/g,
-    /(?:L\.?\s*O\.?|라스트\s*오더)\s*(\d{1,2}):(\d{2})/gi,
-  ].forEach(re => {
-    let m;
-    while ((m = re.exec(t))) out.push(Number(m[1]) * 60 + Number(m[2] || 0));
-  });
-  return out.length ? Math.min.apply(null, out) : null;
+  const d = deadlines(memo)[0];
+  return d ? d.m : null;
 }
 
 /**
@@ -112,8 +103,8 @@ export function warnings(p, pl, closeSoonMin = 30) {
   const out = [];
   let a = toMin(p.arrive);
   const d = toMin(p.depart);
-  const dl = memoDeadline(p.memo);
-  if (dl != null && a != null && a > dl) out.push('메모 마감 ' + hhmm(dl) + ' 넘김 (' + p.arrive + ' 도착)');
+  const dl = a != null ? missedDeadline(p.memo, a) : null;
+  if (dl) out.push((dl.word === '마감' ? '메모 마감' : dl.word) + ' ' + hhmm(dl.m) + ' 넘김 (' + p.arrive + ' 도착)');
   // 장소 안 걷기(시작점→경유→종착점)만으로 체류 시간 초과 (시장·상점가 관통, 찍고 돌아오기)
   if (p.inner && p.inner.min > (p.stay || 0)) {
     out.push('장소 안 걷기만 (시작→경유→종착) ' + p.inner.min + '분' + (p.inner.est ? ' (어림)' : '') + ', 체류 ' + (p.stay || 0) + '분보다 김');
