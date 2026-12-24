@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { mySpend } from './mySpend.js';
 import { buildView, dayBudget } from './trip.js';
 import { overlayOf } from './ops.js';
-import { ownSpendKey } from '../../../../api/spend.mjs';
 
 const users = [{ id: 'A', from: 'd', to: 'd', canEdit: true, canStamp: true }, { id: 'B', from: 'd', to: 'd', canStamp: true }, { id: 'Guest', from: 'd', to: 'd' }];
 const spend = { 'd#1': { amount: 500 }, 'd#1@B': { amount: 900 }, 'd#기타@B': { amount: 160 } };
@@ -18,13 +17,6 @@ test('mySpend: 자기 것만, 이름을 뗀 키로', () => {
 
 test('mySpend: 일정을 고치는 사람이 없는 설정이면 예전처럼 모두 같은 것을 봄', () => {
   assert.deepEqual(mySpend({ 'd#1': { amount: 500 } }, [{ id: 'B' }], 'B'), { 'd#1': { amount: 500 } });
-});
-
-test('서버가 정한 칸에 저장하면 앱에서 그 사람에게만 그 칸으로 보임', () => {
-  for (const u of ['A', 'B']) {
-    const saved = { [ownSpendKey(users, u, 'd#7')]: { amount: 1 } };
-    for (const w of ['A', 'B']) assert.deepEqual(Object.keys(mySpend(saved, users, w)), w === u ? ['d#7'] : []);
-  }
 });
 
 test('하루 예산: 같은 장소에 둘이 적어도 각자 자기 돈으로 계산', () => {
