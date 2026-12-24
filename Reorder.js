@@ -171,11 +171,15 @@ function writeRecordKeys_(sh, props, names, snap, remap, has) {
   if (snap.spend.length) {
     const del = [];
     const cols = snap.spend.map((v, i) => {
-      const k = String(v[X.KEY - 1]).trim();
+      // 키 뒤 "@이름"은 그 사람 지출 (api/spend.mjs). 떼고 찾아서 옮긴 뒤 다시 붙임
+      const full = String(v[X.KEY - 1]).trim();
+      const at = full.indexOf('@');
+      const k = at < 0 ? full : full.slice(0, at);
+      const who = at < 0 ? '' : full.slice(at);
       if (!has(k)) return [v[X.KEY - 1], v[X.DATE - 1], v[X.ORDER - 1]];
       if (remap[k] === null) { del.push(i + 2); return [v[X.KEY - 1], v[X.DATE - 1], v[X.ORDER - 1]]; }
       const nk = parseKey_(remap[k]);
-      return [remap[k], nk.date, nk.order || ''];
+      return [remap[k] + who, nk.date, nk.order || ''];
     });
     sh.getRange(2, X.KEY, cols.length, 3).setValues(cols);
     del.sort((a, b) => b - a).forEach(r => sh.deleteRow(r));

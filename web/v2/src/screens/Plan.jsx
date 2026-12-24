@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, pick, planView, setPlanView, openDialog } from '../data/store.js';
-import { canEdit } from '../data/edit.js';
+import { canRecord } from '../data/records.js';
 import { dayLabel } from '../lib/time.js';
 import { dayCity, dayRoute, dayPoints, dayBudget, etcKey, dayFare, dayWalk, isVisited, weatherTips, weatherFx, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
 import { simulateDayDelay } from '../lib/delaySim.js';
@@ -120,7 +120,7 @@ function DayTicket({ v, date }) {
   if (fare.sum > 0) figs.push(['교통비 1인', YEN(fare.sum)]);
   if (walk) figs.push(['걷기', walk.km.toFixed(1) + 'km', walk.many ? 'due' : '']);
   if (b.has) figs.push(['실제 지출', YEN(b.actualYen), b.deltaYen > 0 ? 'due' : '']);
-  const canEtc = canEdit();   // 일정을 고칠 수 있는 사람만 (돈을 적는 사람 하나)
+  const canEtc = canRecord();
   if (!figs.length && !canEtc) return null;
   const notes = [];
   if (v.rate && b.effWon > 0) notes.push('원화로는 ' + WON(b.effWon) + ' (환율 ' + v.rate + ')');

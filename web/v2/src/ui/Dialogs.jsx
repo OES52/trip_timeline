@@ -334,7 +334,7 @@ export function Dialogs() {
   }
   const etcSuffix = '#' + ETC;
   if (d.kind === 'spend' && d.key && d.key.endsWith(etcSuffix)) {
-    return canEdit() ? <EtcSheet key={d.key} v={v} date={d.key.slice(0, -etcSuffix.length)} /> : null;
+    return <EtcSheet key={d.key} v={v} date={d.key.slice(0, -etcSuffix.length)} />;
   }
   const p = v.points.find(x => vk(x) === d.key);
   if (!p) return null;

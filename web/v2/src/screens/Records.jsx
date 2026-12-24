@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from 'preact/hooks';
 import { view, tn, user, go, placeOpen, openDialog, askConfirm, showToast, lastUndo, runToastAction, nowMs, UNDO_KEEP_MS, wrappedOpen } from '../data/store.js';
 import { local } from '../data/cache.js';
 import { toggleVisit, clearStamps, canRecord } from '../data/records.js';
-import { canEdit } from '../data/edit.js';
 import { passport, receipt, moneySummary, spendByCategory, passportMrz } from '../lib/passport.js';
 import { dayLabel, md, fmtHM } from '../lib/time.js';
 import { dayCity, vk, arrivedAt, departedAt } from '../lib/trip.js';
@@ -255,7 +254,7 @@ function Receipt({ r }) {
       <ul class="rc-items">
         {r.items.map(x => (
           <li key={x.key} class={x.done || x.amount != null ? 'is-done' : ''}>
-            <button type="button" disabled={!can || (x.etc && !canEdit())} onClick={() => openDialog({ kind: 'spend', key: x.key })} aria-label={x.name + (x.amount != null ? ' 지출 ' + YEN(x.amount) + ', 고치기' : ' 지출 적기')}>
+            <button type="button" disabled={!can} onClick={() => openDialog({ kind: 'spend', key: x.key })} aria-label={x.name + (x.amount != null ? ' 지출 ' + YEN(x.amount) + ', 고치기' : ' 지출 적기')}>
               <span class="rc-t num"><Hm s={x.time} /></span>
               <span class="rc-n">{x.name}{x.memo && <i> {x.memo}</i>}</span>
               <b class="num">{x.amount != null ? YEN(x.amount) : x.done ? '✓' : ''}</b>

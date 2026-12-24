@@ -4,7 +4,6 @@
 import { useState } from 'preact/hooks';
 import { view, tn, nowMs, route, go, dockOpen, wrappedOpen, compassOpen, ocrOpen, openDialog, showPlace, miniBoardHidden, setMiniBoardHidden } from '../data/store.js';
 import { canRecord } from '../data/records.js';
-import { canEdit } from '../data/edit.js';
 import { phase, nowNext, remainMin, nightRide, pname, vk, dayPoints, segRides, tripRange, etcKey } from '../lib/trip.js';
 import { dayRouteLegs, buildLegDetail } from '../lib/routeView.js';
 import { lodgings, canShow } from '../lib/extras.js';
@@ -146,7 +145,7 @@ export function PocketHub() {
           {ctxText && <p class="dock-ctx">{ctxText}</p>}
 
           <div class="dock-grid" role="group" aria-label="빠른 도구">
-            {canEdit() && (
+            {can && (
               <button type="button" class="dock-tile is-spend is-wide" onClick={() => { haptic('tap'); close(); openDialog({ kind: 'spend', key: etcKey(activeDate) }); }}>
                 <span class="dock-ic"><Icon name="bag" /></span>
                 <b>편의점·간식 지출</b>

@@ -126,7 +126,7 @@ export function receipt(v, date, nt, userId) {
     return { key: vk(p), time: arrivedAt(v, p) || p.arrive || '', name: pname(v, p), done: isVisited(v, p), stamp: stampable(v, p), amount: sp ? Number(sp.amount) || 0 : null, memo: sp && sp.memo ? sp.memo : '' };
   });
   const etc = v.spend[etcKey(date)];
-  if (etc) items.push({ key: etcKey(date), time: '', name: ETC_NAME, done: false, stamp: false, amount: Number(etc.amount) || 0, memo: etc.memo || '', etc: true });
+  if (etc) items.push({ key: etcKey(date), time: '', name: ETC_NAME, done: false, stamp: false, amount: Number(etc.amount) || 0, memo: etc.memo || '' });
   const stampItems = items.filter(x => x.stamp);
   const fare = dayFare(v, date).sum;
   const spent = items.reduce((a, x) => a + (x.amount || 0), 0);

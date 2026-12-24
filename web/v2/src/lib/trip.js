@@ -1,5 +1,6 @@
 // 여행 데이터 모델. 서버가 준 원본(raw)을 사용자별 화면용 보기(view)로 만들고,
 //  그 보기에서 "지금·다음", 지연 예측, 하루 요약 같은 걸 계산함. 화면 코드는 여기 함수만 부름
+import { mySpend } from './mySpend.js';
 import { toMin, hhmm, toDateTime, tokyoNow, addDays, fmtHM } from './time.js';
 import { cityColor, lineColor } from './colors.js';
 import { haversine, bearing, compass, walkMin, fmtDist } from './geo.js';
@@ -41,7 +42,7 @@ export function buildView(raw, user, pending) {
     allPlaces,                                        // 일정 밖 추천 장소까지
     visited: Object.assign({}, user && raw.visitedBy ? raw.visitedBy[user.id] : null, pending && pending.visited),
     arrived: Object.assign({}, user && raw.arrivedBy ? raw.arrivedBy[user.id] : null, pending && pending.arrived),
-    spend: Object.assign({}, raw.spend, pending && pending.spend),
+    spend: Object.assign({}, mySpend(raw.spend, raw.users, user ? user.id : ''), pending && pending.spend),   // 자기가 쓴 돈만
     // 할 일: 안 보낸 끝냄 체크를 겹침. 예약·비상 연락처는 그대로 (예전 서버면 빈 목록)
     todos: (raw.todos || []).map(t => (pending && pending.todo && t.key in pending.todo ? Object.assign({}, t, { done: pending.todo[t.key] }) : t)),
     // 예약: PIN이 있는 사용자에게만 (Guest는 안 보임). 서버도 PIN이 맞아야 보내 줌

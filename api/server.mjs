@@ -35,6 +35,7 @@ import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 import { createRain } from './rain.mjs';
 import { viewFor, withoutBookings } from './view.mjs';
+import { ownSpendKey } from './spend.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -267,6 +268,11 @@ async function apiCall(req, res) {
   if (bad) {
     if (/PIN/.test(bad)) pinFailed(ip, user);
     return fail(req, res, 403, bad);
+  }
+  if (body.fn === 'setSpend') {
+    if (!cache.data) await refresh('사용자 목록 없음').catch(() => null);
+    if (!cache.data) return fail(req, res, 502, '사용자 목록을 아직 못 받음');   // 화면이 간격 두고 다시 보냄
+    args[0] = ownSpendKey(cache.data.users, user, args[0]);
   }
   try {
     const result = await gas('POST', null, { fn: body.fn, args: args, key: PROXY_KEY });
