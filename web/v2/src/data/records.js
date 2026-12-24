@@ -265,13 +265,13 @@ export function toggleTodo(t) {
   showToast(t.text + (on ? ' 끝냄' : ' 다시 할 일로'), { label: '되돌리기', fn: () => push([{ kind: 'todo', user: me(), key: t.key, value: on ? 0 : 1 }]) });
 }
 
-/** 실제 지출 저장 (amount 숫자) 또는 지우기 (amount null) */
-export function saveSpend(p, amount, memo) {
+/** 실제 지출 저장 (amount 숫자) 또는 지우기 (amount null). say: 끝나고 띄울 글 (없으면 장소와 금액) */
+export function saveSpend(p, amount, memo, say) {
   if (!canRecord() || previewBlocks()) return;
   const v = view.value, key = vk(p), place = pname(v, p);
   const prev = v.spend[key] ? { amount: v.spend[key].amount, memo: v.spend[key].memo || '' } : null;
   const value = amount == null ? null : { amount: Number(amount), memo: memo || '' };
   push([{ kind: 'spend', user: me(), key, place, value }]);
   if (value) { haptic('todo'); playSound('check'); }
-  showToast(place + (value ? ' 지출 ' + YEN(value.amount) + ' 저장' : ' 지출 기록 지움'), { label: '되돌리기', fn: () => push([{ kind: 'spend', user: me(), key, place, value: prev }]) });
+  showToast(say || place + (value ? ' 지출 ' + YEN(value.amount) + ' 저장' : ' 지출 기록 지움'), { label: '되돌리기', fn: () => push([{ kind: 'spend', user: me(), key, place, value: prev }]) });
 }

@@ -157,8 +157,8 @@ function DayTicket({ v, date }) {
       {canEtc && (
         <p class="ticket-etc">
           <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'spend', key: etcKey(date) })}
-            aria-label={etc ? '기타 지출 ' + YEN(etc.amount) + ', 고치기' : '장소 없는 기타 지출 기록'}>
-            <Icon name="wallet" />{etc ? <>기타 지출 <span class="num">{YEN(etc.amount)}</span></> : '기타 지출'}
+            aria-label={etc ? '편의점·간식 지출 ' + YEN(etc.amount) + ', 더하거나 고치기' : '편의점·간식 지출 적기'}>
+            <Icon name="wallet" />{etc ? <>편의점·간식 <span class="num">{YEN(etc.amount)}</span></> : '편의점·간식'}
           </button>
         </p>
       )}

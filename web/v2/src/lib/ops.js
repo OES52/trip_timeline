@@ -7,14 +7,14 @@
 
 /**
  * 아직 안 보낸 기록을 화면에 겹칠 모양으로 (buildView의 pending 인자)
- *  도장·도착은 그 사용자 것만, 지출은 모두가 같이 쓰는 값이라 전부. 지움은 null
+ *  도장·도착·지출은 그 사용자 것만. 지움은 null
  */
 export function overlayOf(ops, userId) {
   const out = { visited: {}, arrived: {}, spend: {}, todo: {} };
   (ops || []).forEach(o => {
-    if (o.kind === 'spend') out.spend[o.key] = o.value ? { amount: Number(o.value.amount), memo: o.value.memo || '' } : null;
-    else if (o.kind === 'todo') out.todo[o.key] = !!o.value;   // 할 일도 모두가 같이 씀
+    if (o.kind === 'todo') out.todo[o.key] = !!o.value;   // 할 일은 모두가 같이 씀
     else if (o.user !== userId) return;
+    else if (o.kind === 'spend') out.spend[o.key] = o.value ? { amount: Number(o.value.amount), memo: o.value.memo || '' } : null;
     else if (o.kind === 'visit') out.visited[o.key] = o.value ? 1 : null;
     else if (o.kind === 'arrive') out.arrived[o.key] = o.value || null;
   });

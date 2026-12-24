@@ -1,5 +1,6 @@
 // 여행 데이터 모델. 서버가 준 원본(raw)을 사용자별 화면용 보기(view)로 만들고,
 //  그 보기에서 "지금·다음", 지연 예측, 하루 요약 같은 걸 계산함. 화면 코드는 여기 함수만 부름
+import { mySpend } from './mySpend.js';
 import { toMin, hhmm, toDateTime, tokyoNow, addDays, fmtHM } from './time.js';
 import { cityColor, lineColor } from './colors.js';
 import { haversine, bearing, compass, walkMin, fmtDist } from './geo.js';
@@ -41,7 +42,7 @@ export function buildView(raw, user, pending) {
     allPlaces,                                        // 일정 밖 추천 장소까지
     visited: Object.assign({}, user && raw.visitedBy ? raw.visitedBy[user.id] : null, pending && pending.visited),
     arrived: Object.assign({}, user && raw.arrivedBy ? raw.arrivedBy[user.id] : null, pending && pending.arrived),
-    spend: Object.assign({}, raw.spend, pending && pending.spend),
+    spend: Object.assign({}, mySpend(raw.spend, raw.users, user ? user.id : ''), pending && pending.spend),   // 자기가 쓴 돈만
     // 할 일: 안 보낸 끝냄 체크를 겹침. 예약·비상 연락처는 그대로 (예전 서버면 빈 목록)
     todos: (raw.todos || []).map(t => (pending && pending.todo && t.key in pending.todo ? Object.assign({}, t, { done: pending.todo[t.key] }) : t)),
     // 예약: PIN이 있는 사용자에게만 (Guest는 안 보임). 서버도 PIN이 맞아야 보내 줌
@@ -480,11 +481,12 @@ export function daySpend(v, date) {
   return { total, paid, left: total - paid };
 }
 
-/** 장소 없는 기타 지출: 날짜마다 한 칸, 키 "날짜#기타" */
+/** 장소 없는 지출(편의점 등): 날짜마다 한 칸, 키 "날짜#기타". 그 안의 하나하나는 etc.js */
 export const ETC = '기타';
+export const ETC_NAME = '편의점·간식';
 export const etcKey = date => date + '#' + ETC;
 /** 기타 지출 입력 창·저장에 쓰는 가짜 장소 (vk가 etcKey와 같음) */
-export const etcPoint = date => ({ date, order: ETC, place: '기타', placeKey: '' });
+export const etcPoint = date => ({ date, order: ETC, place: ETC_NAME, placeKey: '' });
 
 /**
  * 그날 예산 (실제 지출 반영). 장소를 예산 번호(없으면 장소 키)로 묶은 단위마다

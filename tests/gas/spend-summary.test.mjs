@@ -4,6 +4,7 @@ import { loadGas } from './harness.mjs';
 
 const g = loadGas(['SpendSummary.js']);
 const D = '2026-12-30';
+const plain = x => JSON.parse(JSON.stringify(x));
 const rows = [
   { date: D, order: 1, budgetId: '', amount: null },
   { date: D, order: 2, budgetId: 'B2', amount: 600 },
@@ -51,4 +52,11 @@ test('summaryRows_: 머리글·날짜·여행 전·합계·빈칸', () => {
     [550, '=M4+R4', -4500],
     ['', '', ''],
   ]);
+});
+
+test('spendBreakdown_: 친구 지출(키 뒤에 @이름)은 예산 계산에 안 들어감', () => {
+  const rows = [{ date: 'd', order: 1, budgetId: '', amount: 1000 }];
+  const mine = { 'd#1': { amount: 600 }, 'd#기타': { amount: 50 } };
+  const all = Object.assign({ 'd#1@B': { amount: 9000 }, 'd#기타@B': { amount: 700 }, 'd#2@C': { amount: 80 } }, mine);
+  assert.deepEqual(plain(g.spendBreakdown_(rows, {}, all, 8.4).byDate), plain(g.spendBreakdown_(rows, {}, mine, 8.4).byDate));
 });

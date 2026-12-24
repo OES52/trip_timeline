@@ -5,11 +5,11 @@ import { buildView, isVisited, arrivedAt } from './trip.js';
 
 const op = (id, kind, user, key, value, place) => ({ id, kind, user, key, value, place });
 
-test('overlayOf: 도장·도착은 내 것만, 지출은 전부, 지움은 null, 나중 것이 이김', () => {
+test('overlayOf: 도장·도착·지출은 내 것만, 지움은 null, 나중 것이 이김', () => {
   const ops = [
     op('1', 'visit', 'A', 'd#1', 1), op('2', 'visit', 'B', 'd#2', 1), op('3', 'visit', 'A', 'd#1', 0),
     op('4', 'arrive', 'A', 'd#3', '14:17'), op('5', 'arrive', 'A', 'd#4', ''),
-    op('6', 'spend', 'B', 'd#5', { amount: '1200', memo: '라멘' }), op('7', 'spend', 'A', 'd#6', null),
+    op('6', 'spend', 'A', 'd#5', { amount: '1200', memo: '라멘' }), op('10', 'spend', 'B', 'd#7', { amount: 90, memo: '' }), op('7', 'spend', 'A', 'd#6', null),
     op('8', 'todo', 'B', 'T1', 1), op('9', 'todo', 'A', 'T2', 0),
   ];
   assert.deepEqual(overlayOf(ops, 'A'), {

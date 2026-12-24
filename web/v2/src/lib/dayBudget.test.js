@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildView, dayBudget, etcKey, etcPoint, vk } from './trip.js';
-import { moneySummary } from './passport.js';
+import { moneySummary, receipt, spendByCategory } from './passport.js';
 
 const D = '2026-12-30';
 const raw = spend => ({
@@ -49,4 +49,19 @@ test('moneySummary: eff와 기타 지출 포함', () => {
   assert.equal(m.eff, 950);
   assert.equal(m.spent, 350);
   assert.equal(m.n, 2);
+});
+
+test('영수증과 종류별 합계에도 장소 없는 지출이 들어감 (하루 합계와 같은 돈)', () => {
+  const v = buildView(raw({ [D + '#3']: { amount: 300 }, [etcKey(D)]: { amount: 810, memo: '편의점 ¥650 · 자판기 ¥160' } }), null);
+  const r = receipt(v, D, { date: D, min: 800 }, 'A');
+  assert.equal(r.spent, dayBudget(v, D).actualYen);
+  const row = r.items[r.items.length - 1];
+  assert.equal(row.key, etcKey(D));
+  assert.equal(row.amount, 810);
+  assert.equal(row.stamp, false);
+  assert.equal(spendByCategory(v).total, 1110);
+});
+
+test('영수증: 장소 없는 지출이 없으면 줄을 안 넣음', () => {
+  assert.equal(receipt(buildView(raw({}), null), D, { date: D, min: 800 }, 'A').items.length, 3);
 });

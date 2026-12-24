@@ -79,3 +79,20 @@ test('unskipAfter_: 되돌릴 자리 = 원래 번호보다 작은 것 중 가장
   assert.equal(g.unskipAfter_(L(2, 4), 1), 2);
   assert.equal(g.unskipAfter_([], 3), null);
 });
+
+test('writeRecordKeys_: 장소 순서를 바꾸면 친구 지출(키 뒤에 @이름)도 같이 따라가고, 지운 장소 것은 지움', () => {
+  const rows = [
+    ['d#2', 'd', 2, '라멘', 500, '', ''],
+    ['d#2@B', 'd', '', '라멘', 900, '', ''],
+    ['d#3@B', 'd', '', '카페', 400, '', ''],
+    ['d#기타@B', 'd', '', '편의점·간식', 160, '', ''],
+  ];
+  let wrote = null; const deleted = [];
+  const sh = { getRange: () => ({ setValues: v => { wrote = v; } }), deleteRow: r => deleted.push(r) };
+  const remap = { 'd#2': 'e#5', 'd#3': null };
+  g.writeRecordKeys_(sh, null, [], { spend: rows, props: {} }, remap, k => Object.prototype.hasOwnProperty.call(remap, k));
+  assert.deepEqual(wrote.map(r => r[0]), ['e#5', 'e#5@B', 'd#3@B', 'd#기타@B']);
+  assert.deepEqual(wrote.map(r => r[1]), ['e', 'e', 'd', 'd']);
+  assert.deepEqual(wrote.map(r => r[2]), [5, 5, '', '']);
+  assert.deepEqual(deleted, [4]);
+});

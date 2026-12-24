@@ -50,7 +50,7 @@ function setSpend(key, place, amount, memo, user, pin) {
       if (idx !== -1) sh.deleteRow(idx + 2);
     } else {
       const parts = String(key).split('#');
-      const row = [key, parts[0] || '', Number(parts[1]) || '', place || '', Number(amount), memo || '',
+      const row = [key, parts[0] || '', Number(String(parts[1] || '').split('@')[0]) || '', place || '', Number(amount), memo || '',
         Utilities.formatDate(new Date(), CONFIG.TRIP_TZ, 'yyyy-MM-dd HH:mm')];
       if (idx !== -1) sh.getRange(idx + 2, 1, 1, row.length).setValues([row]);
       else sh.appendRow(row);
