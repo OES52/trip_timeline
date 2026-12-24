@@ -191,13 +191,19 @@
 .sunline.is-first .sun-l .ic { color: var(--seal); }
 .sunline.is-first .sun-l::after { height: 2px; background: linear-gradient(90deg, var(--seal), transparent); }
 
-/* ── 비·눈 선 + 왼쪽 띠 (RainLine, 줄마다 data-wet 1~5: 셀수록 진함. 세기는 선의 글에도 있음) ── */
-.tl > .rainline { padding-block: var(--s1); }
-.rainline::before { grid-row: 1 / span 2; margin-block: calc(var(--s1) * -1); }
-.rainline .sun-l b { font-weight: 700; color: var(--ink); }
+/* ── 두 줄짜리 선: 비·눈 선(RainLine), 마감 선(DueLine) ── */
+.tl > .rainline, .tl > .dueline { padding-block: var(--s1); }
+.rainline::before, .dueline::before { grid-row: 1 / span 2; margin-block: calc(var(--s1) * -1); }
+.rainline .sun-l b, .dueline .sun-l b { font-weight: 700; color: var(--ink); }
+.rainline .sun-l > span:not(.ic), .dueline .sun-l > span:not(.ic) { white-space: normal; }
+.mark-d { grid-column: 3 / 5; grid-row: 2; padding-left: 22px; line-height: 1.45; }
 .rainline .sun-l .ic { color: var(--info); }
-.rainline .sun-l > span:not(.ic) { white-space: normal; }
-.rain-d { grid-column: 3 / 5; grid-row: 2; padding-left: 22px; line-height: 1.45; }
+.dueline .sun-l .ic { color: var(--ink); }
+.dueline em { font-style: normal; font-weight: 700; color: var(--ink); }
+.dueline.is-late > .num, .dueline.is-late .sun-l b, .dueline.is-late em, .dueline.is-late .sun-l .ic { color: var(--late); }
+.dueline.is-late .sun-l::after { height: 2px; background: var(--late); }
+
+/* 비 오는 동안 줄 왼쪽 띠 (줄마다 data-wet 1~5: 셀수록 진함. 세기는 선의 글에도 있음) */
 .tl > li[data-wet]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: color-mix(in srgb, var(--info) var(--wet), transparent); }
 .tl > li[data-wet="1"] { --wet: 40%; }
 .tl > li[data-wet="2"] { --wet: 60%; }
@@ -303,10 +309,10 @@
   font-size: 12px; font-weight: 700; color: var(--info);
   background: color-mix(in srgb, var(--info) 12%, var(--plate-2)); border-radius: 4px;
 }
-.stop-sim-t.is-risk { color: #fff; background: var(--late); }
+.stop-time > .stop-sim-t.is-risk { color: var(--plate); background: var(--late); }   /* .stop-time > span.num의 회색보다 앞서게 */
 .stop-sim-w {
   display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 2px 7px;
-  font-size: var(--fs-meta); font-weight: 700; color: #fff; background: var(--late); border-radius: 4px;
+  font-size: var(--fs-meta); font-weight: 700; color: var(--plate); background: var(--late); border-radius: 4px;
 }
 .stop-sim-w .ic { flex: none; width: 14px; height: 14px; }
 .move-sim-a { font-weight: 700; color: var(--late); }
