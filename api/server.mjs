@@ -1,5 +1,5 @@
 // trip-api: 여행 타임라인 정적 페이지 ↔ Apps Script 사이 프록시 (홈랩 k3s, trip 네임스페이스)
-//  GET  /api/data                 일정 데이터 + 시간별 비·눈(rain.mjs). 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
+//  GET  /api/data                 일정 데이터 + 시간별 비·눈·기온(rain.mjs). 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
 //  GET  /api/events               SSE: 데이터가 바뀌면 {v} 알림 → 화면이 다시 받음 (친구 도장·도착 실시간)
 //  POST /api/call   {fn, args}    쓰기·PIN 확인. PIN은 여기서 먼저 확인 (틀리면 Apps Script까지 안 감), 레이트 리밋
 //  GET  /api/departures?date=…&order=…[&lat=…&lng=…]  지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …), 45초 캐시
@@ -107,7 +107,7 @@ function setData(data) {
   // _v: 내용 지문. 화면이 들고 있는 데이터와 SSE로 받은 값을 비교해서 다르면 다시 받음
   const plain = Object.assign({}, data);
   delete plain._v;
-  if (rain) plain.rain = rain.days();   // 시간별 비·눈 (타임라인 비 표시)
+  if (rain) plain.rain = rain.days();   // 시간별 비·눈·기온 (타임라인 비 표시, 장소별 기온)
   const v = sha256(JSON.stringify(plain)).slice(0, 12);
   data = Object.assign(plain, { _v: v });
   const body = Buffer.from(JSON.stringify({ ok: true, result: data }));
@@ -776,7 +776,7 @@ setInterval(() => {
 }, 30000).unref();
 setInterval(() => pushTick().catch(e => log('알림 처리 오류', e.message)), 30000).unref();
 
-/* ── 시간별 비·눈 예보 (rain.mjs) ── */
+/* ── 시간별 비·눈·기온 예보 (rain.mjs) ── */
 rain = createRain({
   getData: () => cache.data,
   onChange: () => { if (cache.data) { const at = cache.at; setData(cache.data); cache.at = at; } },   // 일정 데이터의 나이는 그대로

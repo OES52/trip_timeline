@@ -4,6 +4,7 @@ import { view, tn, nowMs, go, user, compassOpen } from '../data/store.js';
 import { recordArrivalNow, recordDepartNow } from '../data/records.js';
 import { dayLabel, md, fmtDur, fmtMin, toMin } from '../lib/time.js';
 import { deadlineCue } from '../lib/deadline.js';
+import { tempAt } from '../lib/rain.js';
 import { phase, tripRange, nowNext, remainMin, predictedMin, pname, placeOf, vk, arrivedAt, departedAt, dayCity, dayRouteMain, dayPoints, daySpend, segModeName, segRides, weatherTips, wxLine, wxTempText, wxWetParts, MODE_KEY } from '../lib/trip.js';
 import { money } from '../lib/money.js';
 import { stepNow } from '../lib/steps.js';
@@ -17,6 +18,7 @@ import { Timeline } from '../ui/Timeline.jsx';
 import { ReplanBar } from '../ui/Replan.jsx';
 import { NextTrains } from '../ui/NextTrains.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { Temp } from '../ui/Temp.jsx';
 import { WxText } from '../ui/WxText.jsx';
 import { MODE_ICON, weatherInfo } from '../ui/icons.js';
 import { Hm } from '../ui/Hm.jsx';
@@ -115,6 +117,7 @@ function NextUp({ v, now, weather }) {
             {isToday
               ? <><span class="num">{pr != null ? <Hm min={pr} /> : <Hm s={next.arrive} />}</span> 도착{rm != null && rm > 0 ? ', ' + fmtDur(rm) + ' 남음' : ''}</>
               : <>{dayLabel(next.date)} <span class="num"><Hm s={next.arrive} /></span></>}
+            <Temp x={tempAt(v.rain && v.rain[next.date], pr != null ? pr : toMin(next.arrive))} />
           </p>
           {isToday && !arr && <DueNote d={deadlineCue(next, { now: now.min, eta: live && live.eta != null ? live.eta : pr != null ? pr : toMin(next.arrive) })} />}
           {seg && (

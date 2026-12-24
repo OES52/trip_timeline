@@ -1,5 +1,5 @@
-// 타임라인 비 표시: 시간별 예보 → 비 오는 구간 → 타임라인에 넣을 선
-//  v.rain[날짜] = [[강수량 mm, 확률 %, 적설 cm, 눈인지 0|1], ...]  칸 번호 = 시 (14번 칸 = 14:00~15:00). trip-api가 넣음 (api/rain.mjs)
+// 타임라인 비 표시: 시간별 예보 → 비 오는 구간 → 타임라인에 넣을 선. 장소별 기온도 같은 예보에서
+//  v.rain[날짜] = [[강수량 mm, 확률 %, 적설 cm, 눈인지 0|1, 기온 °C, 체감 °C], ...]  칸 번호 = 시 (14번 칸 = 14:00~15:00, 기온은 14:00 값). trip-api가 넣음 (api/rain.mjs)
 
 const POP = 30;     // 이 확률부터 보여 줌 (날씨 줄의 도시 이름 기준과 같음)
 const TRACE = 0.1;  // 이보다 적으면 양은 없는 것으로 보고 "올 수도 있음"
@@ -79,4 +79,11 @@ export function rainEvents(hours, from) {
     }
   });
   return out;
+}
+
+/** 이 시각(분)에 가까운 정각의 { t: 기온, feels: 체감 } (°C). 예보가 없으면 null */
+export function tempAt(hours, min) {
+  if (!hours || min == null) return null;
+  const x = [Math.round(min / 60), Math.floor(min / 60)].map(h => hours[h]).find(r => r && r[4] != null);
+  return x ? { t: x[4], feels: x[5] == null ? null : x[5] } : null;
 }

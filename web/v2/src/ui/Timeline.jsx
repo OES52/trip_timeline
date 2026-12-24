@@ -15,7 +15,7 @@ import { BookingButtons, ShowButton } from './Extras.jsx';
 import { bookingsFor, canShow } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin, sunriseMin } from '../lib/sun.js';
-import { rainEvents } from '../lib/rain.js';
+import { rainEvents, tempAt } from '../lib/rain.js';
 import { deadlineLines } from '../lib/deadline.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
@@ -23,6 +23,7 @@ import { navUrl, fmtDist, photoUrl, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js
 import { slowNet } from '../lib/power.js';
 import { onColor } from '../lib/colors.js';
 import { Icon } from './Icon.jsx';
+import { Temp } from './Temp.jsx';
 import { TipIcon } from './TipIcon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
@@ -95,6 +96,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
 
   const simRisk = !!(simStop && simStop.newWarns.length > 0);
   const simAp = simStop && simStop.arrive ? hmParts(simStop.arrive) : null;
+  const temp = tempAt(v.rain && v.rain[p.date], arriveMin(v, p, simStop).arr);   // 도착하는 시각의 기온
 
   return (
     <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '') + (simRisk ? ' is-sim-risk' : '')} data-wet={wet || undefined}
@@ -117,6 +119,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
             : predDiff
               ? <span class={'stop-real ' + (predDiff > 0 ? 'note-late' : 'note-ok')}>예상 <span class="num"><Hm min={pred} /></span></span>
               : null)}
+          <Temp x={temp} />
         </span>
         <span class="stop-body">
           <span class="stop-n">
