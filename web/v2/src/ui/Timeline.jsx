@@ -5,7 +5,7 @@ import { view, tn, picked, pick, user, openDialog, askConfirm, go } from '../dat
 import { recordArrivalNow, recordDepartNow, undoArrival, toggleVisit } from '../data/records.js';
 import { editing, canEdit, changeStay, skipStop, setTaxi, replanDay, replanKey, moveStop } from '../data/edit.js';
 import { reorderLimits, upTarget, downTarget } from '../lib/reorder.js';
-import { toMin, hhmm, fmtDur, hmParts, fmtHM } from '../lib/time.js';
+import { toMin, hhmm, fmtDur, hmParts, fmtHM, fmtMin } from '../lib/time.js';
 import {
   vk, placeOf, pname, dayPoints, stopStates, isVisited, arrivedAt, departedAt, arrivalDiff, predictedMin, replanCue, replanAnchor,
   MODE_KEY, segModeName, segRides, lastTrain, nightRide, passText, planPerYen,
@@ -15,6 +15,7 @@ import { BookingButtons, ShowButton } from './Extras.jsx';
 import { bookingsFor, canShow } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin, sunriseMin } from '../lib/sun.js';
+import { rainEvents } from '../lib/rain.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
 import { navUrl, fmtDist, photoUrl, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js';
@@ -46,7 +47,7 @@ function LineBadge({ line, color }) {
 }
 
 /* ── 장소 줄 ── */
-function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop, cue }) {
+function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop, cue, wet }) {
   const pl = placeOf(v, p);
   const key = vk(p);
   const name = pname(v, p);
@@ -95,7 +96,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
   const simAp = simStop && simStop.arrive ? hmParts(simStop.arrive) : null;
 
   return (
-    <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '') + (simRisk ? ' is-sim-risk' : '')}
+    <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '') + (simRisk ? ' is-sim-risk' : '')} data-wet={wet || undefined}
       style={{ '--c-in': cIn, '--c-out': cOut }} data-key={key}>
       <div class="stop-rail" aria-hidden="true"><i class="dot">{visited && <Icon name="check" />}</i></div>
       <button type="button" class="stop-head" aria-expanded={open} aria-controls={'more-' + key} onClick={onToggle}>
@@ -250,7 +251,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
 }
 
 /* ── 이동 줄 ── */
-function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg }) {
+function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg, wet }) {
   const taxiOn = s.taxi && s.taxi.on;
   const k = taxiOn ? 'taxi' : MODE_KEY[s.mode] || 'manual';
   const rides = segRides(s);
@@ -264,7 +265,7 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg 
   const summary = String(s.summary || '').replace('[같은 요일 시간표 기준]', '').trim();
   return (
     <>
-      <li class={'move k-' + k + (ln.dash ? ' is-dash' : '') + (past ? ' is-past' : '') + (open ? ' is-open' : '')} style={{ '--c': ln.c }}>
+      <li class={'move k-' + k + (ln.dash ? ' is-dash' : '') + (past ? ' is-past' : '') + (open ? ' is-open' : '')} style={{ '--c': ln.c }} data-wet={wet || undefined}>
         <div class="move-rail" aria-hidden="true" />
         <button type="button" class="move-head" aria-expanded={open} aria-controls={'mv-' + key} onClick={onToggle}>
           <Icon name={k === 'manual' ? manualIcon(fromName, toName, summary) : MODE_ICON[k]} label={rides.length ? segModeName(s) : undefined} />
@@ -313,16 +314,17 @@ function Move({ v, s, past, open, onToggle, fromName, toName, now, tail, simSeg 
           </div>
         )}
       </li>
-      {open && split && stepRows(s, fromName, toName).map((r, i) => <Step key={key + i} r={r} />)}
+      {open && split && stepRows(s, fromName, toName).map((r, i) => <Step key={key + i} r={r} wet={wet} />)}
     </>
   );
 }
 
 /* ── 환승 단계 줄 ── */
-function Step({ r }) {
+function Step({ r, wet: w }) {
+  const wet = w || undefined;
   if (r.type === 'station') {
     return (
-      <li class="step step-st" style={{ '--c1': r.c1, '--c2': r.c2 }}>
+      <li class="step step-st" style={{ '--c1': r.c1, '--c2': r.c2 }} data-wet={wet}>
         <span class="step-time num">{r.nd && <span class="nd">익일</span>}{r.time}{r.time2 && <small>{r.nd2 && !r.nd ? '익일 ' : ''}{r.time2} 출발</small>}</span>
         <div class="step-rail" aria-hidden="true"><i /></div>
         <p class="step-b"><b>{r.name}</b>{r.ja && <span class="ja">{r.ja}</span>}<span class="step-k">{r.kind}</span></p>
@@ -331,7 +333,7 @@ function Step({ r }) {
   }
   if (r.type === 'walk') {
     return (
-      <li class="step step-walk" style={{ '--c': r.c }}>
+      <li class="step step-walk" style={{ '--c': r.c }} data-wet={wet}>
         <span class="step-time" />
         <div class="step-rail" aria-hidden="true" />
         <div class="step-b">
@@ -342,7 +344,7 @@ function Step({ r }) {
     );
   }
   return (
-    <li class="step step-ride" style={{ '--c': r.c }}>
+    <li class="step step-ride" style={{ '--c': r.c }} data-wet={wet}>
       <span class="step-time" />
       <div class="step-rail" aria-hidden="true" />
       <div class="step-b">
@@ -362,21 +364,33 @@ function Step({ r }) {
   );
 }
 
-function NowLine({ min }) {
+function NowLine({ min, wet }) {
   return (
-    <li class="nowline" role="separator" aria-label={'지금 ' + hhmm(min)}>
+    <li class="nowline" data-wet={wet || undefined} role="separator" aria-label={'지금 ' + hhmm(min)}>
       <span class="now-chip">今 {hhmm(min)}</span><i />
     </li>
   );
 }
 
 /** 일몰·일출 선. rise면 일출, first면 1월 1일 첫 일출(初日の出) */
-function SunLine({ min, where, rise, first }) {
+function SunLine({ min, where, rise, first, wet }) {
   const name = rise ? (first ? '첫 일출' : '일출') : '일몰';
   return (
-    <li class={'sunline' + (rise ? ' is-rise' : '') + (first ? ' is-first' : '')} role="separator" aria-label={name + ' ' + hhmm(min) + (where ? ', ' + where : '')}>
+    <li class={'sunline' + (rise ? ' is-rise' : '') + (first ? ' is-first' : '')} data-wet={wet || undefined} role="separator" aria-label={name + ' ' + hhmm(min) + (where ? ', ' + where : '')}>
       <span class="num">{hhmm(min)}</span>
       <span class="sun-l"><Icon name={rise ? 'sun' : 'sunset'} /><span>{name}{first && <span class="ja">初日の出</span>}{where ? ', ' + where : ''}</span></span>
+    </li>
+  );
+}
+
+/** 비·눈 선: 시작·세기 바뀜·그침. 아래 줄들의 왼쪽 띠(data-wet)가 다음 비 선까지 이어짐 */
+function RainLine({ e, where }) {
+  const text = e.title + (where ? ', ' + where : '');
+  return (
+    <li class="sunline rainline" data-wet={e.strip || undefined} role="separator" aria-label={text + ' ' + fmtMin(e.m) + (e.detail ? ', ' + e.detail : '')}>
+      <span class="num">{e.m >= 1440 && <span class="nd">익일</span>}{hhmm(e.m)}</span>
+      <span class="sun-l"><Icon name={e.icon} /><span><b>{e.title}</b>{where ? ', ' + where : ''}</span></span>
+      {e.detail && <span class="rain-d">{e.detail}</span>}
     </li>
   );
 }
@@ -470,6 +484,20 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
   const t0 = all.map(p => toMin(p.arrive) ?? toMin(p.depart)).find(m => m != null);
   const first = date.slice(5) === '01-01';
   let riseDone = rise == null || t0 == null || t0 >= rise || (fromOrder != null && isToday && rise <= now.min);
+  // 비 선: 오늘 남은 일정에서는 지금부터, 그 밖에는 그날 첫 일정부터
+  const rains = rainEvents(v.rain && v.rain[date], fromOrder != null && isToday ? now.min : t0 ?? 0);
+  // 장소 줄 사이에 넣는 선(일출·일몰·지금·비)은 시각 순. 비 선을 지날 때마다 아래 줄들의 왼쪽 띠(wet)가 바뀜
+  let wet = 0, marks = [];
+  const flush = () => {
+    marks.sort((a, b) => a.m - b.m).forEach(x => { if (x.strip != null) wet = x.strip; items.push(x.draw()); });
+    marks = [];
+  };
+  const markRain = (until, where) => {
+    while (rains.length && until(rains[0].m)) {
+      const e = rains.shift();
+      marks.push({ m: e.m, strip: e.strip, draw: () => <RainLine key={'rain' + e.m} e={e} where={where(e.m)} /> });
+    }
+  };
 
   pts.forEach((p, i) => {
     const key = vk(p);
@@ -481,15 +509,20 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     const pa = toMin(p.arrive), pd = toMin(p.depart);
     // 일출 선: 해가 뜨는 구간 한 곳에만 (이동 중이거나, 장소에 도착하기 전)
     if (!riseDone && pa != null && pa >= rise) {
-      items.push(<SunLine key={'rise' + key} min={rise} rise first={first} where={prevDep != null && prevDep < rise ? '이동 중' : ''} />);
+      const where = prevDep != null && prevDep < rise ? '이동 중' : '';
+      marks.push({ m: rise, draw: () => <SunLine key={'rise' + key} min={rise} rise first={first} wet={wet} where={where} /> });
       riseDone = true;
     }
     // 일몰 선: 처음으로 해가 지는 구간 한 곳에만
     if (sun != null && pa != null && pa >= sun) {
-      items.push(<SunLine key={'sun' + key} min={sun} where={prevDep != null && prevDep < sun ? '이동 중' : ''} />);
+      const where = prevDep != null && prevDep < sun ? '이동 중' : '';
+      marks.push({ m: sun, draw: () => <SunLine key={'sun' + key} min={sun} wet={wet} where={where} /> });
       sunDone = true;
     }
-    if (!nowDone && pa != null && pa > now.min) { items.push(<NowLine key="now" min={now.min} />); nowDone = true; }
+    if (!nowDone && pa != null && pa > now.min) { marks.push({ m: now.min, draw: () => <NowLine key="now" min={now.min} wet={wet} /> }); nowDone = true; }
+    // 비 선: 이 장소에 도착하기 전 (그날 첫 장소면 위에 둘 줄이 없어서 장소 줄 아래로)
+    if (pa != null && (i > 0 || fromOrder != null)) markRain(m => m <= pa, m => (prevDep != null && prevDep <= m ? '이동 중' : ''));
+    flush();
 
     const sIn = v.segTo.get(key), sOut = v.segFrom.get(key);
     const state = states.get(p.order) || 'future';
@@ -498,38 +531,41 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
       <Stop key={key} v={v} p={p} state={state} first={i === 0} last={i === pts.length - 1 && !(over && fromOrder == null)}
         cIn={segLine(i === 0 ? null : sIn).c} cOut={segLine(sOut).c}
         open={open.has(key)} onToggle={() => { toggle(key); pick(key, 'list'); }} compact={compact} on={!compact && !!pk && pk.key === key}
-        simStop={simStop} cue={cue && cue.order === p.order && !compact ? cue : null} />,
+        simStop={simStop} cue={cue && cue.order === p.order && !compact ? cue : null} wet={wet} />,
     );
 
     // 머무는 동안 해 뜸: 장소 줄 바로 아래 (마지막 장소면 떠나는 시각이 없어도)
     if (!riseDone && pa != null && pa < rise && (pd != null ? pd > rise : i === pts.length - 1)) {
-      items.push(<SunLine key={'rise' + key} min={rise} rise first={first} where={pname(v, p) + '에 있을 때'} />);
+      marks.push({ m: rise, draw: () => <SunLine key={'rise' + key} min={rise} rise first={first} wet={wet} where={pname(v, p) + '에 있을 때'} /> });
       riseDone = true;
     }
     // 머무는 동안 해 짐: 장소 줄 바로 아래
     if (sun != null && !sunDone && pa != null && pd != null && pd > sun) {
-      items.push(<SunLine key={'sun' + key} min={sun} where={pname(v, p) + '에 있을 때'} />);
+      marks.push({ m: sun, draw: () => <SunLine key={'sun' + key} min={sun} wet={wet} where={pname(v, p) + '에 있을 때'} /> });
       sunDone = true;
     }
     if (pd != null) prevDep = pd;
     // 머무는 중이면 장소 줄과 이동 줄 사이에 지금 선
-    if (!nowDone && sOut && pd != null && pd > now.min) { items.push(<NowLine key="now" min={now.min} />); nowDone = true; }
+    if (!nowDone && sOut && pd != null && pd > now.min) { marks.push({ m: now.min, draw: () => <NowLine key="now" min={now.min} wet={wet} /> }); nowDone = true; }
+    // 머무는 동안 비가 시작·바뀜·그침
+    if (pa != null) markRain(m => (pd != null && m < pd) || (i === 0 && m <= pa), () => pname(v, p) + '에 있을 때');
+    flush();
     if (sOut && i < pts.length - 1) {
       const toPt = pts.find(x => x.order === sOut.toOrder);
       const mk = 'm' + key;
       const simSeg = sim && sim.shift > 0 ? sim.segMap.get(sOut.date + '#' + sOut.fromOrder) : null;
       items.push(
-        <Move key={mk} v={v} s={sOut} past={state === 'past'} now={now} simSeg={simSeg}
+        <Move key={mk} v={v} s={sOut} past={state === 'past'} now={now} simSeg={simSeg} wet={wet}
           open={open.has(mk)} onToggle={() => toggle(mk)} fromName={pname(v, p)} toName={toPt ? pname(v, toPt) : ''} />,
       );
     }
   });
-  if (!nowDone) items.push(<NowLine key="now" min={now.min} />);   // 오늘 일정이 다 끝났으면 맨 아래
+  if (!nowDone) items.push(<NowLine key="now" min={now.min} wet={wet} />);   // 오늘 일정이 다 끝났으면 맨 아래
 
   if (over && fromOrder == null) {
     const mk = 'over' + date;
     const simOver = sim && sim.shift > 0 ? sim.segMap.get(over.date + '#' + over.fromOrder) : null;
-    items.push(<Move key={mk} v={v} s={over} tail now={now} simSeg={simOver} open={open.has(mk)} onToggle={() => toggle(mk)} fromName="" toName="" />);
+    items.push(<Move key={mk} v={v} s={over} tail now={now} simSeg={simOver} wet={wet} open={open.has(mk)} onToggle={() => toggle(mk)} fromName="" toName="" />);
   }
 
   return <ol class={'tl' + (isToday ? ' is-today' : '')} ref={el => { list.current = el; animRef(el); }}>{items}</ol>;

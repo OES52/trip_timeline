@@ -1,10 +1,10 @@
 // trip-api: 여행 타임라인 정적 페이지 ↔ Apps Script 사이 프록시 (홈랩 k3s, trip 네임스페이스)
-//  GET  /api/data                 일정 데이터. 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
+//  GET  /api/data                 일정 데이터 + 시간별 비·눈(rain.mjs). 캐시 먼저 주고 오래됐으면 뒤에서 갱신 (Apps Script 콜드스타트 숨김), gzip·brotli, ETag
 //  GET  /api/events               SSE: 데이터가 바뀌면 {v} 알림 → 화면이 다시 받음 (친구 도장·도착 실시간)
 //  POST /api/call   {fn, args}    쓰기·PIN 확인. PIN은 여기서 먼저 확인 (틀리면 Apps Script까지 안 감), 레이트 리밋
 //  GET  /api/departures?date=…&order=…[&lat=…&lng=…]  지금 기준 다음 대중교통 차량 (N분 뒤, N+M분 뒤 …), 45초 캐시
 //  POST /api/hook/invalidate      Apps Script가 시트 바뀌면 부름 (X-Trip-Key)
-//  POST /api/admin  {op, ...}     관리용 시트 읽기·쓰기 (Authorization: Bearer ADMIN_KEY, 없으면 꺼짐). Apps Script Admin.js
+//  POST /api/admin  {op, ...}     관리용 시트 읽기·쓰기 (Authorization: Bearer ADMIN_KEY, 없으면 꺼짐). Apps Script Admin.js. {op:"rain"}은 비 예보 상태
 //  GET  /api/photo?u=URL[&w=160|480|960]  장소 사진을 받아 디스크에 캐시 (사설 IP 차단). w가 있으면 그 폭의 webp로 줄여서
 //  GET  /api/map/ofm/<경로>        OpenFreeMap 벡터 지도(스타일·타일·글꼴·아이콘)를 받아 디스크에 캐시
 //                                  일정 경로 주변 타일은 미리 받아둠 (prewarm). 화면은 transformRequest로 이리로 보냄
@@ -32,6 +32,7 @@ import path from 'node:path';
 import webpush from 'web-push';
 import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
+import { createRain } from './rain.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -40,6 +41,7 @@ const PORT = Number(ENV.PORT || 8080);
 const DATA_DIR = ENV.DATA_DIR || '/data';
 const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 const PUSH_FILE = path.join(DATA_DIR, 'push.json');
+const RAIN_FILE = path.join(DATA_DIR, 'rain.json');
 const PHOTO_MAX = Number(ENV.PHOTO_CACHE_MB || 500) * 1048576;
 const MAP_DIR = path.join(DATA_DIR, 'map');
 const MAP_MAX = Number(ENV.MAP_CACHE_MB || 700) * 1048576;
@@ -99,11 +101,13 @@ async function gas(method, params, body) {
 }
 
 /* ── 일정 데이터 캐시 ── */
+let rain = null;   // 아래 createRain
 const cache = { data: null, body: null, gz: null, br: null, etag: '', at: 0, inflight: null, auth: null, v: '' };
 function setData(data) {
   // _v: 내용 지문. 화면이 들고 있는 데이터와 SSE로 받은 값을 비교해서 다르면 다시 받음
   const plain = Object.assign({}, data);
   delete plain._v;
+  if (rain) plain.rain = rain.days();   // 시간별 비·눈 (타임라인 비 표시)
   const v = sha256(JSON.stringify(plain)).slice(0, 12);
   data = Object.assign(plain, { _v: v });
   const body = Buffer.from(JSON.stringify({ ok: true, result: data }));
@@ -772,6 +776,16 @@ setInterval(() => {
 }, 30000).unref();
 setInterval(() => pushTick().catch(e => log('알림 처리 오류', e.message)), 30000).unref();
 
+/* ── 시간별 비·눈 예보 (rain.mjs) ── */
+rain = createRain({
+  getData: () => cache.data,
+  onChange: () => { if (cache.data) { const at = cache.at; setData(cache.data); cache.at = at; } },   // 일정 데이터의 나이는 그대로
+  load: () => JSON.parse(fs.readFileSync(RAIN_FILE, 'utf8')),
+  save: s => fsp.writeFile(RAIN_FILE + '.tmp', JSON.stringify(s)).then(() => fsp.rename(RAIN_FILE + '.tmp', RAIN_FILE)).catch(e => log('비 예보 저장 실패', e.message)),
+  log,
+});
+setInterval(() => rain.tick().catch(e => log('비 예보 오류', e.message)), 30000).unref();
+
 /* ── 자동 도착 기록 (Dawarich 위치) ── */
 const AUTO = {
   url: String(ENV.DAWARICH_URL || ''), key: String(ENV.DAWARICH_API_KEY || ''),
@@ -881,6 +895,7 @@ async function apiAdmin(req, res) {
   const wait = limited('admin|' + ip, 60, 60000);
   if (wait) return fail(req, res, 429, '요청이 너무 많음. ' + wait + '초 뒤 다시', { 'Retry-After': String(wait) });
   const body = await readBody(req, 2 * 1048576);
+  if (body.op === 'rain') return ok(req, res, rain.info());   // 비 예보 상태 { at, error, days } (Apps Script 안 거침)
   try {
     const result = await gas('POST', null, { fn: 'admin', args: [body], key: PROXY_KEY });
     if (!ADMIN_READ.has(body.op)) { log('관리 수정', body.op, body.sheet || '', body.range || ''); refreshSoon('관리 수정'); }
