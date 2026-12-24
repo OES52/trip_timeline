@@ -87,3 +87,17 @@ export function tempAt(hours, min) {
   const x = [Math.round(min / 60), Math.floor(min / 60)].map(h => hours[h]).find(r => r && r[4] != null);
   return x ? { t: x[4], feels: x[5] == null ? null : x[5] } : null;
 }
+
+const TEMP_STEP = 3;   // 체감이 이만큼(°C) 바뀌면 다시 보여 줌
+
+/** 하루 장소들의 기온(tempAt 값, 없으면 null) → 줄에 바로 보일지. 첫 장소와, 마지막으로 보여준 체감에서 많이 바뀐 곳만 */
+export function tempShown(temps) {
+  let last = null;
+  return temps.map(x => {
+    if (!x) return false;
+    const f = x.feels ?? x.t;
+    if (last != null && Math.abs(f - last) < TEMP_STEP) return false;
+    last = f;
+    return true;
+  });
+}

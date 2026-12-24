@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rainBands, rainEvents, rainWord, tempAt } from './rain.js';
+import { rainBands, rainEvents, rainWord, tempAt, tempShown } from './rain.js';
 
 /** { 시: [mm, 확률, cm, 눈] } → 24칸 */
 const day = (set, n = 24) => Array.from({ length: n }, (_, h) => set[h] || [0, 0, 0, 0]);
@@ -106,4 +106,13 @@ test('tempAt: 도착 시각에 가까운 정각의 기온·체감', () => {
   assert.equal(tempAt([null], 0), null);
   assert.equal(tempAt(undefined, 600), null);
   assert.equal(tempAt(h, null), null);
+});
+
+test('tempShown: 하루 첫 장소와, 마지막으로 보여준 체감에서 3도 이상 바뀐 장소만', () => {
+  const t = (...feels) => tempShown(feels.map(f => (f == null ? null : { t: 9, feels: f })));
+  assert.deepEqual(t(-4, -4, 5, 5, 7, 7, 6, 4), [true, false, true, false, false, false, false, false]);
+  assert.deepEqual(t(5, 4, 3, 2, 1), [true, false, false, true, false]);   // 조금씩 식어도 쌓이면 보여 줌
+  assert.deepEqual(t(null, 5, null, 9), [false, true, false, true]);        // 예보가 없는 곳은 건너뜀
+  assert.deepEqual(tempShown([{ t: 8, feels: null }, { t: 5, feels: null }]), [true, true]);   // 체감이 없으면 기온으로
+  assert.deepEqual(tempShown([]), []);
 });

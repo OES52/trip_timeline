@@ -15,8 +15,8 @@ import { BookingButtons, ShowButton } from './Extras.jsx';
 import { bookingsFor, canShow } from '../lib/extras.js';
 import { hoursFor, warnings } from '../lib/hours.js';
 import { sunsetMin, sunriseMin } from '../lib/sun.js';
-import { rainEvents, tempAt } from '../lib/rain.js';
-import { deadlineLines } from '../lib/deadline.js';
+import { rainEvents, tempAt, tempShown } from '../lib/rain.js';
+import { deadlineLines, isUrgent } from '../lib/deadline.js';
 import { canSplit, stepRows, passFull, passLabel } from '../lib/steps.js';
 import { YEN, costText, perText } from '../lib/money.js';
 import { navUrl, fmtDist, photoUrl, PHOTO_FULL, PHOTO_SLOW } from '../lib/geo.js';
@@ -49,7 +49,7 @@ function LineBadge({ line, color }) {
 }
 
 /* ── 장소 줄 ── */
-function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop, cue, wet }) {
+function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on, simStop, cue, wet, temp, showTemp }) {
   const pl = placeOf(v, p);
   const key = vk(p);
   const name = pname(v, p);
@@ -96,7 +96,6 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
 
   const simRisk = !!(simStop && simStop.newWarns.length > 0);
   const simAp = simStop && simStop.arrive ? hmParts(simStop.arrive) : null;
-  const temp = tempAt(v.rain && v.rain[p.date], arriveMin(v, p, simStop).arr);   // 도착하는 시각의 기온
 
   return (
     <li class={'stop is-' + state + (visited ? ' is-done' : '') + (first ? ' is-first' : '') + (last ? ' is-last' : '') + (open ? ' is-open' : '') + (on ? ' is-picked' : '') + (simRisk ? ' is-sim-risk' : '')} data-wet={wet || undefined}
@@ -119,7 +118,7 @@ function Stop({ v, p, state, first, last, cIn, cOut, open, onToggle, compact, on
             : predDiff
               ? <span class={'stop-real ' + (predDiff > 0 ? 'note-late' : 'note-ok')}>예상 <span class="num"><Hm min={pred} /></span></span>
               : null)}
-          <Temp x={temp} />
+          {(showTemp || open) && <Temp x={temp} />}
         </span>
         <span class="stop-body">
           <span class="stop-n">
@@ -399,14 +398,14 @@ function RainLine({ e, where }) {
   );
 }
 
-/** 마감 선: 메모에 적은 마감 시각과 여유. 못 맞추면 빨강 (글에도 "늦음") */
-function DueLine({ d, wet }) {
+/** 마감 선: 메모에 적은 마감 시각과 여유. 못 맞추면 빨강 (글에도 "늦음"). 메모 글은 무슨 마감인지 모를 때와 장소를 펼쳤을 때(full)만 */
+function DueLine({ d, wet, full }) {
   const text = d.word + (d.text ? ', ' + d.text : '');
   return (
     <li class={'sunline dueline' + (d.late ? ' is-late' : '')} data-wet={wet || undefined} role="separator" aria-label={text + ' ' + fmtMin(d.m) + ', ' + d.note}>
       <span class="num">{d.m >= 1440 && <span class="nd">익일</span>}{hhmm(d.m)}</span>
       <span class="sun-l"><Icon name="clock" /><span><b>{d.word}</b>{d.text ? <>, <em>{d.text}</em></> : ''}</span></span>
-      <span class="mark-d">{d.note}</span>
+      {(full || d.word === '마감') && <span class="mark-d">{d.note}</span>}
     </li>
   );
 }
@@ -512,6 +511,11 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
   const rains = rainEvents(v.rain && v.rain[date], fromOrder != null && isToday ? now.min : t0 ?? 0);
   // 장소 줄 사이에 넣는 선(일출·일몰·지금·비)은 시각 순. 비 선을 지날 때마다 아래 줄들의 왼쪽 띠(wet)가 바뀜
   let wet = 0, marks = [];
+  // 기온: 하루 첫 장소와 체감이 많이 바뀌는 곳만 (나머지는 장소를 펼치면). 도착하는 시각 기준
+  const stopOf = p => (sim && sim.shift > 0 ? sim.stopMap.get(vk(p)) : null);
+  const temps = new Map(all.map(p => [vk(p), tempAt(v.rain && v.rain[date], arriveMin(v, p, stopOf(p)).arr)]));
+  const shown = tempShown([...temps.values()]);
+  const tempOn = new Set([...temps.keys()].filter((k, i) => shown[i]));
   const flush = () => {
     marks.sort((a, b) => a.m - b.m).forEach(x => { if (x.strip != null) wet = x.strip; items.push(x.draw()); });
     marks = [];
@@ -550,12 +554,13 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
 
     const sIn = v.segTo.get(key), sOut = v.segFrom.get(key);
     const state = states.get(p.order) || 'future';
-    const simStop = sim && sim.shift > 0 ? sim.stopMap.get(key) : null;
+    const simStop = stopOf(p);
     items.push(
       <Stop key={key} v={v} p={p} state={state} first={i === 0} last={i === pts.length - 1 && !(over && fromOrder == null)}
         cIn={segLine(i === 0 ? null : sIn).c} cOut={segLine(sOut).c}
         open={open.has(key)} onToggle={() => { toggle(key); pick(key, 'list'); }} compact={compact} on={!compact && !!pk && pk.key === key}
-        simStop={simStop} cue={cue && cue.order === p.order && !compact ? cue : null} wet={wet} />,
+        simStop={simStop} cue={cue && cue.order === p.order && !compact ? cue : null} wet={wet}
+        temp={temps.get(key)} showTemp={tempOn.has(key)} />,
     );
 
     // 머무는 동안 해 뜸: 장소 줄 바로 아래 (마지막 장소면 떠나는 시각이 없어도)
@@ -571,9 +576,10 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     if (pd != null) prevDep = pd;
     // 머무는 중이면 장소 줄과 이동 줄 사이에 지금 선
     if (!nowDone && sOut && pd != null && pd > now.min) { marks.push({ m: now.min, draw: () => <NowLine key="now" min={now.min} wet={wet} /> }); nowDone = true; }
-    // 메모에 적은 마감: 그 장소 줄 바로 아래
-    deadlineLines(p, Object.assign({ past: state === 'past', now: isToday && !simStop ? now.min : null }, arriveMin(v, p, simStop))).forEach(d => {
-      marks.push({ m: d.m, draw: () => <DueLine key={'due' + key + d.m} d={d} wet={wet} /> });
+    // 메모에 적은 마감: 그 장소 줄 바로 아래. 여유가 많으면 장소를 펼쳤을 때만
+    const past = state === 'past';
+    deadlineLines(p, Object.assign({ past, now: isToday && !simStop ? now.min : null }, arriveMin(v, p, simStop))).forEach(d => {
+      if (open.has(key) || isUrgent(d, past)) marks.push({ m: d.m, draw: () => <DueLine key={'due' + key + d.m} d={d} wet={wet} full={open.has(key)} /> });
     });
     // 머무는 동안 비가 시작·바뀜·그침
     if (pa != null) markRain(m => (pd != null && m < pd) || (i === 0 && m <= pa), () => pname(v, p) + '에 있을 때');

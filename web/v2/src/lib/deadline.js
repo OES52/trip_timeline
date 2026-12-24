@@ -71,20 +71,25 @@ export function deadlineLines(p, { arr, done, past, now }) {
   return fit(p.memo, arr).map(d => {
     const unknown = !done && (past || (now != null && now > d.m && arr <= d.m));   // 마감이 지났는데 왔는지 모름
     const left = d.m - (done || now == null ? arr : Math.max(arr, now));
-    if (unknown) return Object.assign({ text: '', late: false }, d);
+    if (unknown) return Object.assign({ text: '', late: false, left }, d);
     const text = done
       ? (left > 0 ? fmtDur(left) + ' 전에 도착함' : left === 0 ? '딱 맞춰 도착함' : fmtDur(-left) + ' 늦게 도착함')
       : (left > 0 ? fmtDur(left) + ' 여유' : left === 0 ? '여유 없음' : fmtDur(-left) + ' 늦음');
-    return Object.assign({ text, late: left < 0 }, d);
+    return Object.assign({ text, late: left < 0, left }, d);
   });
 }
 
+const URGENT = 60;   // 여유가 이만큼(분) 이하면 보여 줌
+
+/** 지금 신경 쓸 마감인지: 여유가 1시간 이하이거나 늦음. 떠난 곳과, 지났는데 왔는지 모르는 곳은 아님 */
+export const isUrgent = (d, past) => !past && !!d.text && d.left <= URGENT;
+
 /**
- * 오늘 화면 카드에 띄울 마감 하나. 없으면 null
+ * 오늘 화면 카드에 띄울 마감 하나. 없으면 null (isUrgent인 것만)
  *  가는 곳: 도착 예상(eta) 기준 여유 / 지금 있는 곳(here): 마감까지 남은 시간. 도착했으면 입장·도착 마감은 끝난 일
  */
 export function deadlineCue(p, { eta, here, now, arrived }) {
-  if (!here) return deadlineLines(p, { arr: eta, now }).find(x => x.text) || null;
-  const d = fit(p.memo, toMin(p.arrive) ?? now).find(x => x.m > now && !(arrived && /^(입장|도착) 마감$/.test(x.word)));
+  if (!here) return deadlineLines(p, { arr: eta, now }).find(x => isUrgent(x)) || null;
+  const d = fit(p.memo, toMin(p.arrive) ?? now).find(x => x.m > now && x.m - now <= URGENT && !(arrived && /^(입장|도착) 마감$/.test(x.word)));
   return d ? Object.assign({ text: fmtDur(d.m - now) + ' 남음', late: false }, d) : null;
 }
