@@ -2,9 +2,9 @@
 //  누르면 바로 화면에 반영(ops에 넣음)하고 뒤에서 차례로 서버에 보냄. 연결이 안 되면 폰에 뒀다가 연결되면 보냄
 //  PIN은 폰에만 두고(v1과 같은 키) 보낼 때 붙임. 대기열에는 PIN을 넣지 않음
 import { batch, signal, effect, untracked } from '@preact/signals';
-import { ops, raw, user, users, userId, view, refresh, sync, sendState, dialog, showToast, nt, stampFx } from './store.js';
+import { ops, raw, user, users, userId, view, refresh, markWritten, sync, sendState, dialog, showToast, nt, stampFx } from './store.js';
 import { call, ApiError } from './api.js';
-import { kv, getPin, setPin } from './cache.js';
+import { kv, getPin, setPin, writeCache } from './cache.js';
 import { nextBatch, applyResult, failureKind, retryDelay, clockNow } from '../lib/ops.js';
 import { vk, pname, isVisited, arrivedRaw, arrivedAt, departedAt } from '../lib/trip.js';
 import { tokyoNow } from '../lib/time.js';
@@ -81,6 +81,9 @@ export async function flush(ask) {
           drop(b.ids);
           sendError.value = null;
         });
+        markWritten();
+        // 대기열에서 빼기 전에 폰 저장본에 먼저 넣음: 바로 앱을 닫고 인터넷 없이 다시 열어도 남아 있게
+        if (raw.value) await writeCache(raw.value, sync.value.savedAt);
         persist();
       } catch (e) {
         const status = e instanceof ApiError ? e.status : 0;

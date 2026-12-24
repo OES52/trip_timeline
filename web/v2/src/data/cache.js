@@ -37,9 +37,10 @@ export async function readCache() {
   } catch (e) { return null; }
 }
 
-export async function writeCache(data) {
+/** @param at 저장본에 적을 시각 글 (없으면 지금). 받은 내용에 기록만 더해 다시 저장할 때는 받은 시각 그대로 */
+export async function writeCache(data, at) {
   const d = new Date();
-  const savedAt = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  const savedAt = at || (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
   try { await tx('readwrite', s => s.put(JSON.stringify({ savedAt, data }), CACHE_KEY)); } catch (e) { /* 저장 공간 없으면 무시 */ }
   return savedAt;
 }
