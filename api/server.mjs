@@ -35,7 +35,8 @@ import { toMin, dayStart, dayDelay, editDates } from './trip.mjs';
 import { fetchPoints, createAutoArrive, toggleState, DEFAULT_STATE } from './arrive.mjs';
 import { createRain } from './rain.mjs';
 import { viewFor, withoutBookings } from './view.mjs';
-import { ownSpendKey } from './spend.mjs';
+import { ownSpendKey, patchSpend } from './spend.mjs';
+import { createRefresher } from './refresh.mjs';
 
 const ENV = process.env;
 const APPS_SCRIPT_URL = ENV.APPS_SCRIPT_URL || '';
@@ -105,7 +106,7 @@ async function gas(method, params, body) {
 
 /* ── 일정 데이터 캐시 ── */
 let rain = null;   // 아래 createRain
-const cache = { data: null, full: null, guest: null, at: 0, inflight: null, auth: null, v: '' };
+const cache = { data: null, full: null, guest: null, at: 0, auth: null, v: '' };
 /** 보낼 준비가 된 응답 (압축해 둠) */
 function pack(data) {
   const body = Buffer.from(JSON.stringify({ ok: true, result: data }));
@@ -145,32 +146,25 @@ function apiEvents(req, res) {
 }
 // 프록시·게이트웨이가 놀고 있는 연결을 끊지 않게 25초마다 빈 줄
 setInterval(() => { for (const res of sse) res.write(': ping\n\n'); }, 25000).unref();
-function refresh(reason) {
-  if (cache.inflight) return cache.inflight;
-  const t0 = Date.now();
-  cache.inflight = (async () => {
-    try {
-      const [data, auth] = await Promise.all([
-        gas('GET', { api: 'data', key: PROXY_KEY }),
-        gas('GET', { api: 'auth', key: PROXY_KEY }).catch(e => { log('auth 실패', e.message); return cache.auth; }),
-      ]);
-      setData(data);
-      if (auth) cache.auth = auth;
-      setTimeout(() => prewarm('데이터 갱신'), 5000);
-      log('데이터 갱신', reason || '', (Date.now() - t0) + 'ms', Math.round(cache.full.body.length / 1024) + 'KB → br ' + Math.round(cache.full.br.length / 1024) + 'KB');
-      return data;
-    } finally {
-      cache.inflight = null;
-    }
-  })();
-  return cache.inflight;
-}
-// 쓰기 직후·시트 수정 알림: 여러 번 와도 1.5초 모아서 한 번
-let refreshTimer = null;
-function refreshSoon(reason) {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => refresh(reason).catch(e => log('갱신 실패', e.message)), 1500);
-}
+const { refresh, soon: refreshSoon, wrote } = createRefresher({
+  read: async reason => {
+    const t0 = Date.now();
+    const [data, auth] = await Promise.all([
+      gas('GET', { api: 'data', key: PROXY_KEY }),
+      gas('GET', { api: 'auth', key: PROXY_KEY }).catch(e => { log('auth 실패', e.message); return cache.auth; }),
+    ]);
+    if (auth) cache.auth = auth;
+    log('시트에서 받음', reason || '', (Date.now() - t0) + 'ms');
+    return data;
+  },
+  has: () => !!cache.data,
+  take: data => {
+    setData(data);
+    setTimeout(() => prewarm('데이터 갱신'), 5000);
+    log('데이터 갱신', Math.round(cache.full.body.length / 1024) + 'KB → br ' + Math.round(cache.full.br.length / 1024) + 'KB');
+  },
+  onError: e => log('갱신 실패', e.message),
+});
 
 /* ── HTTP 도우미 ── */
 function clientIp(req) {
@@ -280,10 +274,8 @@ async function apiCall(req, res) {
       // 결과로 바로 캐시를 고쳐서 친구 화면에 즉시 알림 → 그 뒤 Apps Script에서 한 번 더 받아 맞춤
       if ((body.fn === 'editPlan' || body.fn === 'replanDay') && result && result.points) setData(result);
       if (body.fn === 'editPlan') forgetDays(editDates(args));
-      else {
-        patchRecords(body.fn, user, result);
-        refreshSoon(body.fn);
-      }
+      else patchRecords(body.fn, user, result, args);
+      wrote(body.fn);
     }
     ok(req, res, result);
   } catch (e) {
@@ -294,12 +286,12 @@ async function apiCall(req, res) {
 }
 
 // 쓰기 결과(그 사용자 기록 전체)를 캐시에 반영
-function patchRecords(fn, user, result) {
+function patchRecords(fn, user, result, args) {
   if (!cache.data || !result || typeof result !== 'object') return;
   const d = Object.assign({}, cache.data);
   if (fn === 'setVisitedMany' || fn === 'setVisited') d.visitedBy = Object.assign({}, d.visitedBy, { [user]: result });
   else if (fn === 'setArrived') d.arrivedBy = Object.assign({}, d.arrivedBy, { [user]: result });
-  else if (fn === 'setSpend') d.spend = result;
+  else if (fn === 'setSpend') d.spend = patchSpend(d.spend, args[0], result);
   else if (fn === 'setTodo') d.todos = result;
   else return;
   setData(d);

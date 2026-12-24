@@ -7,3 +7,11 @@ export function ownSpendKey(users, user, key) {
   const owner = (users || []).find(u => u.canEdit);
   return !owner || owner.id === user ? base : base + '@' + user;
 }
+
+/** 쓰기 결과(지출 전체)에서 방금 쓴 줄만 반영. 둘이 동시에 적으면 답이 뒤바뀌어 올 수 있어서 전체를 바꾸면 남의 기록이 잠깐 사라짐 */
+export function patchSpend(spend, key, result) {
+  const out = Object.assign({}, spend);
+  if (result[key]) out[key] = result[key];
+  else delete out[key];
+  return out;
+}

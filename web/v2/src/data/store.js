@@ -112,14 +112,17 @@ export function load() {
   return loading;
 }
 
-let pulling = false, again = false;
+let pulling = false, again = false, writes = 0;
+/** 기록이나 일정 조정이 서버에 들어간 뒤 부름. 그 전에 받기 시작한 내용은 옛것이라 버리고 다시 받음 */
+export function markWritten() { writes += 1; }
 /** 서버에서 최신 데이터 받기 */
 export async function refresh() {
   if (pulling) { again = true; return; }
   pulling = true;
-  const id = userId.value, pin = id ? getPin(id) : '';
+  const id = userId.value, pin = id ? getPin(id) : '', at = writes;
   try {
     const data = await fetchData(id, pin);
+    if (at !== writes) { again = true; return; }
     raw.value = data;
     const savedAt = await writeCache(data);
     sync.value = { kind: 'fresh', savedAt, message: '' };
