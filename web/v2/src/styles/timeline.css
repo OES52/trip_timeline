@@ -191,6 +191,21 @@
 .sunline.is-first .sun-l .ic { color: var(--seal); }
 .sunline.is-first .sun-l::after { height: 2px; background: linear-gradient(90deg, var(--seal), transparent); }
 
+/* ── 비·눈 선 + 왼쪽 띠 (RainLine, 줄마다 data-wet 1~5: 셀수록 진함. 세기는 선의 글에도 있음) ── */
+.tl > .rainline { padding-block: var(--s1); }
+.rainline::before { grid-row: 1 / span 2; margin-block: calc(var(--s1) * -1); }
+.rainline .sun-l b { font-weight: 700; color: var(--ink); }
+.rainline .sun-l .ic { color: var(--info); }
+.rainline .sun-l > span:not(.ic) { white-space: normal; }
+.rain-d { grid-column: 3 / 5; grid-row: 2; padding-left: 22px; line-height: 1.45; }
+.tl > li[data-wet]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: color-mix(in srgb, var(--info) var(--wet), transparent); }
+.tl > li[data-wet="1"] { --wet: 40%; }
+.tl > li[data-wet="2"] { --wet: 60%; }
+.tl > li[data-wet="3"] { --wet: 80%; }
+.tl > li[data-wet="4"] { --wet: 100%; }
+.tl > li[data-wet="5"] { --wet: 100%; }
+.tl > li[data-wet="5"]::after { width: 6px; }
+
 /* ── 기록 버튼 (도착·일정 종료·도장·지출) ── */
 .rec { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .btn-seal { color: #fff; background: var(--seal); }   /* 찍은 도장: 인주색 */
