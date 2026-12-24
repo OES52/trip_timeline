@@ -4,7 +4,7 @@ import { sync, refresh, user, view, showToast, askConfirm } from '../data/store.
 import { failed, retryFailed, clearFailed } from '../data/records.js';
 import { vk, pname } from '../lib/trip.js';
 import { YEN } from '../lib/money.js';
-import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep, stopPrep } from '../data/offline.js';
+import { appSaved, storage, prep, prepared, readStorage, countPrepared, runPrep, stopPrep, clearPrepared } from '../data/offline.js';
 import { pushState, pushInfo, readPush, pushOn, pushOff, pushTest } from '../data/push.js';
 import { geoState, askOn, setAskOn, startGeo } from '../data/location.js';
 import { autoArrive, autoBusy, readAutoArrive, setAutoArriveOn } from '../data/autoArrive.js';
@@ -254,10 +254,11 @@ function AutoArriveSet() {
   );
 }
 
-/** 인터넷 없이 보기: 앱 화면 저장 상태 + 지도·사진 미리 받기 */
+/** 인터넷 없이 보기: 앱 화면 저장 상태 + 지도·사진 미리 받기, 지우기 */
 function OfflineSet() {
   useEffect(() => { readStorage(); countPrepared(); }, []);
   const p = prep.value, c = prepared.value, st = storage.value;
+  const [wiping, setWiping] = useState(false);
   const start = async () => {
     const r = await runPrep();
     if (!r) return;
@@ -266,6 +267,19 @@ function OfflineSet() {
       : '미리 받기 끝. 인터넷 없이도 지도와 사진이 보임');
   };
   const all = c && c.map === c.mapAll && c.photo === c.photoAll;
+  const some = c && (c.map > 1 || c.photo > 0);   // 세는 동안 지도 목록 하나는 늘 저장되므로 1은 빈 것
+  const ask = () => askConfirm({
+    title: '받은 지도·사진 지우기',
+    body: '예약 티켓 그림도 같이 지워짐. 일정과 기록은 그대로 남음. '
+      + (navigator.onLine === false ? '지금 인터넷이 안 돼서, 지우면 연결될 때까지 지도와 사진이 안 보임' : '인터넷이 되면 다시 받을 수 있음'),
+    ok: '지도·사진 지우기',
+    onOk: async () => {
+      setWiping(true);
+      try { if (await clearPrepared()) showToast('받은 지도와 사진을 지움'); }
+      catch (e) { showToast('다 못 지움. 다시 누르면 남은 것을 지움'); }
+      setWiping(false);
+    },
+  });
   return (
     <section class="set" aria-labelledby="set-off">
       <h3 id="set-off" class="set-h">인터넷 없이 보기</h3>
@@ -286,9 +300,10 @@ function OfflineSet() {
         <>
           <p class="set-note">일정 주변 지도와 장소 사진을 이 폰에 저장. 와이파이에서 권장</p>
           <div class="set-btns">
-            <button type="button" class={'btn btn-sm ' + (all ? 'btn-plate' : 'btn-exit')} disabled={!('caches' in window)} onClick={start}>
+            <button type="button" class={'btn btn-sm ' + (all ? 'btn-plate' : 'btn-exit')} disabled={!('caches' in window) || wiping} onClick={start}>
               <Icon name="down" />{all ? '다시 확인하기' : '지도·사진 미리 받기'}
             </button>
+            {some && <button type="button" class="btn btn-quiet btn-sm btn-danger" disabled={wiping} onClick={ask}>{wiping ? '지우는 중' : '지우기'}</button>}
           </div>
         </>
       )}

@@ -1,8 +1,9 @@
-// 오프라인: 서비스 워커 등록, 저장 공간, "오프라인 준비"(지도·사진 미리 받기)
+// 오프라인: 서비스 워커 등록, 저장 공간, "오프라인 준비"(지도·사진 미리 받기, 지우기)
 import { signal } from '@preact/signals';
 import { view, dialog } from './store.js';
 import { tripTiles, glyphPaths } from '../lib/tiles.js';
 import { photoUrl, PHOTO_THUMB, PHOTO_FULL } from '../lib/geo.js';
+import { makePrep, emptyBox } from '../lib/prep.js';
 
 const OFM = '/api/map/ofm/';
 const MAP_CACHE = 'trip2-map', PHOTO_CACHE = 'trip-photos-v1';
@@ -115,37 +116,31 @@ export async function countPrepared() {
   prepared.value = { map, mapAll: p.map.length, photo, photoAll: p.photos.length, estMB: Math.round((p.tileCount * TILE_KB) / 1024) };
 }
 
+const prepper = makePrep(x => { prep.value = x; });
+
 /** 미리 받기 시작. 이미 받은 건 건너뜀. 서비스 워커가 받아 가며 저장함 */
 export async function runPrep() {
-  if (prep.value) return;
+  if (prepper.busy()) return null;
   askPersist();
-  const p = await plan();
-  const mc = await caches.open(MAP_CACHE), pc = await caches.open(PHOTO_CACHE);
-  const jobs = p.map.map(u => [u, mc]).concat(p.photos.map(u => [u, pc]));
-  const st = { done: 0, total: jobs.length, fail: 0, stop: false };
-  prep.value = Object.assign({}, st);
-  let i = 0;
-  const worker = async () => {
-    while (i < jobs.length && !st.stop) {
-      const [u, c] = jobs[i++];
-      try {
-        if (!(await c.match(u))) {
-          const r = await fetch(u);
-          if (!r.ok) st.fail++;
-          else if (!navigator.serviceWorker || !navigator.serviceWorker.controller) await c.put(u, r);   // 서비스 워커가 아직 없으면 직접 저장
-        }
-      } catch (e) { st.fail++; }
-      st.done++;
-      if (st.done % 5 === 0 || st.done === st.total) prep.value = Object.assign({}, st);
-    }
-  };
-  await Promise.all([1, 2, 3, 4].map(worker));
-  const result = { stopped: st.stop, fail: st.fail };
-  prep.value = null;
+  const [mc, pc] = await Promise.all([caches.open(MAP_CACHE), caches.open(PHOTO_CACHE)]);
+  const r = await prepper.run(
+    async () => { const p = await plan(); return p.map.map(u => [u, mc]).concat(p.photos.map(u => [u, pc])); },
+    async ([u, c]) => {
+      if (await c.match(u)) return true;
+      const res = await fetch(u);
+      if (res.ok && !(navigator.serviceWorker && navigator.serviceWorker.controller)) await c.put(u, res);   // 서비스 워커가 아직 없으면 직접 저장
+      return res.ok;
+    });
   await Promise.all([countPrepared(), readStorage()]);
-  return result;
+  return r;
 }
 
-export function stopPrep() {
-  if (prep.value) prep.value = Object.assign(prep.value, { stop: true });
+export const stopPrep = () => prepper.stop();
+
+/** 받아 둔 지도와 사진(예약 티켓 그림 포함)을 이 폰에서 지움. 앱 화면, 일정, 기록은 그대로. 받는 중이면 안 지우고 false */
+export async function clearPrepared() {
+  if (prepper.busy()) return false;
+  await Promise.all([MAP_CACHE, PHOTO_CACHE].map(async n => emptyBox(await caches.open(n))));
+  await Promise.all([countPrepared(), readStorage()]);
+  return true;
 }
