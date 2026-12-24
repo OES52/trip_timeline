@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { view, dialog, closeDialog, ocrOpen, tn } from '../data/store.js';
 import { verifyPin, flush, saveSpend, saveArrival } from '../data/records.js';
-import { vk, pname, arrivedAt, departedAt, planPerYen, dayPoints, recordDiff, REPLAN_MIN, ETC, etcPoint } from '../lib/trip.js';
+import { vk, pname, arrivedAt, departedAt, planPerYen, dayPoints, recordDiff, REPLAN_MIN, ETC } from '../lib/trip.js';
 import { canEdit, editing, replanDay } from '../data/edit.js';
 import { parseAmount } from '../lib/ops.js';
 import { YEN, WON } from '../lib/money.js';
@@ -12,6 +12,7 @@ import { Sheet } from './Sheet.jsx';
 import { Icon } from './Icon.jsx';
 import { RollingNum } from './RollingNum.jsx';
 import { AddStopSheet, MoveDaySheet } from './ReorderSheets.jsx';
+import { EtcSheet } from './EtcSheet.jsx';
 
 /** 4칸 숫자 입력 (PIN · 접속 코드 공용). 4자리 채우면 즉시 onComplete, 일반 코드 전환 가능 */
 export function PinSlots({ label, value, onChange, onComplete, disabled, invalid, errId, inputRef }) {
@@ -180,7 +181,7 @@ function SpendSheet({ v, p, prefillYen }) {
   const diffPlan = planYen != null && finalYen > 0 ? finalYen - planYen : null;
 
   return (
-    <Sheet title={p.order === ETC ? '기타 지출 (' + p.date.slice(5).split('-').map(Number).join('/') + ')' : pname(v, p) + ' 지출'} onClose={closeDialog}>
+    <Sheet title={pname(v, p) + ' 지출'} onClose={closeDialog}>
       <form class="form" onSubmit={submit} novalidate>
         <label class="field">
           <span>쓴 돈 (엔)</span>
@@ -332,9 +333,10 @@ export function Dialogs() {
     );
   }
   const etcSuffix = '#' + ETC;
-  const p = d.kind === 'spend' && d.key && d.key.endsWith(etcSuffix)
-    ? etcPoint(d.key.slice(0, -etcSuffix.length))
-    : v.points.find(x => vk(x) === d.key);
+  if (d.kind === 'spend' && d.key && d.key.endsWith(etcSuffix)) {
+    return canEdit() ? <EtcSheet key={d.key} v={v} date={d.key.slice(0, -etcSuffix.length)} /> : null;
+  }
+  const p = v.points.find(x => vk(x) === d.key);
   if (!p) return null;
   if (d.kind === 'addStop' || d.kind === 'moveDay') {
     if (!canEdit()) return null;

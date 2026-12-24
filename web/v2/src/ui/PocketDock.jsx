@@ -4,10 +4,12 @@
 import { useState } from 'preact/hooks';
 import { view, tn, nowMs, route, go, dockOpen, wrappedOpen, compassOpen, ocrOpen, openDialog, showPlace, miniBoardHidden, setMiniBoardHidden } from '../data/store.js';
 import { canRecord } from '../data/records.js';
-import { phase, nowNext, remainMin, nightRide, pname, vk, dayPoints, segRides, tripRange } from '../lib/trip.js';
+import { canEdit } from '../data/edit.js';
+import { phase, nowNext, remainMin, nightRide, pname, vk, dayPoints, segRides, tripRange, etcKey } from '../lib/trip.js';
 import { dayRouteLegs, buildLegDetail } from '../lib/routeView.js';
 import { lodgings, canShow } from '../lib/extras.js';
 import { passport } from '../lib/passport.js';
+import { YEN } from '../lib/money.js';
 import { navUrl } from '../lib/geo.js';
 import { toMin, fmtDur, hmParts, splitSec, dayLabel } from '../lib/time.js';
 import { haptic, playSound, BOARD_SKINS, boardSkin, setBoardSkin } from '../lib/fx.js';
@@ -117,6 +119,7 @@ export function PocketHub() {
   const ps = open ? passport(v) : null;
   const range = open ? tripRange(v) : null;
   const can = canRecord();
+  const etc = v.spend[etcKey(activeDate)];
   const skin = boardSkin.value;
   const miniOn = !miniBoardHidden.value;
 
@@ -143,10 +146,17 @@ export function PocketHub() {
           {ctxText && <p class="dock-ctx">{ctxText}</p>}
 
           <div class="dock-grid" role="group" aria-label="빠른 도구">
+            {canEdit() && (
+              <button type="button" class="dock-tile is-spend is-wide" onClick={() => { haptic('tap'); close(); openDialog({ kind: 'spend', key: etcKey(activeDate) }); }}>
+                <span class="dock-ic"><Icon name="bag" /></span>
+                <b>편의점·간식 지출</b>
+                <span>{dayLabel(activeDate)}{etc ? ' · 지금까지 ' + YEN(etc.amount) : ' · 금액만 넣으면 됨'}</span>
+              </button>
+            )}
             <button type="button" class="dock-tile is-spend" disabled={!can || !spendTarget}
               onClick={() => { haptic('tap'); close(); openDialog({ kind: 'spend', key: vk(spendTarget) }); }}>
               <span class="dock-ic"><Icon name="wallet" /></span>
-              <b>3초 지출 입력</b>
+              <b>장소 지출 입력</b>
               <span>{spendTarget ? pname(v, spendTarget) : '일정 없음'}</span>
             </button>
 

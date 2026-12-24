@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DragGesture } from '@use-gesture/vanilla';
 import { view, tn, day, go, pick, planView, setPlanView, openDialog } from '../data/store.js';
-import { canRecord } from '../data/records.js';
+import { canEdit } from '../data/edit.js';
 import { dayLabel } from '../lib/time.js';
 import { dayCity, dayRoute, dayPoints, dayBudget, etcKey, dayFare, dayWalk, isVisited, weatherTips, weatherFx, wxLine, wxTempText, wxWetParts } from '../lib/trip.js';
 import { simulateDayDelay } from '../lib/delaySim.js';
@@ -120,7 +120,7 @@ function DayTicket({ v, date }) {
   if (fare.sum > 0) figs.push(['교통비 1인', YEN(fare.sum)]);
   if (walk) figs.push(['걷기', walk.km.toFixed(1) + 'km', walk.many ? 'due' : '']);
   if (b.has) figs.push(['실제 지출', YEN(b.actualYen), b.deltaYen > 0 ? 'due' : '']);
-  const canEtc = canRecord();
+  const canEtc = canEdit();   // 일정을 고칠 수 있는 사람만 (돈을 적는 사람 하나)
   if (!figs.length && !canEtc) return null;
   const notes = [];
   if (v.rate && b.effWon > 0) notes.push('원화로는 ' + WON(b.effWon) + ' (환율 ' + v.rate + ')');
@@ -157,8 +157,8 @@ function DayTicket({ v, date }) {
       {canEtc && (
         <p class="ticket-etc">
           <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'spend', key: etcKey(date) })}
-            aria-label={etc ? '기타 지출 ' + YEN(etc.amount) + ', 고치기' : '장소 없는 기타 지출 기록'}>
-            <Icon name="wallet" />{etc ? <>기타 지출 <span class="num">{YEN(etc.amount)}</span></> : '기타 지출'}
+            aria-label={etc ? '편의점·간식 지출 ' + YEN(etc.amount) + ', 더하거나 고치기' : '편의점·간식 지출 적기'}>
+            <Icon name="wallet" />{etc ? <>편의점·간식 <span class="num">{YEN(etc.amount)}</span></> : '편의점·간식'}
           </button>
         </p>
       )}

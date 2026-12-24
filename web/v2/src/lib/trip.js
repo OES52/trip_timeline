@@ -480,11 +480,12 @@ export function daySpend(v, date) {
   return { total, paid, left: total - paid };
 }
 
-/** 장소 없는 기타 지출: 날짜마다 한 칸, 키 "날짜#기타" */
+/** 장소 없는 지출(편의점 등): 날짜마다 한 칸, 키 "날짜#기타". 그 안의 하나하나는 etc.js */
 export const ETC = '기타';
+export const ETC_NAME = '편의점·간식';
 export const etcKey = date => date + '#' + ETC;
 /** 기타 지출 입력 창·저장에 쓰는 가짜 장소 (vk가 etcKey와 같음) */
-export const etcPoint = date => ({ date, order: ETC, place: '기타', placeKey: '' });
+export const etcPoint = date => ({ date, order: ETC, place: ETC_NAME, placeKey: '' });
 
 /**
  * 그날 예산 (실제 지출 반영). 장소를 예산 번호(없으면 장소 키)로 묶은 단위마다

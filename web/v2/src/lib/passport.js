@@ -1,5 +1,5 @@
 // 기록 화면 로직 (순수): 여권 도장, 금박, 하루 영수증, 여행 전체 돈 요약
-import { vk, isVisited, arrivedAt, pname, placeOf, dayPoints, dayRoute, dayFare, dayWalk, planPerYen, dayBudget, etcKey } from './trip.js';
+import { vk, isVisited, arrivedAt, pname, placeOf, dayPoints, dayRoute, dayFare, dayWalk, planPerYen, dayBudget, etcKey, ETC_NAME } from './trip.js';
 
 /** 장소 종류별 도장 잉크 (여권 종이 위에서 4.5:1 이상) */
 export const INK = { '숙소': '#5B3FA8', '식당': '#B23A0E', '카페': '#6E4E3C', '관광지': '#1D4ED8', '쇼핑': '#B0185A', '교통': '#3F4B5E', '기타': '#5A606B' };
@@ -125,6 +125,8 @@ export function receipt(v, date, nt, userId) {
     const sp = v.spend[vk(p)];
     return { key: vk(p), time: arrivedAt(v, p) || p.arrive || '', name: pname(v, p), done: isVisited(v, p), stamp: stampable(v, p), amount: sp ? Number(sp.amount) || 0 : null, memo: sp && sp.memo ? sp.memo : '' };
   });
+  const etc = v.spend[etcKey(date)];
+  if (etc) items.push({ key: etcKey(date), time: '', name: ETC_NAME, done: false, stamp: false, amount: Number(etc.amount) || 0, memo: etc.memo || '', etc: true });
   const stampItems = items.filter(x => x.stamp);
   const fare = dayFare(v, date).sum;
   const spent = items.reduce((a, x) => a + (x.amount || 0), 0);
@@ -183,6 +185,8 @@ export function spendByCategory(v) {
       const pl = placeOf(v, p);
       add((pl && pl.type) || '기타', sp.amount);
     });
+    const etc = v.spend[etcKey(d)];
+    if (etc) add('기타', etc.amount);
   });
   const total = Object.values(sums).reduce((a, b) => a + b, 0);
   const items = Object.keys(sums)
