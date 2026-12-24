@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rainBands, rainEvents, rainWord } from './rain.js';
+import { rainBands, rainEvents, rainWord, tempAt } from './rain.js';
 
 /** { 시: [mm, 확률, cm, 눈] } → 24칸 */
 const day = (set, n = 24) => Array.from({ length: n }, (_, h) => set[h] || [0, 0, 0, 0]);
@@ -94,4 +94,16 @@ test('rainEvents: 이미 지난 시간의 양은 "최대"에 안 넣고, 정각�
   assert.deepEqual(brief(rainEvents(h, 600)).slice(0, 1), [[600, '비 오는 중', '약한 비 · 1시간 최대 1.2mm · 확률 80%', 2]]);
   assert.equal(rainEvents(h, 480)[0].title, '비 시작');
   assert.equal(rainEvents(day({ 8: [2, 90, 0, 0], 9: [0, 40, 0, 0] }), 540)[0].title, '비 그칠 수도 있음');
+});
+
+test('tempAt: 도착 시각에 가까운 정각의 기온·체감', () => {
+  const h = Array.from({ length: 24 }, (_, i) => [0, 0, 0, 0, i, i - 5]);
+  assert.deepEqual(tempAt(h, 13 * 60 + 20), { t: 13, feels: 8 });
+  assert.deepEqual(tempAt(h, 15 * 60 + 45), { t: 16, feels: 11 });
+  assert.deepEqual(tempAt(h, 23 * 60 + 50), { t: 23, feels: 18 });   // 24시 칸이 없으면 23시 값
+  assert.deepEqual(tempAt([[0, 0, 0, 0, 8, null]], 0), { t: 8, feels: null });
+  assert.equal(tempAt([[0, 0, 0, 0]], 0), null);   // 기온이 없던 때 저장한 값
+  assert.equal(tempAt([null], 0), null);
+  assert.equal(tempAt(undefined, 600), null);
+  assert.equal(tempAt(h, null), null);
 });

@@ -18,12 +18,12 @@ const DATA = {
 };
 const spotAt = (plan, date, h) => { const s = plan.spots[plan.days[date][h]]; return [s.lat, s.lng]; };
 
-/** Open-Meteo 응답 흉내: from 날짜 0시부터 n시간. set = { "2026-12-25T15:00": [mm, 확률, 적설, 기온] } */
+/** Open-Meteo 응답 흉내: from 날짜 0시부터 n시간. set = { "2026-12-25T15:00": [mm, 확률, 적설, 기온, 체감] } */
 function omReply(from, n, set = {}) {
   const t0 = Date.parse(from + 'T00:00:00Z');
   const time = Array.from({ length: n }, (_, i) => new Date(t0 + i * 3600000).toISOString().slice(0, 16));
   const col = (k, d) => time.map(t => (set[t] ? set[t][k] : d));
-  return { hourly: { time, precipitation: col(0, 0), precipitation_probability: col(1, 0), snowfall: col(2, 0), temperature_2m: col(3, 8) } };
+  return { hourly: { time, precipitation: col(0, 0), precipitation_probability: col(1, 0), snowfall: col(2, 0), temperature_2m: col(3, 8), apparent_temperature: time.map(t => (set[t] && set[t][4] != null ? set[t][4] : 5)) } };
 }
 
 test('rainPlan: 시간마다 그때 있을 곳, 이동 중이면 가까운 쪽', () => {
@@ -60,6 +60,7 @@ test('rainUrl: 여러 곳을 한 번에, 자정 값 때문에 하루 더 (예보
   assert.equal(u.searchParams.get('start_date'), '2026-12-25');
   assert.equal(u.searchParams.get('end_date'), '2026-12-27');
   assert.equal(u.searchParams.get('timezone'), 'Asia/Tokyo');
+  assert.ok(u.searchParams.get('hourly').split(',').includes('apparent_temperature'));
   const last = rainPlan({ tzOffsetMin: 540, points: [P('2027-01-09', 1, '9:00', '10:00', KYOTO)] }, NOW);
   assert.equal(new URL(rainUrl(last, NOW, 540)).searchParams.get('end_date'), '2027-01-09');
 });
@@ -68,9 +69,19 @@ test('rainDays: 15:00 값은 14시 칸 (Open-Meteo는 앞선 한 시간 합)', (
   const plan = rainPlan({ tzOffsetMin: 540, points: [P('2026-12-25', 1, '9:00', '20:00', KYOTO)] }, NOW);
   const days = rainDays(plan, omReply('2026-12-25', 48, { '2026-12-25T15:00': [1.23, 80, 0, 7], '2026-12-26T00:00': [0.4, 55, 0, 6] }));
   const d = days['2026-12-25'];
-  assert.deepEqual(d[13], [0, 0, 0, 0]);
-  assert.deepEqual(d[14], [1.2, 80, 0, 0]);
-  assert.deepEqual(d[23], [0.4, 55, 0, 0]);   // 다음 날 0시 값
+  assert.deepEqual(d[13], [0, 0, 0, 0, 8, 5]);
+  assert.deepEqual(d[14], [1.2, 80, 0, 0, 8, 5]);
+  assert.deepEqual(d[23], [0.4, 55, 0, 0, 8, 5]);   // 다음 날 0시 값
+});
+
+test('rainDays: 기온·체감은 그 시각 값이라 15:00 값은 15시 칸, 정수로', () => {
+  const plan = rainPlan({ tzOffsetMin: 540, points: [P('2026-12-25', 1, '9:00', '20:00', KYOTO)] }, NOW);
+  const d = rainDays(plan, omReply('2026-12-25', 48, { '2026-12-25T15:00': [0, 0, 0, 1.6, -2.6] }))['2026-12-25'];
+  assert.deepEqual(d[14].slice(4), [8, 5]);
+  assert.deepEqual(d[15].slice(4), [2, -3]);
+  const none = omReply('2026-12-25', 48);
+  delete none.hourly.apparent_temperature;
+  assert.deepEqual(rainDays(plan, none)['2026-12-25'][15].slice(4), [8, null]);
 });
 
 test('rainDays: 시간마다 그때 있을 곳의 값', () => {
@@ -203,4 +214,15 @@ test('createRain: 관리용 상태 (받은 시각, 마지막 오류)', async () 
   await rain.tick();
   assert.equal(rain.info().at, NOW);
   assert.match(rain.info().error, /500/);
+});
+
+test('createRain: 받는 항목이 바뀐 새 버전이면 저장해 둔 값이 1시간이 안 됐어도 다시 받음', async () => {
+  const old = { at: NOW - 60000, sig: JSON.stringify(rainPlan(DATA, NOW)), days: { '2026-12-25': [[0, 0, 0, 0]] } };   // 기온이 없던 때 저장한 값
+  const { box, rain } = setup({ load: () => old });
+  await rain.tick();
+  assert.equal(box.calls, 1);
+  assert.equal(rain.days()['2026-12-25'][15].length, 6);
+  const again = setup({ load: () => box.saved });
+  await again.rain.tick();
+  assert.equal(again.box.calls, 0);
 });
