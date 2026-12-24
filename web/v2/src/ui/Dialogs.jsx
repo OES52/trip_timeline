@@ -326,7 +326,7 @@ export function Dialogs() {
   if (d.kind === 'pin') {
     return (
       <Sheet title={d.id + ' PIN 입력'} onClose={closeDialog}>
-        <p class="sheet-lead">기록을 저장하려면 PIN이 필요함. 닫아도 기록은 폰에 남아 있다가 PIN을 넣으면 저장됨</p>
+        <p class="sheet-lead">{d.lead || '기록을 저장하려면 PIN이 필요함. 닫아도 기록은 폰에 남아 있다가 PIN을 넣으면 저장됨'}</p>
         <PinForm key={d.id} id={d.id} error={d.error} onDone={() => { closeDialog(); flush(true); }} onCancel={closeDialog} cancelLabel="나중에 입력" />
       </Sheet>
     );

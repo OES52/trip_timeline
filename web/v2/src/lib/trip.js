@@ -26,6 +26,7 @@ export function buildView(raw, user, pending) {
     if (toDate && !over.some(o => o.date === s.date && o.fromOrder === s.fromOrder)) over.push(Object.assign({}, s, { toDate }));
   });
   const allPlaces = raw.places || [];
+  const pinUser = !!(user && user.hasPin);
   // 여행 출발지 = 사용자 범위와 상관없이 여행 첫 장소 (첫날·마지막 날 집 쪽 먼 이동을 가려낼 때 씀)
   const home = raw.points.filter(p => p.lat != null && p.lng != null)
     .reduce((a, p) => (!a || p.date < a.date || (p.date === a.date && p.order < a.order) ? p : a), null);
@@ -43,7 +44,9 @@ export function buildView(raw, user, pending) {
     spend: Object.assign({}, raw.spend, pending && pending.spend),
     // 할 일: 안 보낸 끝냄 체크를 겹침. 예약·비상 연락처는 그대로 (예전 서버면 빈 목록)
     todos: (raw.todos || []).map(t => (pending && pending.todo && t.key in pending.todo ? Object.assign({}, t, { done: pending.todo[t.key] }) : t)),
-    bookings: raw.bookings || [],
+    // 예약: PIN이 있는 사용자에게만 (Guest는 안 보임). 서버도 PIN이 맞아야 보내 줌
+    bookings: pinUser ? raw.bookings || [] : [],
+    bookingsLocked: pinUser && !!raw.bookingsLocked,   // 이 폰에 PIN이 없어서 못 받음
     emergency: raw.emergency || [],
   });
   // 대기 중인 "지움"은 null로 들어옴 → 키째 뺌

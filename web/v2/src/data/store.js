@@ -1,7 +1,7 @@
 // 앱 상태. 화면은 여기 신호(signal)를 읽기만 하고, 바꾸는 건 여기 함수로만
 import { signal, computed, effect } from '@preact/signals';
 import { fetchData, subscribe, login, ApiError } from './api.js';
-import { readCache, writeCache, local } from './cache.js';
+import { readCache, writeCache, local, getPin, setPin } from './cache.js';
 import { buildView, tripClock } from '../lib/trip.js';
 import { overlayOf } from '../lib/ops.js';
 import { tokyoNow } from '../lib/time.js';
@@ -70,6 +70,8 @@ export function setMiniBoardHidden(hide) {
 
 /** 떠 있는 입력 창: { kind:'spend'|'arrive', key } / { kind:'pin', id, error } / null */
 export const dialog = signal(null);
+/** 예약 때문에 PIN을 물을 때 창 첫 줄 */
+export const BOOK_PIN_LEAD = '예약번호와 티켓을 보려면 PIN이 필요함';
 export function openDialog(d) { dialog.value = d; }
 export function closeDialog() { dialog.value = null; }
 /**
@@ -115,8 +117,9 @@ let pulling = false, again = false;
 export async function refresh() {
   if (pulling) { again = true; return; }
   pulling = true;
+  const id = userId.value, pin = id ? getPin(id) : '';
   try {
-    const data = await fetchData();
+    const data = await fetchData(id, pin);
     raw.value = data;
     const savedAt = await writeCache(data);
     sync.value = { kind: 'fresh', savedAt, message: '' };
@@ -124,6 +127,12 @@ export async function refresh() {
   } catch (e) {
     const status = e instanceof ApiError ? e.status : -1;
     if (status === 401) sync.value = { kind: 'locked', savedAt: sync.value.savedAt, message: '' };
+    else if (status === 403 && pin) {
+      // 시트에서 PIN이 바뀜: 예약 없이라도 최신 일정을 받고, PIN을 다시 물어봄
+      setPin(id, '');
+      again = true;
+      if (!dialog.value) dialog.value = { kind: 'pin', id, error: 'PIN이 바뀐 것 같음. 다시 입력', lead: BOOK_PIN_LEAD };
+    }
     else if (raw.value) sync.value = { kind: 'stale', savedAt: sync.value.savedAt, message: e.message };
     else sync.value = {
       kind: 'error', savedAt: '',
@@ -149,8 +158,10 @@ export async function unlock(code) {
 }
 
 export function chooseUser(id) {
+  const changed = id !== userId.value;
   userId.value = id;
   local.set(USER_KEY, id);
+  if (changed) refresh();   // 예약은 사람마다 다르게 받음
 }
 
 /* ── 지금 보는 곳 (탭·날짜·경로 구간). 주소 #탭/날짜[/구간] 와 맞춤 → 새로고침·뒤로 가기에 그대로

@@ -2,7 +2,7 @@
 //  할 일·예약은 시트("할 일", "예약")에서 오고, 보여주기는 장소 시트의 일본어 이름·주소를 씀
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { renderSVG } from 'uqr';
-import { view, user, go, pick, showToast, bookingOpen, showPlace, settingsOpen } from '../data/store.js';
+import { view, user, go, pick, showToast, bookingOpen, showPlace, settingsOpen, openDialog, BOOK_PIN_LEAD } from '../data/store.js';
 import { toggleTodo, canRecord } from '../data/records.js';
 import { myTodos, ddayText, myBookings, bookingPoint, bookingDateText, dayBookings, phoneOf, lodgings, canShow } from '../lib/extras.js';
 import { pname, vk } from '../lib/trip.js';
@@ -138,6 +138,19 @@ export function DayPassBar({ v, date }) {
 export function BookingBlock({ v, today }) {
   const u = user.value;
   const list = myBookings(v, u ? u.id : '', today);
+  if (v.bookingsLocked) {
+    return (
+      <section class="block" aria-labelledby="book-h">
+        <h2 class="block-h" id="book-h">예약·티켓</h2>
+        <div class="books-pin">
+          <p class="set-note">이 폰에 {u.id} PIN이 없어서 안 보임</p>
+          <button type="button" class="btn btn-plate btn-sm" onClick={() => openDialog({ kind: 'pin', id: u.id, error: '', lead: BOOK_PIN_LEAD })}>
+            <Icon name="lock" />PIN 입력
+          </button>
+        </div>
+      </section>
+    );
+  }
   if (!list.length) return null;
   return (
     <section class="block" aria-labelledby="book-h">
