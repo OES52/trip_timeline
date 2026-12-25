@@ -160,6 +160,8 @@ function migrateRecordKeys_(remap) {
   if (!Object.keys(remap).length) return snap;
   try {
     writeRecordKeys_(sh, props, names, snap, remap, has);
+    const book = SpreadsheetApp.getActive().getSheetByName(CONFIG.BOOK_SHEET);
+    if (book) snap.bookings = moveBookings_(book, readBookings_(), remap);
   } catch (e) {
     restoreRecords_(snap);   // 반쯤 옮긴 채로 남지 않게
     throw e;
@@ -197,6 +199,7 @@ function writeRecordKeys_(sh, props, names, snap, remap, has) {
 
 function restoreRecords_(snap) {
   if (!snap) return;
+  if (snap.bookings && snap.bookings.length) restoreBookings_(SpreadsheetApp.getActive().getSheetByName(CONFIG.BOOK_SHEET), snap.bookings);
   const sh = spendSheet_();
   const last = sh.getLastRow();
   if (last >= 2) sh.getRange(2, 1, last - 1, snap.width).clearContent();
@@ -208,6 +211,30 @@ function restoreRecords_(snap) {
   Object.keys(snap.props).forEach(n => {
     if (snap.props[n] === null) props.deleteProperty(n);
     else props.setProperty(n, snap.props[n]);
+  });
+}
+
+// 예약 시트의 날짜·순서를 새 번호로. list = readBookings_() 결과. 되돌리기용 [{ row, date, order }]를 돌려줌
+//  지운 장소(null)나 기간 예약은 그대로 둠
+function moveBookings_(sh, list, remap) {
+  const undo = [];
+  list.forEach(b => {
+    if (!b.order || b.dates.length !== 1) return;
+    const to = remap[b.dates[0] + '#' + b.order];
+    if (!to) return;
+    const row = Number(b.key.slice(1)), nk = parseKey_(to);
+    const date = sh.getRange(row, K.DATE), order = sh.getRange(row, K.ORDER);
+    undo.push({ row: row, date: date.getValue(), order: order.getValue() });
+    if (nk.date !== b.dates[0]) date.setValue(nk.date);
+    order.setValue(nk.order);
+  });
+  return undo;
+}
+
+function restoreBookings_(sh, undo) {
+  (undo || []).forEach(u => {
+    sh.getRange(u.row, K.DATE).setValue(u.date);
+    sh.getRange(u.row, K.ORDER).setValue(u.order);
   });
 }
 

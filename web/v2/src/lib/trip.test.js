@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, predictDay, recordDiff, replanCue, replanAnchor, REPLAN_MIN, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
+import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, predictDay, recordDiff, replanCue, replanAnchor, reapplyAnchor, missedBefore, REPLAN_MIN, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
 
 // 이틀짜리 작은 여행
 const raw = () => ({
@@ -252,6 +252,56 @@ test('replanCue·replanAnchor: 10분 넘게 어긋나고 뒤에 장소가 남았
   assert.deepEqual(replanAnchor(v, c.p), { order: 2, arrive: '6:25', depart: '6:35' });
   r.arrivedBy.A = { '2027-01-01#5': '14:00' };     // 마지막 장소는 뒤가 없음
   assert.equal(replanCue(buildView(r, r.users[0]), '2027-01-01'), null);
+});
+
+test('missedBefore: 뒤 장소에 도착하면 앞에서 안 누른 장소도 도착·도장을 채움', () => {
+  const D = '2027-01-01';
+  const run = (arrived, visited, order, at) => {
+    const r = day();
+    r.arrivedBy.A = arrived; r.visitedBy.A = visited;
+    const v = buildView(r, r.users[0]);
+    return missedBefore(v, v.points[order - 1], at).map(x => [x.p.order, x.arrive, x.visit]);
+  };
+  // 아무것도 안 누르고 4번 도착: 1~3번을 계획 시각으로
+  assert.deepEqual(run({}, {}, 4, '12:05'), [[1, '06:00', true], [2, '06:25', true], [3, '06:55', true]]);
+  // 앞 기록이 늦었으면 그만큼 밀린 시각으로
+  assert.deepEqual(run({ [D + '#2']: '6:40~7:00' }, { [D + '#1']: 1, [D + '#2']: 1 }, 4, '12:05'), [[1, '06:00', false], [3, '07:10', true]]);
+  // 계획보다 훨씬 일찍 왔으면 마지막 기록과 지금 사이로 (지금보다 늦은 시각은 안 적음)
+  assert.deepEqual(run({ [D + '#1']: '6:00' }, { [D + '#1']: 1 }, 4, '06:33'), [[2, '06:03', true], [3, '06:06', true]]);
+  // 도착은 있고 도장만 없으면 도장만, 다 있거나 첫 장소면 할 것 없음
+  assert.deepEqual(run({ [D + '#1']: '6:00' }, {}, 2, '06:25'), [[1, null, true]]);
+  assert.deepEqual(run({ [D + '#1']: '6:00' }, { [D + '#1']: 1 }, 2, '06:25'), []);
+  assert.deepEqual(run({}, {}, 1, '06:00'), []);
+});
+
+test('missedBefore: 자정 넘긴 날도 앞뒤 시각이 안 뒤집힘', () => {
+  const r = day();
+  r.points = [
+    { date: '2027-01-01', order: 1, place: '식당', stay: 60, arrive: '22:30', depart: '23:30' },
+    { date: '2027-01-01', order: 2, place: '신사', stay: 30, arrive: '23:50', depart: '24:20' },
+    { date: '2027-01-01', order: 3, place: '숙소', stay: 0, arrive: '24:40', depart: '24:40' },
+  ];
+  r.arrivedBy.A = { '2027-01-01#1': '22:50~23:50' }; r.visitedBy.A = { '2027-01-01#1': 1 };
+  const v = buildView(r, r.users[0]);
+  assert.deepEqual(missedBefore(v, v.points[2], '01:05').map(x => [x.p.order, x.arrive]), [[2, '00:10']]);
+});
+
+test('reapplyAnchor: 체류를 바꿔 실시간 계산이 풀리면 마지막 기록 기준으로 다시 맞춤', () => {
+  const D = '2027-01-01', live = { [D]: { by: 'A', order: 2, arrive: '6:40', depart: '' } };
+  const v = (mut) => { const r = day(); mut(r); return buildView(r, r.users[0]); };
+  const before = v(r => { r.live = live; r.arrivedBy.A = { [D + '#2']: '6:40' }; });
+  // 그 뒤 3번에 도착해 기록 → 옛 기준(2번)이 아니라 마지막 기록(3번) 기준
+  const after = v(r => { r.live = {}; r.arrivedBy.A = { [D + '#2']: '6:40', [D + '#3']: '7:20' }; });
+  assert.deepEqual(reapplyAnchor(before, after, D), { order: 3, arrive: '7:20', depart: '' });
+  // 실시간이 아니었거나, 아직 살아 있거나, 남은 장소가 없으면 안 함
+  assert.equal(reapplyAnchor(v(r => { r.live = {}; }), after, D), null);
+  assert.equal(reapplyAnchor(before, before, D), null);
+  assert.equal(reapplyAnchor(before, v(r => { r.live = {}; r.arrivedBy.A = { [D + '#5']: '14:00' }; }), D), null);
+  // 내 기록이 없으면(친구가 계산한 것) 옛 기준 장소를 이름으로 찾음
+  const p2 = before.points.find(p => p.order === 2).place;
+  const moved = v(r => { r.live = {}; r.arrivedBy.A = {}; r.points = r.points.map(p => (p.order >= 2 ? Object.assign({}, p, { order: p.order + 1 }) : p)); });
+  assert.equal(moved.points.find(p => p.order === 3).place, p2);
+  assert.deepEqual(reapplyAnchor(before, moved, D), { order: 3, arrive: '6:40', depart: '' });
 });
 
 test('실시간 계산이 적용된 날: 기록이 새 시각과 같으면 예측·권함 없음', () => {

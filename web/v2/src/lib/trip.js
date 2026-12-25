@@ -351,6 +351,43 @@ export function arrivalDiff(v, p) {
   return recordDiff(p, arrivedAt(v, p), departedAt(v, p));
 }
 
+/**
+ * 이 장소에 도착했을 때 같이 채울 앞 장소들 (그날 안에서 도착 기록이나 도장이 빠진 곳)
+ *  시각은 어림: 앞 기록에서 계획 간격만큼 뒤. 실제로 더 빨리 왔으면 앞 기록과 다음 기록 사이로 줄임
+ * @param at 이 장소 도착 시각 "HH:MM"
+ * @returns [{ p, arrive: "HH:MM" | null(이미 있음), visit: 도장도 찍을지 }]
+ */
+export function missedBefore(v, p, at) {
+  const list = dayPoints(v, p.date).filter(x => x.order <= p.order);
+  const real = x => {
+    const m = nearMin(toMin(x === p ? at : arrivedAt(v, x)), toMin(x.arrive));
+    const d = x === p ? null : nearMin(toMin(departedAt(v, x)), m);
+    return m == null ? null : { arr: m, dep: d == null ? m : Math.max(m, d), left: d != null };
+  };
+  const out = [];
+  let from = null;   // 앞 기록 { t: 실제 시각, plan: 그 자리 계획 시각 }
+  list.forEach((x, i) => {
+    if (x === p) return;
+    const r = real(x);
+    if (r) {
+      from = r.left ? { t: r.dep, plan: toMin(x.depart) } : { t: r.arr, plan: toMin(x.arrive) };
+      if (!isVisited(v, x)) out.push({ p: x, arrive: null, visit: true });
+      return;
+    }
+    const next = list.slice(i + 1).find(y => real(y));
+    const to = next ? real(next).arr : null, plan = toMin(x.arrive);
+    if (to == null || plan == null) return;
+    if (!from || from.plan == null) from = { t: Math.min(plan, to), plan };
+    const span = toMin(next.arrive) - from.plan;
+    const rate = span > 0 ? Math.min(1, Math.max(0, to - from.t) / span) : 0;
+    const t = Math.min(to, Math.max(from.t, Math.round(from.t + (plan - from.plan) * rate)));
+    out.push({ p: x, arrive: hmOf(t), visit: !isVisited(v, x) });
+  });
+  return out;
+}
+
+const hmOf = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
 /** 이만큼(분) 넘게 계획과 어긋나면 "남은 일정 다시 계산"을 권함 */
 export const REPLAN_MIN = 10;
 
@@ -368,6 +405,25 @@ export function replanCue(v, date) {
 /** 서버 다시 계산에 보낼 기준 { order, arrive, depart } (기록 그대로) */
 export function replanAnchor(v, p) {
   return { order: p.order, arrive: arrivedAt(v, p) || '', depart: departedAt(v, p) || '' };
+}
+
+/**
+ * 일정을 고쳐서(체류·추가·이동 등) 실시간 계산이 풀렸을 때 다시 계산할 기준. 필요 없으면 null
+ *  마지막 기록 기준. 내 기록이 없으면(일행이 계산한 것) 옛 기준 장소를 이름으로 찾아 그 시각 그대로
+ * @param before 고치기 전 보기  @param after 고친 뒤 보기
+ */
+export function reapplyAnchor(before, after, date) {
+  const old = before && before.live ? before.live[date] : null;
+  if (!old || !after || (after.live && after.live[date])) return null;
+  const pts = dayPoints(after, date);
+  const hasRest = p => pts.some(x => x.order > p.order);
+  const ref = dayDelay(after, date);
+  if (ref) return hasRest(ref.p) ? replanAnchor(after, ref.p) : null;
+  const was = dayPoints(before, date).find(p => p.order === old.order);
+  const same = was ? pts.filter(p => p.place === was.place) : [];
+  if (!same.length) return null;
+  const p = same.reduce((x, y) => (Math.abs(y.order - old.order) < Math.abs(x.order - old.order) ? y : x));
+  return hasRest(p) ? { order: p.order, arrive: old.arrive, depart: old.depart || '' } : null;
 }
 
 /* ── 지금 / 다음 ── */
