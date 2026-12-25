@@ -351,6 +351,43 @@ export function arrivalDiff(v, p) {
   return recordDiff(p, arrivedAt(v, p), departedAt(v, p));
 }
 
+/**
+ * 이 장소에 도착했을 때 같이 채울 앞 장소들 (그날 안에서 도착 기록이나 도장이 빠진 곳)
+ *  시각은 어림: 앞 기록에서 계획 간격만큼 뒤. 실제로 더 빨리 왔으면 앞 기록과 다음 기록 사이로 줄임
+ * @param at 이 장소 도착 시각 "HH:MM"
+ * @returns [{ p, arrive: "HH:MM" | null(이미 있음), visit: 도장도 찍을지 }]
+ */
+export function missedBefore(v, p, at) {
+  const list = dayPoints(v, p.date).filter(x => x.order <= p.order);
+  const real = x => {
+    const m = nearMin(toMin(x === p ? at : arrivedAt(v, x)), toMin(x.arrive));
+    const d = x === p ? null : nearMin(toMin(departedAt(v, x)), m);
+    return m == null ? null : { arr: m, dep: d == null ? m : Math.max(m, d), left: d != null };
+  };
+  const out = [];
+  let from = null;   // 앞 기록 { t: 실제 시각, plan: 그 자리 계획 시각 }
+  list.forEach((x, i) => {
+    if (x === p) return;
+    const r = real(x);
+    if (r) {
+      from = r.left ? { t: r.dep, plan: toMin(x.depart) } : { t: r.arr, plan: toMin(x.arrive) };
+      if (!isVisited(v, x)) out.push({ p: x, arrive: null, visit: true });
+      return;
+    }
+    const next = list.slice(i + 1).find(y => real(y));
+    const to = next ? real(next).arr : null, plan = toMin(x.arrive);
+    if (to == null || plan == null) return;
+    if (!from || from.plan == null) from = { t: Math.min(plan, to), plan };
+    const span = toMin(next.arrive) - from.plan;
+    const rate = span > 0 ? Math.min(1, Math.max(0, to - from.t) / span) : 0;
+    const t = Math.min(to, Math.max(from.t, Math.round(from.t + (plan - from.plan) * rate)));
+    out.push({ p: x, arrive: hmOf(t), visit: !isVisited(v, x) });
+  });
+  return out;
+}
+
+const hmOf = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
 /** 이만큼(분) 넘게 계획과 어긋나면 "남은 일정 다시 계산"을 권함 */
 export const REPLAN_MIN = 10;
 

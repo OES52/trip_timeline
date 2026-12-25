@@ -6,7 +6,7 @@ import { ops, raw, user, users, userId, view, refresh, markWritten, sync, sendSt
 import { call, ApiError } from './api.js';
 import { kv, getPin, setPin, writeCache } from './cache.js';
 import { nextBatch, applyResult, failureKind, retryDelay, clockNow } from '../lib/ops.js';
-import { vk, pname, isVisited, arrivedRaw, arrivedAt, departedAt } from '../lib/trip.js';
+import { vk, pname, isVisited, arrivedRaw, arrivedAt, departedAt, missedBefore } from '../lib/trip.js';
 import { tokyoNow } from '../lib/time.js';
 import { YEN } from '../lib/money.js';
 import { stampable } from '../lib/passport.js';
@@ -180,19 +180,27 @@ export function toggleVisit(p) {
   showToast(name + (st ? (on ? ' 도장 찍음' : ' 도장 지움') : (on ? ' 다녀옴 표시' : ' 다녀옴 표시 지움')), { label: '되돌리기', fn: () => push([{ kind: 'visit', user: me(), key, value: on ? 0 : 1 }]) });
 }
 
-/** "도착 기록": 지금 시각으로 도착을 적고, 아직이면 도장도 같이 */
+/**
+ * "도착 기록": 지금 시각으로 도착을 적고, 아직이면 도장도 같이
+ *  그날 앞에서 안 누르고 지나온 장소도 같이 채움 (시각은 어림, missedBefore). 되돌리기는 한꺼번에
+ */
 export function recordArrivalNow(p) {
   if (!canRecord() || previewBlocks()) return;
   const v = view.value, key = vk(p), t = clockNow(tokyoNow());
   const prev = arrivedRaw(v, p) || '', had = isVisited(v, p), st = stampable(v, p);
-  const list = [{ kind: 'arrive', user: me(), key, value: t }];
-  if (!had) list.unshift({ kind: 'visit', user: me(), key, value: 1 });
-  push(list);
+  const missed = missedBefore(v, p, t);
+  const visits = missed.filter(m => m.visit).map(m => vk(m.p)).concat(had ? [] : [key]);   // 도장은 한 번에 묶여 감
+  const timed = missed.filter(m => m.arrive);
+  const visit = value => visits.map(k => ({ kind: 'visit', user: me(), key: k, value }));
+  const arrive = (now, before) => [{ kind: 'arrive', user: me(), key, value: now }]
+    .concat(timed.map(m => ({ kind: 'arrive', user: me(), key: vk(m.p), value: before(m) })));
+  push(visit(1).concat(arrive(t, m => m.arrive)));
   if (!had && st) stampFx.value = key;
   else { haptic('arrive'); playSound('arrive'); }
-  showToast(pname(v, p) + ' 도착 ' + t + ' 기록' + (had || !st ? '' : ', 도장 찍음'), {
+  showToast(pname(v, p) + ' 도착 ' + t + ' 기록' + (had || !st ? '' : ', 도장 찍음')
+    + (missed.length ? ' · 앞 ' + missed.length + '곳도 같이' + (timed.length ? ' (시각은 어림)' : '') : ''), {
     label: '되돌리기',
-    fn: () => push([{ kind: 'arrive', user: me(), key, value: prev }].concat(had ? [] : [{ kind: 'visit', user: me(), key, value: 0 }])),
+    fn: () => push(arrive(prev, () => '').concat(visit(0))),
   });
   nt.value = tokyoNow();   // 지연 예측이 바로 다시 계산되게
 }
