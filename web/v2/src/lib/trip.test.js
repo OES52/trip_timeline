@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, predictDay, recordDiff, replanCue, replanAnchor, REPLAN_MIN, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
+import { buildView, pname, tripRange, phase, dayCity, dayRoute, dayRouteMain, mainOrders, arrivedAt, departedAt, dayDelay, predictedMin, predictDay, recordDiff, replanCue, replanAnchor, reapplyAnchor, REPLAN_MIN, nowNext, remainMin, stopStates, daySpend, dayFare, dayActual, planPerYen, lastTrain, weatherTips, weatherFx, wxCities, wxPrecip, wxLine, wxTempText, wxWetText, tripClock, dayEndMin, nightRide, passThrough, passText, innerPath, exitsElsewhere, exitPoint } from './trip.js';
 
 // 이틀짜리 작은 여행
 const raw = () => ({
@@ -252,6 +252,24 @@ test('replanCue·replanAnchor: 10분 넘게 어긋나고 뒤에 장소가 남았
   assert.deepEqual(replanAnchor(v, c.p), { order: 2, arrive: '6:25', depart: '6:35' });
   r.arrivedBy.A = { '2027-01-01#5': '14:00' };     // 마지막 장소는 뒤가 없음
   assert.equal(replanCue(buildView(r, r.users[0]), '2027-01-01'), null);
+});
+
+test('reapplyAnchor: 체류를 바꿔 실시간 계산이 풀리면 마지막 기록 기준으로 다시 맞춤', () => {
+  const D = '2027-01-01', live = { [D]: { by: 'A', order: 2, arrive: '6:40', depart: '' } };
+  const v = (mut) => { const r = day(); mut(r); return buildView(r, r.users[0]); };
+  const before = v(r => { r.live = live; r.arrivedBy.A = { [D + '#2']: '6:40' }; });
+  // 그 뒤 3번에 도착해 기록 → 옛 기준(2번)이 아니라 마지막 기록(3번) 기준
+  const after = v(r => { r.live = {}; r.arrivedBy.A = { [D + '#2']: '6:40', [D + '#3']: '7:20' }; });
+  assert.deepEqual(reapplyAnchor(before, after, D), { order: 3, arrive: '7:20', depart: '' });
+  // 실시간이 아니었거나, 아직 살아 있거나, 남은 장소가 없으면 안 함
+  assert.equal(reapplyAnchor(v(r => { r.live = {}; }), after, D), null);
+  assert.equal(reapplyAnchor(before, before, D), null);
+  assert.equal(reapplyAnchor(before, v(r => { r.live = {}; r.arrivedBy.A = { [D + '#5']: '14:00' }; }), D), null);
+  // 내 기록이 없으면(친구가 계산한 것) 옛 기준 장소를 이름으로 찾음
+  const p2 = before.points.find(p => p.order === 2).place;
+  const moved = v(r => { r.live = {}; r.arrivedBy.A = {}; r.points = r.points.map(p => (p.order >= 2 ? Object.assign({}, p, { order: p.order + 1 }) : p)); });
+  assert.equal(moved.points.find(p => p.order === 3).place, p2);
+  assert.deepEqual(reapplyAnchor(before, moved, D), { order: 3, arrive: '6:40', depart: '' });
 });
 
 test('실시간 계산이 적용된 날: 기록이 새 시각과 같으면 예측·권함 없음', () => {

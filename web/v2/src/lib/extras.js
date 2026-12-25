@@ -42,14 +42,21 @@ export function bookingDateText(b) {
   return cont ? dayLabel(ds[0]) + ' ~ ' + dayLabel(ds[ds.length - 1]) : ds.map(dayLabel).join(', ');
 }
 
-/** 예약이 붙는 일정 점: 날짜 + 순서, 순서가 없으면 그날 일정에서 장소 이름이 들어 있는 첫 곳 */
+/**
+ * 예약이 붙는 일정 점. 장소 이름이 적혀 있으면 이름으로 (장소를 추가하면 번호가 밀려서),
+ *  같은 이름이 여럿이면 적힌 순서에 가까운 곳 (거리가 같으면 뒤쪽), 순서가 없으면 첫 곳. 이름이 없거나 못 찾으면 순서로
+ */
 export function bookingPoint(v, b, date) {
   const ds = bookingDates(b);
   if (!ds.length || (b.order == null && !b.place)) return null;
   const list = date ? (ds.indexOf(date) !== -1 ? [date] : []) : ds;
   for (const d of list) {
-    const p = dayPoints(v, d).find(pt => (b.order != null ? pt.order === b.order
-      : !!b.place && (pt.place.indexOf(b.place) !== -1 || pname(v, pt).indexOf(b.place) !== -1)));
+    const day = dayPoints(v, d);
+    const named = b.place ? day.filter(pt => pt.place.indexOf(b.place) !== -1 || pname(v, pt).indexOf(b.place) !== -1) : [];
+    const gap = pt => Math.abs(pt.order - b.order);
+    const p = b.order == null ? named[0]
+      : named.length ? named.reduce((x, y) => (gap(y) <= gap(x) ? y : x))
+      : day.find(pt => pt.order === b.order);
     if (p) return p;
   }
   return null;

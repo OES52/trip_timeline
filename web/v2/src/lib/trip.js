@@ -370,6 +370,25 @@ export function replanAnchor(v, p) {
   return { order: p.order, arrive: arrivedAt(v, p) || '', depart: departedAt(v, p) || '' };
 }
 
+/**
+ * 일정을 고쳐서(체류·추가·이동 등) 실시간 계산이 풀렸을 때 다시 계산할 기준. 필요 없으면 null
+ *  마지막 기록 기준. 내 기록이 없으면(일행이 계산한 것) 옛 기준 장소를 이름으로 찾아 그 시각 그대로
+ * @param before 고치기 전 보기  @param after 고친 뒤 보기
+ */
+export function reapplyAnchor(before, after, date) {
+  const old = before && before.live ? before.live[date] : null;
+  if (!old || !after || (after.live && after.live[date])) return null;
+  const pts = dayPoints(after, date);
+  const hasRest = p => pts.some(x => x.order > p.order);
+  const ref = dayDelay(after, date);
+  if (ref) return hasRest(ref.p) ? replanAnchor(after, ref.p) : null;
+  const was = dayPoints(before, date).find(p => p.order === old.order);
+  const same = was ? pts.filter(p => p.place === was.place) : [];
+  if (!same.length) return null;
+  const p = same.reduce((x, y) => (Math.abs(y.order - old.order) < Math.abs(x.order - old.order) ? y : x));
+  return hasRest(p) ? { order: p.order, arrive: old.arrive, depart: old.depart || '' } : null;
+}
+
 /* ── 지금 / 다음 ── */
 
 /** 그날 일정이 끝나는 시각(분). 자정을 넘긴 일정은 24시 넘는 값 ("25:40" → 1540). 일정이 없으면 null */

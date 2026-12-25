@@ -40,6 +40,23 @@ test('할 일: 누구가 비었거나 그 사람만, D-day 글', () => {
   assert.equal(ddayText('', '2026-11-27'), '');
 });
 
+test('예약: 장소 추가로 번호가 밀려도 장소 이름을 따라감 (같은 이름이 여럿이면 적힌 순서에 가까운 곳)', () => {
+  const d = raw();
+  const add = (order, place) => ({ placeKey: 'X', date: '2026-12-25', order, place, arrive: '12:00', depart: '12:10' });
+  d.points = [add(1, '숙소'), add(2, '카페'), add(3, '식당'), add(4, '세븐일레븐'), add(5, '신사'), add(6, '세븐일레븐')];
+  d.bookings = [
+    { key: 'R2', date: '2026-12-25', order: 2, place: '식당', title: '식당 예약', images: [], who: [] },      // 카페가 끼어들어 2 → 3
+    { key: 'R3', date: '2026-12-25', order: 5, place: '세븐일레븐', title: '특급 표', images: [], who: [] },  // 원래 두 번째(5번) → 6번
+    { key: 'R4', date: '2026-12-25', order: 5, place: '없는 이름', title: '그 밖', images: [], who: [] },     // 이름을 못 찾으면 순서대로
+  ];
+  const v = buildView(d, { id: 'OES', from: '2026-12-25', to: '2027-01-01', hasPin: true });
+  const at = k => bookingPoint(v, v.bookings.find(b => b.key === k), '2026-12-25').order;
+  assert.equal(at('R2'), 3);
+  assert.equal(at('R3'), 6);
+  assert.equal(at('R4'), 5);
+  assert.deepEqual(bookingsFor(v, v.points[1], 'OES'), []);   // 끼어든 카페에는 안 붙음
+});
+
 test('예약: 순서로, 순서가 없으면 장소 이름으로 그날 일정에 붙음', () => {
   const v = buildView(raw(), { id: 'OES', from: '2026-12-25', to: '2027-01-01', hasPin: true });
   const r = id => v.bookings.find(b => b.key === id);

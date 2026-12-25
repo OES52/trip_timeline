@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGas } from './harness.mjs';
 
-const g = loadGas(['Reorder.js']);
+const g = loadGas(['Reorder.js', 'Extras.js']);
 const J = x => JSON.parse(JSON.stringify(x));
 const L = (...orders) => orders.map(o => ({ id: 'r' + o, order: o }));
 
@@ -95,4 +95,22 @@ test('writeRecordKeys_: 장소 순서를 바꾸면 친구 지출(키 뒤에 @이
   assert.deepEqual(wrote.map(r => r[1]), ['e', 'e', 'd', 'd']);
   assert.deepEqual(wrote.map(r => r[2]), [5, 5, '', '']);
   assert.deepEqual(deleted, [4]);
+});
+
+test('moveBookings_: 장소 번호가 밀리면 예약 시트 날짜·순서도 따라가고, 되돌릴 수 있음', () => {
+  const cells = { '11,1': '2026-12-25', '11,2': 6, '12,1': '2026-12-26', '12,2': 6, '13,1': '2026-12-26~12-27', '13,2': '' };
+  const sh = { getRange: (r, c) => ({ getValue: () => cells[r + ',' + c], setValue: v => { cells[r + ',' + c] = v; } }) };
+  const list = [
+    { key: 'R11', dates: ['2026-12-25'], order: 6 },
+    { key: 'R12', dates: ['2026-12-26'], order: 6 },                 // 다른 날 같은 번호
+    { key: 'R13', dates: ['2026-12-26', '2026-12-27'], order: null }, // 종일 패스
+  ];
+  const undo = g.moveBookings_(sh, list, { '2026-12-25#6': '2026-12-25#7', '2026-12-25#7': '2026-12-25#8' });
+  assert.deepEqual([cells['11,1'], cells['11,2'], cells['12,2'], cells['13,2']], ['2026-12-25', 7, 6, '']);
+  g.moveBookings_(sh, [{ key: 'R12', dates: ['2026-12-26'], order: 6 }], { '2026-12-26#6': '2026-12-27#3' });   // 다른 날로
+  assert.deepEqual([cells['12,1'], cells['12,2']], ['2026-12-27', 3]);
+  g.moveBookings_(sh, [{ key: 'R11', dates: ['2026-12-25'], order: 7 }], { '2026-12-25#7': null });              // 지운 장소는 그대로
+  assert.equal(cells['11,2'], 7);
+  g.restoreBookings_(sh, undo);
+  assert.deepEqual([cells['11,1'], cells['11,2']], ['2026-12-25', 6]);
 });

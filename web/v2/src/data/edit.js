@@ -1,11 +1,11 @@
 // 일정 조정: 체류 ±15분, 건너뛰기, 택시로 가기, 장소 추가·옮기기, 남은 일정 다시 계산 (일정 수정 권한이 있는 사용자만)
 //  서버(Apps Script)가 시트를 고치거나 다시 계산해서 일정 전체를 돌려줌. 10~30초 걸리고, 연결이 꼭 있어야 해서 대기열에 안 넣음
 import { signal } from '@preact/signals';
-import { raw, user, ops, showToast, openDialog, markWritten } from './store.js';
+import { raw, view, user, ops, showToast, openDialog, markWritten } from './store.js';
 import { writeCache } from './cache.js';
 import { call, ApiError } from './api.js';
 import { getPin, previewBlocks, flush } from './records.js';
-import { vk } from '../lib/trip.js';
+import { vk, reapplyAnchor } from '../lib/trip.js';
 import { pendingBlocks, renumbers } from '../lib/reorder.js';
 
 /** 지금 다시 계산 중인 조정 { key, label } 또는 null. 그동안 다른 조정 버튼은 막음 */
@@ -25,10 +25,13 @@ async function serverEdit(fn, args, key, label, action, fail) {
   if (navigator.onLine === false) { showToast(fail + ': 연결이 있어야 됨. 연결되면 다시 시도'); return false; }
   if (u.hasPin && !getPin(u.id)) { openDialog({ kind: 'pin', id: u.id, error: '' }); return false; }
   editing.value = { key, label };
+  const before = view.value;
   try {
     const data = await call(fn, args.concat([u.id, getPin(u.id)]));
-    if (data && data.points) { raw.value = data; markWritten(); writeCache(data); }
-    showToast(typeof label === 'function' ? label(data) : label, (typeof action === 'function' ? action(data) : action) || null);
+    take(data);
+    const kept = fn !== 'editPlan' || (await relive(before, u));
+    showToast((typeof label === 'function' ? label(data) : label) + (kept ? '' : ' · 남은 일정 다시 계산은 못 함. 위쪽 버튼으로 다시'),
+      (typeof action === 'function' ? action(data) : action) || null);
     return true;
   } catch (e) {
     const status = e instanceof ApiError ? e.status : 0;
@@ -38,6 +41,25 @@ async function serverEdit(fn, args, key, label, action, fail) {
   } finally {
     editing.value = null;
   }
+}
+
+function take(data) {
+  if (data && data.points) { raw.value = data; markWritten(); writeCache(data); }
+}
+
+/**
+ * 일정을 고치면 서버가 그날 실시간 계산을 버려서 시각이 원래 계획으로 돌아감 → 마지막 기록 기준으로 바로 다시 계산
+ *  @returns 실패하면 false (일정은 이미 고쳐졌으니 고치기 자체는 성공)
+ */
+async function relive(before, u) {
+  for (const date of Object.keys((before && before.live) || {})) {
+    const anchor = reapplyAnchor(before, view.value, date);
+    if (!anchor) continue;
+    editing.value = { key: replanKey(date), label: '' };
+    try { take(await call('replanDay', [date, anchor, u.id, getPin(u.id)])); }
+    catch (e) { return false; }
+  }
+  return true;
 }
 
 /**
