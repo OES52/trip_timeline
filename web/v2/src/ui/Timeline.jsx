@@ -28,6 +28,7 @@ import { TipIcon } from './TipIcon.jsx';
 import { MODE_ICON, vehicleIcon, placeIcon, manualIcon } from './icons.js';
 import { NextTrains } from './NextTrains.jsx';
 import { useAutoAnimate } from './hooks.js';
+import { scrollListTo } from '../lib/listScroll.js';
 import { openLightbox } from './lightbox.js';
 import { SmoothImg } from './SmoothImg.jsx';
 
@@ -441,7 +442,7 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     setOpen(new Set());
     if (!focus || !list.current) return;
     const el = list.current.querySelector('.stop.is-now, .stop.is-next');
-    if (el) el.scrollIntoView({ block: 'center' });
+    if (el) scrollListTo(el, 'center');
   }, [date]);
 
   // 날짜를 열면 노선 선이 펜으로 긋듯 위에서 아래로 한 줄기로 그려짐 (CSS .tl[data-draw]).
@@ -475,18 +476,7 @@ export function Timeline({ date, fromOrder, focus, compact, sim }) {
     handledPick = pk;
     setOpen(new Set([pk.key]));
     const id = requestAnimationFrame(() => {
-      const scroller = list.current && list.current.closest('.plan-list');
-      if (scroller) {
-        const sheet = scroller.closest('.plan-sheet');
-        const snapY = sheet ? parseFloat(getComputedStyle(sheet).getPropertyValue('--snap-y')) || 0 : 0;
-        const visH = Math.max(180, scroller.clientHeight - snapY);
-        const listRect = scroller.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        const targetTop = scroller.scrollTop + (elRect.top - listRect.top) - Math.max(40, visH * 0.18);
-        scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-      } else {
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+      scrollListTo(el, 'top', 'smooth');
     });
     return () => cancelAnimationFrame(id);
   }, [pk, date]);

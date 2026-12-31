@@ -1,7 +1,8 @@
 /* 일정의 지도. 지도 그림 자체는 MapLibre가 그리고, 여기는 그 위에 얹는 것(핀·카드·버튼)과 배치 */
 
 /* ── 타임라인 | 지도 배치 (모바일: 상단 지도 + 하단 3단 스냅 드로어) ── */
-.plan-split { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
+/* clip: hidden은 코드(scrollIntoView, focus)로 스크롤이 돼서, 내려 둔 목록이 화면을 덮은 채 안 내려감 */
+.plan-split { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; overflow: clip; }
 .plan-map { position: relative; flex: 1; min-width: 0; background: var(--plate-2); }
 .plan-sheet { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--canvas); }
 .plan-list { flex: 1; min-width: 0; min-height: 0; }
